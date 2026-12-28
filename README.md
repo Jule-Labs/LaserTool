@@ -1,6 +1,6 @@
 # LaserTool
 
-**Jule Labs · 0.18.0 · Alpha · GPL-3.0-only**
+**Jule Labs · 0.19.0 · Alpha · GPL-3.0-only**
 
 Draw a part, assign operations to layers and inspect the resulting laser paths locally. LaserTool combines an Electron desktop editor with a Go geometry and simulation engine. You can try it without a controller.
 
@@ -33,6 +33,10 @@ Initial setup downloads dependencies. Electron downloads its runtime on first us
 ## Try a first drawing
 
 Choose **File → New Study**, drag a rectangle and select its layer in the sidebar. Use **Edit → Transform** for precise dimensions. Expand the triangle beside the layer to see individual objects. Save a study to retain editable geometry. The [drawing guide](docs/drawing.md) covers shortcuts, tools and limitations.
+
+## Miyachi DAT and lens tools
+
+Use **Setup → Lens tables** to import matching CTB/TXT pairs. **Setup → DAT inspector** compares local files and preserves unknown records when saving an exact copy. Read the [offline workflow](docs/dat-workshop.md), [CTB map](docs/ctb.md), [managed record model](docs/managed-dat.md) and [vector interpretation](docs/dat-vectors.md) before using experimental data. No vendor tables are included.
 
 ## Development
 

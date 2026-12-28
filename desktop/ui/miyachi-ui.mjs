@@ -19,7 +19,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   <div class="mi-controls"><div class="mi-bar"><select id="miSection" aria-label="Settings section"></select><select id="miSlot" aria-label="Pen slot"></select></div>
    <select id="miLayer" aria-label="Miyachi layer"></select>
    <input type="search" id="miFilter" placeholder="Filter settings" aria-label="Filter settings">
-   <div id="miFields"></div><p id="miHelp" class="muted"></p>
+   <button id="miLens" hidden>Copy profile lens into study settings</button><div id="miFields"></div><p id="miHelp" class="muted"></p>
   </div></div>
   <div class="dialog-error error" role="alert"></div>
   <div id="miResult" role="status"></div>
@@ -34,7 +34,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   function showFields(){
     const section=$('miSection').value,slot=$('miSlot').value,global=['Laser','Lens','Job'].includes(section);
     const target=global?draft:draft.layers[Number($('miLayer').value)];
-    $('miLayer').hidden=global;$('miSlot').hidden=section!=='Profiles';
+    $('miLens').hidden=section!=='Lens';$('miLayer').hidden=global;$('miSlot').hidden=section!=='Profiles';
     $('miHelp').textContent=['Laser','Lens'].includes(section)?'Study notes only. Raw driver fields vary by hardware. These values never configure a device or enter the DAT.':'Raw WinLase values · leave unknowns blank. Stored with the study and test DAT. They do not generate paths or control playback.';
     const list=$('miFields');list.replaceChildren();
     for(const [key,type] of Object.entries(fields[section])){
@@ -61,6 +61,17 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   }
   for(const id of ['miSection','miLayer','miSlot'])$(id).onchange=()=>{$('miFilter').value='';showFields()};
   $('miFilter').oninput=showFields;
+  $('miLens').onclick=async()=>{
+    if(busy)return;
+    lock(true);
+    try{
+      const notes=await window.laserTool.study('optics-notes');
+      if(Object.keys(notes).some(k=>draft.miyachi?.[k]!==undefined&&draft.miyachi[k]!==notes[k])&&!confirm('Replace the four lens reference fields in this draft?'))return;
+      draft.miyachi={...draft.miyachi,...notes};dirty=true;$('miFilter').value='';showFields();
+      report('Copied filename, aperture, focal length and K factor. Apply to study to keep them.');
+    }catch(e){report(e.message,true)}
+    finally{lock(false)}
+  };
   function stop(){cancelAnimationFrame(raf);raf=null;last=null;$('miPlay').textContent='Play'}
   function plot(){
     if(!track||!d.open)return;
@@ -108,7 +119,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   function lock(value){
     busy=value;
     for(const input of d.querySelectorAll('.mi-controls input,.mi-controls select'))input.disabled=value;
-    for(const id of ['miSource','miApply','miClose'])$(id).disabled=value;
+    for(const id of ['miSource','miApply','miClose','miLens'])$(id).disabled=value;
     for(const id of ['miPlay','miSeek','miMode','miExport'])$(id).disabled=value||!track;
   }
   async function request(save){
@@ -122,7 +133,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
       }
       const result=await window.laserTool.study(save?'export-dat':'preview-dat',{layout:draft,planned});
       if(save){if(result)report('Saved '+result.name+' · '+result.bytes.toLocaleString()+' bytes.');return}
-      data=result;trace();
+      data=result;trace();$('miExplain').textContent+=' '+data.units+' · Setup → Lens tables to change.';
       const {width,height,count}=data.bounds;
       $('miInfo').textContent=width.toFixed(2)+' × '+height.toFixed(2)+' mm · '+data.lines.length+' paths · '+count.toLocaleString()+' points · DAT read-back verified';
     }catch(err){

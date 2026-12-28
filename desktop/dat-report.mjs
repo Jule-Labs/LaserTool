@@ -12,11 +12,12 @@ export function inspectDAT(data,name){
  const u=p=>data.readUInt16LE(p),g=p=>data.readInt32LE(p);
  const label=(p,n)=>data.toString('latin1',p,p+n).replace(/\0+$/,'').replace(/[^ -~]/g,'?');
  try{
-   verify(data.length>=8&&report.signature==='F00D','Unknown header. Keep the original file for comparison.');
+   verify(data.length>=8&&['F00D','C0DE'].includes(report.signature),'Unknown header. Keep the original file for comparison.');
+   if(report.signature==='C0DE')report.warnings.push('C0DE variant. Structural inspection only.');
    const count=u(2),table=g(4);
    report.directory={count,table};
    verify(count>=1&&count<=512&&table>=8&&table+8*count<=data.length,'Invalid or oversized directory');
-   let budget=8192,points=300000,last=table+8*count;
+   let budget=65536,points=300000,last=table+8*count;
    for(let i=0;i<count;i++){
      const start=g(table+i*8),end=start+g(table+i*8+4);
      verify(start>=last&&end>=start+206&&end<=data.length,'Unsupported object span at record '+i);

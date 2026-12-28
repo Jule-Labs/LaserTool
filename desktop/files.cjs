@@ -37,10 +37,12 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
   const model = import('./ui/project.mjs');
   const store=new LocalStore(path.join(app.getPath('userData'),'offline-v3'));
   const accounts=require('./lec-account.cjs').accounts(store,require('electron').safeStorage);
+  let datLab;
+  const optics=import('./optics.mjs').then(({optics})=>optics(store,readProfiles,dialog,getWindow,readBounded));
   let recoveredFrom=null;
   let inspection,inventorySnapshot,jobReport,pendingImport;
   let active, dirty=false, busy=false, closing=false, autosaving=null, resetBarrier=null, finishReset=null;
-  const clearRenderer=()=>{accounts.reset();pendingImport=inventorySnapshot=jobReport=null;active=null;dirty=false;recoveredFrom=null;};
+  const clearRenderer=()=>{datLab?.clear();accounts.reset();pendingImport=inventorySnapshot=jobReport=null;active=null;dirty=false;recoveredFrom=null;};
   function trusted(event) {
     const win=getWindow();
     if(event.senderFrame!==win.webContents.mainFrame||event.senderFrame.url!==page)throw new Error('Untrusted sender');
@@ -80,6 +82,27 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
     let finishAutosave;if(action==='autosave')autosaving=new Promise(resolve=>{finishAutosave=resolve;});
     try{
       const {validateProject,upgradeV1,upgradeV2,validatePreset,newProject,newLayer}=await model;
+      if(typeof action==='string'&&action.startsWith('optics-'))return await (await optics).run(action,payload);
+      if(action==='dat-lab'){
+        datLab??=(await import('./dat-lab.mjs')).inspector();
+        const {mode,side}=payload;
+        if(mode==='close'){datLab.clear();return null}
+        if(mode==='open'){
+          const pick=await dialog.showOpenDialog(getWindow(),{title:side==='b'?'Compare with DAT':'Inspect DAT',properties:['openFile'],filters:[{name:'LEC jobs',extensions:['dat']}]});
+          if(pick.canceled||!pick.filePaths.length)return null;
+          const file=pick.filePaths[0];
+          return datLab.load(side,path.basename(file),await readBounded(file,10*1024*1024,true));
+        }
+        if(['copy','report'].includes(mode)){
+          const ext=mode==='copy'?'dat':'json';
+          const out=await dialog.showSaveDialog(getWindow(),{defaultPath:mode==='copy'?'preserved-copy.dat':'DAT-comparison.json',filters:[{name:ext.toUpperCase(),extensions:[ext]}]});
+          if(out.canceled||!out.filePath)return null;
+          if(path.extname(out.filePath).toLowerCase()!=='.'+ext)throw Error('Choose a new .'+ext+' file');
+          await fs.writeFile(out.filePath,datLab.run(payload),{flag:'wx',mode:0o600});
+          return path.basename(out.filePath);
+        }
+        return datLab.run(payload);
+      }
       if(action==='get-posts'||action==='save-posts'||action==='post-process'){
         const {normalize}=await import('./ui/post-model.mjs');
         if(action==='save-posts'){
@@ -87,7 +110,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
           await store.write(key,config,32768);return config;
         }
         const config=await readProfiles();
-        if(action==='get-posts')return config;
+      if(action==='get-posts')return config;
         const post=config.profiles.find(p=>p.id===config.active);
         if(post.id!==payload.id)throw Error('Post selection changed. Reopen setup.');
         if(!active)throw Error('Open a study or artwork first');
@@ -96,7 +119,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         let data;
         if(post.kind==='dat'){
           const {encodeDAT}=await import('./miyachi.mjs');
-          data=encodeDAT(active.doc,layout,post.planned?await worker('--preview',request):null,post.field);
+          data=encodeDAT(active.doc,layout,post.planned?await worker('--preview',request):null,post.field,await (await optics).options());
         }else if(post.kind==='grbl'){
           data=(await worker('--export-gcode',request)).gcode;
         }else data=JSON.stringify(await worker('--preview',request),null,2)+'\n';
@@ -163,7 +186,8 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const {canceled,filePaths}=await dialog.showOpenDialog(getWindow(),{properties:['openFile'],filters:[{name:'LEC outline study',extensions:['dat']}]});
         if(canceled||!filePaths.length)return null;
         const file=filePaths[0],name=path.basename(file);
-        const decoded=decodeDAT(await readBounded(file,10*1024*1024,true));
+        const units=await (await optics).options();
+        const decoded=decodeDAT(await readBounded(file,10*1024*1024,true),units);
         const sources=[{name:'lec-outlines.svg',format:'svg',text:asSVG(decoded)}],doc=await parse(sources);
         const layers=[],groups=[];
         let index=0;
@@ -178,7 +202,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const layout=validateProject({...newProject(doc,{groups:[]}),layers,groups,miyachi:decoded.job},doc);await sizeStock(layout);
         if(!await discard())return null;
         await store.clearRecovery();active={sources,doc,name};dirty=true;recoveredFrom=null;
-        return {doc,layout,name,dirty,notice:'DAT raw outlines · assumed µm, repositioned to stock. Original transforms, fills and unsupported fields omitted ('+decoded.ignored+' skipped). Keep the original file.'};
+        return {doc,layout,name,dirty,notice:'DAT raw outlines · '+units.scale+' units/mm, repositioned to stock. Original transforms, fills and unsupported fields omitted ('+decoded.ignored+' skipped). Keep the original file.'};
       }
       if(action==='preview-dat'||action==='export-dat'){
         if(!active)throw Error('Import a drawing first');
@@ -186,8 +210,9 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const layout=validateProject(payload.layout,active.doc);
         const field=await machine(true);
         const compiled=payload.planned===true?await worker('--preview',{sources:active.sources,layout,field}):null;
-        const data=encodeDAT(active.doc,layout,compiled,field),decoded=decodeDAT(data);
-        if(action==='preview-dat')return {lines:decoded.objects.flatMap(o=>o.lines),bounds:decoded.bounds,bytes:data.length};
+        const units=await (await optics).options();
+        const data=encodeDAT(active.doc,layout,compiled,field,units),decoded=decodeDAT(data,units);
+        if(action==='preview-dat')return {units:units.label,lines:decoded.objects.flatMap(o=>o.lines),bounds:decoded.bounds,bytes:data.length};
         const {canceled,filePath}=await dialog.showSaveDialog(getWindow(),{defaultPath:'LaserTool-OFFLINE-TEST.dat',filters:[{name:'Offline LEC test only',extensions:['dat']}]});
         if(canceled||!filePath)return null;
         if(path.extname(filePath).toLowerCase()!=='.dat')throw Error('Choose a .dat filename');

@@ -1,6 +1,6 @@
 {
   "name": "lasertool",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "private": true,
   "description": "Offline laser artwork editor and toolpath simulator",
   "main": "desktop/main.cjs",
@@ -15,6 +15,7 @@
     "package:mac": "node scripts/build.mjs && node scripts/package.mjs --mac-only && node scripts/package-universal.mjs",
     "test:miyachi": "node scripts/miyachi-smoke.mjs",
     "build:drawing": "npm ci --prefix draw-deps --ignore-scripts && cd draw-deps && node bundle.cjs",
+    "test:optics": "node scripts/optics-smoke.mjs",
     "test:desktop": "node scripts/ribbon-smoke.mjs",
     "test:drawing": "node scripts/drawing-smoke.mjs && node scripts/draw-tools-smoke.mjs && node scripts/draw-interaction-smoke.mjs",
     "test:controller": "node scripts/controller-smoke.mjs"

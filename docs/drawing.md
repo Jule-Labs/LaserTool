@@ -1,4 +1,4 @@
-# Drawing in LaserTool 0.18
+# Drawing in LaserTool 0.19
 
 ## Using the workspace
 

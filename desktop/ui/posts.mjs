@@ -284,6 +284,7 @@ export function installPosts(getLayout,onProfile){
    $('outName').textContent=label(p);$('outStem').textContent=p.stem+(p.kind==='dat'?'-OFFLINE-TEST':'')+'.'+p.extension;
    $('outHelp').textContent=description(p);$('outPreview').hidden=p.kind!=='dat';
    $('outSave').textContent='Export '+(p.kind==='dat'?'test DAT':p.extension.toUpperCase())+'…';status(output);output.showModal()
+   if(p.kind==='dat')invoke('optics-info').then(v=>{$('outHelp').textContent=description(p)+' '+v.label+' · Change in Setup → Lens tables.'}).catch(e=>status(output,e.message,true))
  };
  $('outPreview').onclick=()=>{output.close();$('openMiyachi').click()};
  $('outSave').onclick=()=>run(output,async()=>{

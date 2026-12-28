@@ -105,7 +105,7 @@ export function workshop(actions){
  for(const [id,title,glyph] of [['undo','Undo','↶'],['redo','Redo','↷']]){
    $(id).title=title;$(id).setAttribute('aria-label',title);$(id).textContent=glyph
  }
- popup('Setup',[['Machine…','machineEdit'],['Stock and offcuts…','openStockDialog'],['Materials…','openPresetsDialog'],['Material tests…','openMaterialTests'],['Post processors…','postSetup'],['Controller files…','lecFiles'],['Miyachi red dot…','openMiyachi']],post)
+ popup('Setup',[['Machine…','machineEdit'],['Stock and offcuts…','openStockDialog'],['Materials…','openPresetsDialog'],['Material tests…','openMaterialTests'],['Post processors…','postSetup'],['Lens tables…','optics'],['DAT inspector…','datLab'],['Controller files…','lecFiles'],['Miyachi red dot…','openMiyachi']],post)
  post.append(side)
  for(const [family,names] of [['Select and navigate',['Select','Nodes','Pan','Zoom']],['Paths',['Line','Polyline','Pen','Freehand']],['Shapes',['Rectangle','Ellipse','Arc','Polygon','Star']],['Text and codes',['Text','QR','Barcode','Trace']],['Inspect',['Measure','Guide']]]){
    const split=el('div','split')

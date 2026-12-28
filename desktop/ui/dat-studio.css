@@ -1,0 +1,190 @@
+dialog.datStudio {
+  width: min(920px, 95vw);
+  max-height: 94vh;
+  overflow: auto;
+  padding: 20px;
+}
+.datStudio [hidden] {
+  display: none !important;
+}
+.datStudio p {
+  line-height: 1.45;
+  margin: 10px 0 0;
+}
+.datStudio .feedback {
+  color: #b4edcb;
+}
+.datStudio .feedback.error {
+  color: #ffb49a;
+}
+.datStudio .dialog-error:empty,
+.datStudio .feedback:empty {
+  display: none;
+}
+.datStudio .studioTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.datStudio .studioTools select,
+.datStudio .studioTools strong {
+  flex: 1;
+  min-width: 140px;
+  margin: 0;
+}
+.datStudio .studioTools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.datStudio .studioTools input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+}
+.datStudio h3 {
+  margin: 8px 0 10px;
+  color: #b4edcb;
+  font-weight: 600;
+}
+.lensPair {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 20px;
+}
+.lensPair section {
+  min-width: 0;
+}
+.lensPair canvas {
+  display: block;
+  width: min(100%, 55vh);
+  height: auto;
+  margin: auto;
+  aspect-ratio: 1;
+  border: 1px solid #365246;
+  border-radius: 8px;
+}
+.lensPair label {
+  font-size: 12px;
+  color: #b6c8c0;
+}
+.lensPair select {
+  width: 100%;
+  margin: 5px 0 10px;
+}
+#lensMeta > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #2e443c;
+}
+#lensMeta b {
+  font-weight: 500;
+  text-align: right;
+}
+#lensHint,
+#lensProfile {
+  margin: 12px 0;
+}
+#ctbApply {
+  margin-top: 12px;
+}
+#ctbNode,
+#datBody small {
+  font-size: 11px;
+  color: #a6bcb1;
+}
+#datFiles {
+  font-size: 13px;
+  color: #bbd7ca;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#datFilters input[type='search'] {
+  width: 206px;
+  margin: 0;
+}
+#datRows {
+  overflow: auto;
+  max-height: 32vh;
+  border: 1px solid #355247;
+  border-radius: 7px;
+  min-height: 110px;
+}
+#datRows table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+#datRows th {
+  position: sticky;
+  top: 0;
+  background: #24372f;
+  text-align: left;
+  z-index: 1;
+}
+#datRows th:last-child {
+  width: 88px;
+}
+#datRows th,
+#datRows td {
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #293d34;
+}
+#datRows tr.changed td:last-child {
+  color: #f5cf90;
+}
+#datRows button {
+  padding: 3px 6px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: monospace;
+  text-align: left;
+}
+#datRows small {
+  display: block;
+  padding: 3px 0 0;
+}
+#datBytes {
+  max-height: 16vh;
+  overflow: auto;
+  padding: 9px 12px;
+  color: #acebcb;
+  background: #0d1915;
+  font: 12px/1.5 monospace;
+}
+#datKey {
+  overflow-wrap: anywhere;
+}
+
+@media (max-height: 740px) {
+  dialog.datStudio {
+    padding: 14px;
+  }
+  .datStudio .studioTools,
+  .datStudio .dialog-heading,
+  .datStudio h3 {
+    margin: 5px 0;
+  }
+  .datStudio p {
+    margin: 5px 0;
+    font-size: 12px;
+  }
+  #datRows {
+    max-height: 26vh;
+  }
+  #datBytes {
+    max-height: 13vh;
+  }
+  .lensPair select {
+    margin: 2px 0 6px;
+  }
+}
