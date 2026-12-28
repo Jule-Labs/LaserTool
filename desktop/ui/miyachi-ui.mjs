@@ -1,0 +1,151 @@
+import {fields,settings} from './miyachi-fields.mjs';
+import {trajectory} from './miyachi-plan.mjs';
+const $=id=>document.getElementById(id);
+const labels={Profiles:'Pen profiles',Object:'Object & fill',Job:'Job',MotorSettingsProfile:'Motion',Laser:'Laser driver',Lens:'Lens & correction'};
+const friendly=k=>k.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2');
+export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>false){
+  const d=document.createElement('dialog');
+  d.className='tool-dialog';d.id='miyachi';d.setAttribute('aria-labelledby','miTitle');
+  d.innerHTML=`
+  <div class="dialog-heading"><div><h2 id="miTitle">Miyachi <span>ML-7320D · LEC-1</span></h2></div><button id="miClose" data-close-dialog="miyachi">Close</button></div>
+  <div class="mi-grid"><div class="mi-view">
+   <div class="mi-bar"><select id="miSource" aria-label="Path source"><option value="outline">Artwork outlines</option><option value="planned">Workshop toolpaths</option></select>
+    <select id="miMode" aria-label="Trace mode"><option>Red dot</option><option>Frame</option></select></div>
+   <div class="mi-screen"><canvas id="miCanvas" aria-label="Red dot simulation from decoded DAT"></canvas><span id="miCursor"></span><span id="miScale"></span></div>
+   <div class="mi-bar"><button id="miPlay" class="primary">Play</button><input id="miSeek" aria-label="Path progress" type="range" min="0" max="10000" value="0">
+    <select id="miSpeed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+   <div id="miInfo"></div><p class="muted" id="miExplain"></p>
+  </div>
+  <div class="mi-controls"><div class="mi-bar"><select id="miSection" aria-label="Settings section"></select><select id="miSlot" aria-label="Pen slot"></select></div>
+   <select id="miLayer" aria-label="Miyachi layer"></select>
+   <input type="search" id="miFilter" placeholder="Filter settings" aria-label="Filter settings">
+   <div id="miFields"></div><p id="miHelp" class="muted"></p>
+  </div></div>
+  <div class="dialog-error error" role="alert"></div>
+  <div id="miResult" role="status"></div>
+  <div class="mi-actions"><div><b>Offline only · Keep test files off the controller.</b><br>Export rebuilds outlines with marking flags off. Use a new filename.</div>
+  <button id="miApply">Apply to study</button><button id="miExport" class="primary">Export test DAT…</button></div>`;
+  document.body.append(d);
+  const c=$('miCanvas'),ctx=c.getContext('2d'),bg=document.createElement('canvas'),g=bg.getContext('2d');
+  let draft,data,track,raf,last,fraction=0,project,busy=false,dirty=false;
+  for(const [key,text] of Object.entries(labels))$('miSection').add(new Option(text,key));
+  for(let i=0;i<8;i++)$('miSlot').add(new Option('Pen '+i,String(i)));
+  function report(msg,bad=false){$('miResult').textContent=msg;$('miResult').classList.toggle('error',bad)}
+  function showFields(){
+    const section=$('miSection').value,slot=$('miSlot').value,global=['Laser','Lens','Job'].includes(section);
+    const target=global?draft:draft.layers[Number($('miLayer').value)];
+    $('miLayer').hidden=global;$('miSlot').hidden=section!=='Profiles';
+    $('miHelp').textContent=['Laser','Lens'].includes(section)?'Study notes only. Raw driver fields vary by hardware. These values never configure a device or enter the DAT.':'Raw WinLase values · leave unknowns blank. Stored with the study and test DAT. They do not generate paths or control playback.';
+    const list=$('miFields');list.replaceChildren();
+    for(const [key,type] of Object.entries(fields[section])){
+      const name=section+'.'+key+(section==='Profiles'?'.'+slot:'');
+      if(!friendly(key).replaceAll(' ','').toLowerCase().includes($('miFilter').value.toLowerCase().replaceAll(' ','')))continue;
+      const label=document.createElement('label'),input=document.createElement(type==='bool'?'select':'input');
+      label.textContent=friendly(key);input.dataset.field=name;input.title=key+' · '+type;input.setAttribute('aria-label',friendly(key));
+      if(type==='bool')for(const [v,t] of [['','Unset'],['true','Yes'],['false','No']])input.add(new Option(t,v));
+      else if(type==='utf16le'){input.maxLength=2048;input.placeholder='Unset'}
+      else {input.type='number';input.step=type.startsWith('float')?'any':'1';input.placeholder='Unset'}
+      input.value=target.miyachi?.[name]??'';
+      input.oninput=()=>{
+        const v=input.value;target.miyachi??={};
+        if(!v&&!input.validity.badInput)delete target.miyachi[name];
+        else target.miyachi[name]=type==='bool'?v==='true':type==='utf16le'?v:input.valueAsNumber;
+        dirty=true;
+        try{settings(target.miyachi,global);report('Changes pending · Apply to keep them in this study.')}
+        catch(err){report(err.message,true)}
+      };
+      label.append(input);list.append(label);
+    }
+    if(!list.children.length)list.textContent='No matching settings.';
+    list.scrollTop=0;
+  }
+  for(const id of ['miSection','miLayer','miSlot'])$(id).onchange=()=>{$('miFilter').value='';showFields()};
+  $('miFilter').oninput=showFields;
+  function stop(){cancelAnimationFrame(raf);raf=null;last=null;$('miPlay').textContent='Play'}
+  function plot(){
+    if(!track||!d.open)return;
+    const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
+    const ratio=window.devicePixelRatio||1;
+    c.width=bg.width=Math.round(w*ratio);c.height=bg.height=Math.round(h*ratio);
+    g.setTransform(ratio,0,0,ratio,0,0);
+    const {width,height}=data.bounds,s=Math.min((w-54)/(width||1e-6),(h-64)/(height||1e-6));
+    project=(x,y)=>[w/2+x*s,h/2-y*s];
+    const step=10**Math.floor(Math.log10(95/s));
+    g.strokeStyle='#213430';g.lineWidth=.6;g.beginPath();
+    for(let i=0;i<w/2;i+=step*s)for(const x of [w/2-i,w/2+i]){g.moveTo(x,0);g.lineTo(x,h)}
+    for(let i=0;i<h/2;i+=step*s)for(const y of [h/2-i,h/2+i]){g.moveTo(0,y);g.lineTo(w,y)}
+    g.stroke();$('miScale').textContent='Grid '+Number(step.toPrecision(3))+' mm';
+    function strokes(lines,color){
+      g.strokeStyle=color;g.lineWidth=1.35;g.beginPath();
+      for(const line of lines)for(const [i,p] of line.entries())g[i?'lineTo':'moveTo'](...project(...p));
+      g.stroke();
+    }
+    if(track.lines!==data.lines)strokes(data.lines,'#536862');
+    strokes(track.lines,'#98cfb9');paint()
+  }
+  function paint(){
+    if(!track||!project)return;
+    const {x,y,skip}=track.sample(fraction),[a,b]=project(x,y),r=window.devicePixelRatio||1;
+    ctx.resetTransform();ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(bg,0,0);ctx.scale(r,r);
+    ctx.beginPath();ctx.arc(a,b,skip?3:5,0,2*Math.PI);
+    ctx.shadowColor='#ff2917';ctx.shadowBlur=skip?0:14*r;ctx.fillStyle=skip?'#8aaba4':'#ff3026';ctx.fill();
+    if(!skip){ctx.beginPath();ctx.arc(a,b,2,0,2*Math.PI);ctx.fillStyle='#fff4c9';ctx.fill()}
+    $('miCursor').textContent=(skip?'Jump  ':'Trace  ')+x.toFixed(2)+' / '+y.toFixed(2)+' mm';
+    $('miSeek').value=Math.round(fraction*10000);
+  }
+  function tick(now){
+    if(last!==null)fraction+=Math.min(now-last,100)*Number($('miSpeed').value)/12000;
+    last=now;fraction=Math.min(1,fraction);paint();
+    if(fraction>=1)stop();else raf=requestAnimationFrame(tick)
+  }
+  $('miPlay').onclick=()=>{if(raf)return stop();if(!track)return;if(fraction>=1)fraction=0;$('miPlay').textContent='Pause';raf=requestAnimationFrame(tick)};
+  $('miSeek').oninput=()=>{stop();fraction=Number($('miSeek').value)/10000;paint()};
+  function trace(){
+    stop();fraction=0;track=trajectory(data.lines,$('miMode').selectedIndex===1);plot()
+  }
+  $('miMode').onchange=()=>{if(data)trace()};
+  new ResizeObserver(plot).observe(c);
+  function lock(value){
+    busy=value;
+    for(const input of d.querySelectorAll('.mi-controls input,.mi-controls select'))input.disabled=value;
+    for(const id of ['miSource','miApply','miClose'])$(id).disabled=value;
+    for(const id of ['miPlay','miSeek','miMode','miExport'])$(id).disabled=value||!track;
+  }
+  async function request(save){
+    stop();lock(true);report('');
+    const planned=$('miSource').value==='planned';
+    try{
+      if(!save){
+        data=track=null;c.width=c.width;$('miScale').textContent=$('miCursor').textContent='';
+        $('miInfo').textContent='Reading back test geometry…';
+        $('miExplain').textContent=(planned?'Workshop operations supply paths, passes and fills. Travel is replaced by direct jumps.':'Transformed outlines on included layers, including hidden layers. Workshop fills and passes are omitted.')+' Artwork is centred. Playback is illustrative. Grey dots indicate jumps.';
+      }
+      const result=await window.laserTool.study(save?'export-dat':'preview-dat',{layout:draft,planned});
+      if(save){if(result)report('Saved '+result.name+' · '+result.bytes.toLocaleString()+' bytes.');return}
+      data=result;trace();
+      const {width,height,count}=data.bounds;
+      $('miInfo').textContent=width.toFixed(2)+' × '+height.toFixed(2)+' mm · '+data.lines.length+' paths · '+count.toLocaleString()+' points · DAT read-back verified';
+    }catch(err){
+      if(!save){$('miInfo').textContent='Preview unavailable';data=track=null}
+      report(err.message,true)
+    }finally{lock(false)}
+  }
+  $('miSource').onchange=()=>request(false);
+  $('miExport').onclick=()=>request(true);
+  $('miApply').onclick=()=>{
+    try{
+      settings(draft.miyachi,true);for(const l of draft.layers)settings(l.miyachi,false);
+      commit(draft);dirty=false;report('Applied. Save the study to keep these settings on disk.')
+    }catch(err){report(err.message,true)}
+  };
+  $('openMiyachi').onclick=()=>{
+    dirty=false;draft=structuredClone(current());$('miLayer').replaceChildren();
+    draft.layers.forEach((l,i)=>$('miLayer').add(new Option(l.name+(l.include?'':' · excluded'),String(i),false,l.id===activeLayer())));
+    for(const id of ['miSource','miMode','miSlot','miSection'])$(id).selectedIndex=0;
+    $("miSource").selectedIndex=plannedDefault()?1:0;
+    $("miFilter").value="";showFields();d.showModal();request(false)
+  };
+  $('miClose').onclick=()=>{if(!busy&&(!dirty||confirm('Discard unapplied Miyachi settings?')))d.close()};
+  d.oncancel=e=>{e.preventDefault();$('miClose').click()};
+  d.onclose=()=>{stop();track=data=draft=null};
+}

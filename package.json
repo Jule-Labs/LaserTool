@@ -1,0 +1,35 @@
+{
+  "name": "lasertool",
+  "version": "0.18.0",
+  "private": true,
+  "description": "Offline laser artwork editor and toolpath simulator",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "node scripts/build.mjs --host && electron .",
+    "build": "node scripts/build.mjs",
+    "build:host": "node scripts/build.mjs --host",
+    "package": "node scripts/build.mjs && node scripts/package.mjs",
+    "test": "node scripts/build.mjs --host && node scripts/test.mjs",
+    "test:imports": "node scripts/import-smoke.mjs",
+    "test:posts": "node scripts/posts-smoke.mjs",
+    "package:mac": "node scripts/build.mjs && node scripts/package.mjs --mac-only && node scripts/package-universal.mjs",
+    "test:miyachi": "node scripts/miyachi-smoke.mjs",
+    "build:drawing": "npm ci --prefix draw-deps --ignore-scripts && cd draw-deps && node bundle.cjs",
+    "test:desktop": "node scripts/ribbon-smoke.mjs",
+    "test:drawing": "node scripts/drawing-smoke.mjs && node scripts/draw-tools-smoke.mjs && node scripts/draw-interaction-smoke.mjs",
+    "test:controller": "node scripts/controller-smoke.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.0",
+    "electron": "45.0.0",
+    "playwright": "1.64.1"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Jule-Labs/LaserTool.git"
+  }
+}

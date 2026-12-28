@@ -1,0 +1,69 @@
+.workspace > :is(.toolbar,.file-row,.operations),body > footer,#drawRail[hidden],header [hidden],main > aside[hidden],.placement [hidden]{display:none}
+main.canvasOnly{grid-template-columns:1fr}
+header{height:50px;min-height:50px;padding:0 16px;gap:14px;flex-wrap:nowrap}
+.brand{font-size:15px;gap:10px;min-width:0}
+.brand .project{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mark{flex:none;padding-top:5px}
+.fileMenu,.ribbon,.split{display:flex;align-items:center}
+.fileMenu{margin-right:auto;gap:2px}
+.fileMenu button,#sideToggle,#drawMenu{border:0;background:transparent;font-size:20px;line-height:1;padding:5px 8px}
+.post-strip{flex-wrap:nowrap}
+.ribbon{flex:none;gap:7px;padding:9px 16px}
+.ribbon button,.flyout summary{font-size:12px;line-height:1.3}
+.split{background:#1b2b25;border-radius:6px;border:1px solid #33473e}
+.split > button,.flyout summary{color:#d7e5df;display:flex;align-items:center;gap:6px;cursor:pointer;background:transparent;border:0;padding:7px 9px;min-height:32px;list-style:none;border-radius:5px;white-space:nowrap}
+.split > button{border-radius:5px 0 0 5px}
+.split summary{padding:7px;color:#a6bcb1;border-left:1px solid #33473e;border-radius:0 5px 5px 0}
+.flyout{position:relative}
+.flyout summary::-webkit-details-marker{display:none}
+.flyout summary:hover,.flyout[open] summary,.ribbon button:hover:enabled,.fileMenu button:hover:enabled,#sideToggle:hover,#drawMenu:hover{background:#314b40}
+.ribbon .split > button[aria-pressed=true]{color:#10291e;background:#b4edcb}
+.ribbon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.flylist{position:absolute;z-index:20;top:calc(100% + 5px);left:0;padding:5px;border:1px solid #425c50;min-width:186px;border-radius:8px;background:#1a2a24;box-shadow:0 10px 24px #0007}
+.split .flylist{left:-36px}
+.post-strip .flylist,.ribbon > .flyout .flylist,#drawBar .flylist{left:auto;right:0}
+#drawBar .flylist{top:auto;bottom:calc(100% + 5px)}
+.flyout .flylist button,#drawBar .flylist button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:transparent;border:0;font:inherit;font-size:13px;padding:8px 10px;border-radius:4px;line-height:1.25}
+.flylist kbd{margin-left:auto;color:#99b2a5}
+.flyout .flylist button:hover:enabled,#drawBar .flylist button:hover:enabled{background:#354f43}
+#drawMenu{margin-left:auto;font-size:24px}
+.drawing-area{position:relative}
+#drawBar{margin:6px 16px 0}
+#drawBar strong{min-width:0;margin-right:5px}
+#drawBar #drawReadout{padding-left:6px}
+.canvas-footer{padding:4px 16px 8px;font-size:11px}
+#position{white-space:nowrap}
+#artworkError:empty{display:none}
+#artworkError{margin:0 16px 8px;max-height:68px;overflow:auto}
+.noticeLine{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);max-width:90%;width:max-content;font-size:12px;padding:7px 10px;background:#1c312b;box-shadow:0 3px 12px #0004}
+.tool-dialog #placementStatus{font-size:13px;max-height:none}
+#layerRows{max-height:32vh;overflow:auto}
+.treeHead{display:grid;grid-template-columns:24px minmax(0,1fr)}
+#layerRows .treeHead button:first-child{display:block;text-align:center;padding:0;border:0;background:transparent;font-size:16px}
+#layerRows .treeHead button:first-child:hover{background:#283d34}
+#layerRows .treeBody{margin:0 0 4px 35px;border-left:1px solid #3c5449;padding-left:6px}
+#layerRows .treeBody button{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:none;padding:6px 8px;margin:0;background:none;color:#b1c7bb}
+#layerRows .treeBody button:hover:enabled{background:#253f34}
+#layerRows .treeBody button[aria-pressed=true]{background:#325545;color:#d4ffe5}
+#layerRows .treeBody button:disabled{opacity:.68}
+.placement input{width:92px}
+.placement{margin:10px 0}
+.placement small{display:block}
+@media(max-width:1150px){
+  .ribbon{gap:4px}
+  .split > button{padding:7px}
+  .split summary{padding:6px}
+  .ribbon .split:nth-child(n+4) > button span{display:none}
+}
+@media(max-width:1020px){
+  .ribbon .split:not(:first-child) > button span{display:none}
+  header{gap:8px}
+  .brand{gap:6px}
+  #drawBar button{padding:5px}
+}
+
+.noticeLine{pointer-events:none;border:1px solid #415d50;border-radius:6px;max-height:4em;overflow:hidden}
+#layerList[hidden]{display:none}
+.layerSettings{margin:10px 0}
+.layerSettings summary{cursor:pointer;color:#aec4b7;padding:4px 0}
+.flylist{max-height:calc(100vh - 180px);overflow:auto}

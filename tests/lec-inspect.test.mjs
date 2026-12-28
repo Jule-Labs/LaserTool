@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+import {once} from 'node:events';
+import {inspectJob,inventory} from '../desktop/lec-inspect.mjs';
+const request={host:'127.0.0.1',folder:'flash',name:'Circle.dat',versions:['fpga','os','2.1']};
+async function fixture(patches={},options={}){
+  const seen=[];
+  const replies={43:'fpga,os,2.1',203:'0,Circle.dat,Unrelated.dat',204:'0,Circle.dat',209:'1',214:'JobIdle',5:'HostLANStream',2:'0',4:'4',3:'0',
+    218:'0,1,Circle.dat',210:'0,',211:'0,1','105,0':'0,0','103,0':'-200,200,200,-200','104,0':'0,0',...patches};
+  const server=net.createServer(s=>{
+    s.on('data',data=>{
+      const cmd=data.toString().trim();seen.push(cmd);
+      const value=replies[cmd]??(/^116,0,0,[0-7]$/.test(cmd)?'0,'+Array(23).fill('1').join(','):'8');
+      if(value==='drop')return s.end();
+      s.write((Array.isArray(value)?value.shift():value)+'\r\n');
+    });
+  });
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  try{
+    const port=server.address().port;
+    if(options.inventory)return await inventory(request,port);
+    const report=await inspectJob({...request,...options},port);
+    assert.ok(seen.every(c=>/^(43|203|204|209|214|5|2|4|3|218|210|211|105,0|103,0|104,0|116,0,0,[0-7]|205,Circle\.dat)$/.test(c)));
+    return {seen,report};
+  }finally{server.close()}
+}
+test('active circle and all eight raw outline profiles, no unrelated names or addresses',async()=>{
+  const {seen,report}=await fixture();
+  assert.ok(report.complete);
+  assert.deepEqual(report.objects[0].size,[400,400]);
+  assert.equal(report.objects[0].profiles.length,8);
+  assert.equal(report.objects[0].profiles[7].values.laserPower,1);
+  assert.equal(seen.at(-1),'3');
+  assert.doesNotMatch(JSON.stringify(report),/127\.0|Unrelated|password/);
+  assert.deepEqual((await fixture({},{inventory:true})).names,['Circle.dat','Unrelated.dat']);
+});
+test('refuse busy, unknown, changed or conflicting state before control',async()=>{
+  for(const p of [{209:'Busy'},{214:'2'},{214:'0'},{5:'HostLan'},{43:'fpga,os,other'},{203:'0,other.dat'}]){
+    const {seen,report}=await fixture(p);
+    assert.ok(report.error);assert.ok(!seen.includes('2'));
+  }
+});
+test('denial, missing job, changed job, failed release and disconnect produce partial reports',async()=>{
+  for(const p of [{2:'55'},{4:'5'},{218:'109'},{218:'0,0,other.dat'},{211:'drop'},{211:'8'},{3:'8'},{214:['1','Busy']}]){
+    const {seen,report}=await fixture(p);
+    assert.ok(!report.complete);assert.ok(!seen.includes('205,Circle.dat'));
+    if(p[2])assert.ok(!seen.includes('3'));
+    else if(p[211]==='drop'||p[3])assert.equal(report.control,'unconfirmed');
+    else assert.equal(seen.at(-1),'3');
+  }
+});
+test('load only original from flash with explicit opt-in and no active job',async()=>{
+  const {seen,report}=await fixture({218:['109','0,0,Circle.dat','0,0,Circle.dat'],'205,Circle.dat':'0'},{allowLoad:true});
+  assert.equal(report.complete,true);assert.equal(seen.filter(c=>c.startsWith('205')).length,1);
+  assert.ok(!(await fixture({218:'0,0,other.dat'},{allowLoad:true})).seen.includes('205,Circle.dat'));
+  await assert.rejects(inspectJob({...request,allowLoad:true,folder:'usb'}));
+  await assert.rejects(inspectJob({...request,name:'a\n2.dat'}));
+});
+test('retain raw unknown profiles and geometry without fabricating units',async()=>{
+  const {report}=await fixture({'103,0':'211','116,0,0,0':'0,1,2','116,0,0,1':'118'});
+  assert.equal(report.complete,false);assert.equal(report.objects[0].rect,null);
+  assert.equal(report.objects[0].profiles[0].values,null);
+  assert.equal(report.control,'released');
+});

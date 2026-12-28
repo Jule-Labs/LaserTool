@@ -1,0 +1,6 @@
+{
+  "source": "Falcon 2 reference profile",
+  "reportedOn": "offline example",
+  "identity": ["No physical controller observation included."],
+  "settings": ["Use the declared study assumptions for simulation only."]
+}

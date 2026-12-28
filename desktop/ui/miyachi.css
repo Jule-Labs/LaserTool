@@ -1,0 +1,26 @@
+#openMiyachi {color:#ffd9d2;border-color:#97665b}
+#miyachi {width:min(1120px,96vw);max-height:94vh}
+#miyachi h2 span {font-weight:400;color:#99b9ac;font-size:14px}
+.mi-grid {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(310px,1fr);gap:22px}
+.mi-view,.mi-controls {display:flex;flex-direction:column;min-width:0;gap:10px}
+.mi-bar,.mi-actions {display:flex;align-items:center;gap:10px}
+#miyachi select, #miyachi input {min-width:0;width:100%;margin:0;padding:7px}
+#miyachi [hidden] {display:none}
+#miSeek {accent-color:#e58172;flex:1}
+#miSpeed {max-width:76px}
+#miPlay {min-width:70px}
+#miMode,#miSlot {max-width:120px}
+.mi-screen {position:relative;background:#0b1413;border:1px solid #364b46;border-radius:8px;overflow:hidden;flex:1;min-height:260px}
+#miCanvas {position:absolute;width:100%;height:100%;inset:0}
+#miScale,#miCursor {position:absolute;bottom:8px;font:11px monospace;color:#aec6bf;left:12px}
+#miScale {left:auto;right:12px}
+#miFields {height:clamp(210px,39vh,460px);overflow:auto;padding-right:8px}
+#miFields label {display:grid;grid-template-columns:minmax(0,1fr) 42%;gap:8px;align-items:center;border-bottom:1px solid #2e423e;padding:5px 0;overflow-wrap:anywhere;font-size:13px;margin:0}
+#miFields input::placeholder {color:#85988f}
+#miyachi p {margin:0;line-height:1.45}
+#miInfo {color:#b0ebce}
+#miResult {margin:10px 0;min-height:18px}
+.mi-actions {border-top:1px solid #385143;padding-top:12px;flex-wrap:wrap}
+.mi-actions div {flex:1;min-width:220px;color:#c1d1cb;line-height:1.5}
+.mi-actions b {color:#f7c88e}
+@media(max-width:780px){.mi-grid{grid-template-columns:1fr}}

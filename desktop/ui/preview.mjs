@@ -1,0 +1,96 @@
+import {diagnosticView,drawDiagnostic,hasDiagnosticLocation} from './diagnostics.mjs';
+// Only renders the immutable backend result. Never derives paths from the editor.
+export function previewUI(getLayout, canBuild, setBusy, navigate,bed) {
+  const $=id=>document.getElementById(id), canvas=$('previewCanvas'),ctx=canvas.getContext('2d');
+  let focus=null;
+  let result=null,revision=0,frame=null,segments=[],total=0,bounds=null,allBounds=null,jobBounds=null,zoom=1,pan={x:0,y:0},drag=null;
+  function stop(){if(frame!==null)cancelAnimationFrame(frame);frame=null;$('playPreview').textContent='Play';}
+  function invalidate(){clearFocus();revision++;stop();result=null;segments=[];$('previewDialog').close();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent='Preview needs rebuilding after edits.';$('previewDiagnostics').replaceChildren();}
+  function draw(){
+    if(!result||!bounds||!$('previewDialog').open)return;
+    const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    const scale=zoom*Math.min((w-40)/Math.max(1,bounds.maxX-bounds.minX),(h-40)/Math.max(1,bounds.maxY-bounds.minY));
+    const screen=p=>({x:w/2+pan.x+(p.x-(bounds.minX+bounds.maxX)/2)*scale,y:h/2+pan.y-(p.y-(bounds.minY+bounds.maxY)/2)*scale});
+    const corner=screen({x:0,y:bed.height});ctx.strokeStyle='#365044';ctx.lineWidth=1;ctx.strokeRect(corner.x,corner.y,bed.width*scale,bed.height*scale);
+    if(result.stockOutline?.length){ctx.strokeStyle='#d8bd78';ctx.setLineDash([6,4]);ctx.beginPath();result.stockOutline.forEach((p,i)=>{const q=screen(p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});ctx.stroke();ctx.setLineDash([]);}
+    const progress=Number($('previewProgress').value)/1000,target=total*progress;
+    let position=null,active=null;
+    for(const s of segments){
+      const a=screen(s.a),b=screen(s.b);const done=target>=s.end;const partial=!done&&target>s.start;
+      const visible=$('showPlanned').checked&&(!s.travel||$('showTravel').checked);
+      ctx.strokeStyle=s.travel?'#9eaaa1':s.color;ctx.globalAlpha=done?(.8):.14;ctx.setLineDash(s.travel?[3,5]:[]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);if(visible)ctx.stroke();
+      if(partial){const t=(target-s.start)/(s.end-s.start),p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};ctx.globalAlpha=.95;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(p.x,p.y);if(visible)ctx.stroke();position=p;active=s;}
+      else if(done){position=b;active=s;}
+    }
+    ctx.globalAlpha=1;ctx.setLineDash([]);
+    if(position&&$('showPlanned').checked){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(position.x,position.y,4,0,Math.PI*2);ctx.fill();}
+    if($('showFrame').checked&&result.frame?.length){ctx.strokeStyle='#73c4eb';ctx.setLineDash([6,5]);ctx.beginPath();result.frame.forEach((p,i)=>{const q=screen(p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});ctx.stroke();ctx.setLineDash([]);}
+    for(const p of result.originals||[]){
+      if(p.included?!$('showOriginal').checked:!$('showExcluded').checked)continue;
+      ctx.strokeStyle=p.included?'#63d7e8':'#ef9ac5';ctx.lineWidth=1.3;ctx.setLineDash(p.included?[6,3]:[2,5]);ctx.beginPath();p.points.forEach((v,i)=>{const q=screen(v);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});ctx.stroke();
+    }
+    ctx.setLineDash([]);ctx.lineWidth=1;
+    if($('showBounds').checked){for(const [kind,color] of [['artwork','#63d7e8'],['output','#b4edcb'],['motion','#efb16c'],['frame','#73c4eb']]){const b=result.reviewBounds?.[kind];if(!b)continue;const q=screen({x:b[0],y:b[3]});ctx.strokeStyle=color;ctx.setLineDash([8,4]);ctx.strokeRect(q.x,q.y,(b[2]-b[0])*scale,(b[3]-b[1])*scale);}ctx.setLineDash([]);}
+    if(focus)drawDiagnostic(ctx,screen,focus);
+    $('previewPosition').textContent=`${Math.round(progress*100)}%${active?` · ${active.travel?'transfer':active.name} · pass ${active.pass}`:''}`;
+  }
+  function prepare(){
+    segments=[];total=0;bounds={minX:0,minY:0,maxX:bed.width,maxY:bed.height};jobBounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};zoom=1;pan={x:0,y:0};let last=null;
+    function segment(a,b,p,travel){const length=Math.hypot(b.x-a.x,b.y-a.y);segments.push({a,b,start:total,end:total+length,color:p.color,name:p.name,pass:p.pass,travel});total+=length;}
+    for(const p of result.paths){if(last&&Math.hypot(last.x-p.points[0].x,last.y-p.points[0].y)>1e-8)segment(last,p.points[0],p,true);for(let i=0;i<p.points.length;i++){const point=p.points[i];jobBounds.minX=Math.min(jobBounds.minX,point.x);jobBounds.minY=Math.min(jobBounds.minY,point.y);jobBounds.maxX=Math.max(jobBounds.maxX,point.x);jobBounds.maxY=Math.max(jobBounds.maxY,point.y);bounds.minX=Math.min(bounds.minX,point.x);bounds.minY=Math.min(bounds.minY,point.y);bounds.maxX=Math.max(bounds.maxX,point.x);bounds.maxY=Math.max(bounds.maxY,point.y);if(i)segment(p.points[i-1],point,p,p.kind==='travel');}last=p.points.at(-1);}
+    for(const p of result.stockOutline||[]){bounds.minX=Math.min(bounds.minX,p.x);bounds.minY=Math.min(bounds.minY,p.y);bounds.maxX=Math.max(bounds.maxX,p.x);bounds.maxY=Math.max(bounds.maxY,p.y);}
+    for(const p of result.frame||[]){bounds.minX=Math.min(bounds.minX,p.x);bounds.minY=Math.min(bounds.minY,p.y);bounds.maxX=Math.max(bounds.maxX,p.x);bounds.maxY=Math.max(bounds.maxY,p.y);}
+    allBounds={...bounds};if(!Number.isFinite(jobBounds.minX))jobBounds=allBounds;
+    $('previewBoundsSummary').replaceChildren(...[['artwork','Artwork · cyan'],['output','Cut/engrave · green'],['motion','Motion · orange'],['frame','Frame route · blue']].map(([key,label])=>{const row=document.createElement('div');row.dataset.bounds=key;const b=result.reviewBounds?.[key];row.textContent=label+': '+(b?`${(b[2]-b[0]).toFixed(3)} × ${(b[3]-b[1]).toFixed(3)} mm · X ${b[0].toFixed(3)}…${b[2].toFixed(3)}, Y ${b[1].toFixed(3)}…${b[3].toFixed(3)}`:'none');return row;}));
+    $('previewFitArtwork').disabled=!result.reviewBounds?.artwork;$('previewFitOutput').disabled=!result.reviewBounds?.output;
+  }
+  $('buildPreview').onclick=async()=>{
+    if(!canBuild())return;invalidate();const token=revision;setBusy(true);stop();$('previewSummary').textContent='Building from embedded artwork…';const started=performance.now();$('cancelPreview').hidden=false;$('cancelPreview').disabled=false;const timer=setInterval(()=>{$('previewSummary').textContent=`Building from embedded artwork… ${((performance.now()-started)/1000).toFixed(1)} s`;},500);
+    try{
+      const next=await window.laserTool.study('preview',getLayout());if(token!==revision)return;
+      clearFocus();result=next;prepare();const s=result.stats;
+      $('previewSummary').textContent=`${s.layers} included layers · ${s.outlines} outlines · ${s.traversals} traversals. ${s.contours} contours. Line length ${s.lengthMm.toFixed(1)} mm; transfers ${s.travelMm.toFixed(1)} mm ${result.placement.mode==='relative'?'(from declared current position)':'(starting position unknown)'}. Feed-only estimate ${s.estimatedMinutes.toFixed(2)} min, excludes acceleration. ${result.rehearsalAllowed?'Rehearsal available.':'Resolve errors to animate; static review available.'}`;
+      $('previewDiagnostics').replaceChildren(...result.diagnostics.map(d=>{const li=document.createElement('li');li.className=d.level;li.dataset.code=d.code;li.textContent=d.message;diagnosticActions(li,d);return li;}));
+      $('showPreview').disabled=false;$('exportPlan').disabled=false;$('exportGcode').disabled=!result.rehearsalAllowed;$('loadLab').disabled=!result.rehearsalAllowed;$('loadFrame').disabled=!result.rehearsalAllowed;$('playPreview').disabled=!result.rehearsalAllowed;$('previewProgress').value=1000;
+      $('previewIdentity').textContent=`Snapshot ${result.id.slice(0,16)} · Hardware disabled · Animation speed is illustrative. Estimate excludes acceleration and controller limits. Dashed gray lines are transfers. ${result.placement.mode==='relative'?'Initial travel starts at the declared head position.':'Initial travel is unknown in bed-coordinate mode.'}`;
+    }catch(error){clearFocus();result=null;$('previewDiagnostics').replaceChildren();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent=error.message;}
+    finally{clearInterval(timer);$('cancelPreview').hidden=true;setBusy(false);}
+  };
+  $('cancelPreview').onclick=async()=>{$('cancelPreview').disabled=true;try{await window.laserTool.study('cancel-preview');}catch(e){$('previewSummary').textContent=e.message;}};
+  for(const [id,action] of [['exportPlan','export-plan'],['exportGcode','export-gcode']])$(id).onclick=async()=>{if(!result||!canBuild())return;setBusy(true);try{const saved=await window.laserTool.study(action,getLayout());if(saved)$('previewSummary').textContent+=` Saved ${saved.name}.`;}catch(e){$('previewSummary').textContent=e.message;}finally{setBusy(false);}};
+  function clearFocus(){focus=null;$('previewFocus').hidden=true;}
+  function diagnosticActions(li,d){
+    if(!d.target)return;
+    const row=document.createElement('div');row.className='diagnostic-actions';
+    const button=(label,action,name)=>{const b=document.createElement('button');b.textContent=label;b.dataset.diagnosticAction=name;b.onclick=()=>{if(result&&canBuild())action();};row.append(b);};
+    const t=d.target;
+    if(hasDiagnosticLocation(result,d))button('Show location',()=>{const view=diagnosticView(result,d);stop();focus=view;$('previewFocus').hidden=false;$('previewFocusText').textContent=d.message+' Gold: affected paths.'+(view.points.length?' Pink rings: reported endpoints/segment (markers are not to scale).':'');$('previewProgress').value=1000;$('previewDialog').showModal();fitView(view.bounds);},'location');
+    if(t.groupId||t.layerId)button(t.groupId?'Show part':'Show layer',()=>navigate(d,result.resolvedOffset,'artwork'),'artwork');
+    const labels={operation:'Edit operation…',repair:'Gap repair…',stock:'Edit stock…',placement:'Placement settings',layers:'Layer settings'};
+    if(labels[t.setting])button(labels[t.setting],()=>navigate(d,result.resolvedOffset,t.setting),'setting');
+    if(row.children.length)li.append(row);
+  }
+  $('clearPreviewFocus').onclick=()=>{clearFocus();draw();};
+  for(const id of ['showFrame','showTravel','showOriginal','showExcluded','showBounds','showPlanned'])$(id).onchange=draw;
+  function fitView(b){bounds={...b};zoom=1;pan={x:0,y:0};draw();}
+  $('previewFitJob').onclick=()=>{if(result)fitView(jobBounds);};
+  for(const [id,key] of [['previewFitArtwork','artwork'],['previewFitOutput','output']])$(id).onclick=()=>{const b=result?.reviewBounds?.[key];if(b)fitView({minX:b[0],minY:b[1],maxX:b[2],maxY:b[3]});};
+  $('previewFitBed').onclick=()=>{if(!result)return;const b={...allBounds};for(const p of result.originals||[])if(p.included||$('showExcluded').checked)for(const q of p.points){b.minX=Math.min(b.minX,q.x);b.minY=Math.min(b.minY,q.y);b.maxX=Math.max(b.maxX,q.x);b.maxY=Math.max(b.maxY,q.y);}fitView(b);};
+  canvas.addEventListener('wheel',event=>{event.preventDefault();if(!result)return;const next=Math.max(.1,Math.min(200,zoom*Math.exp(-event.deltaY*.002))),factor=next/zoom,rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left-canvas.clientWidth/2,y=event.clientY-rect.top-canvas.clientHeight/2;pan={x:x-(x-pan.x)*factor,y:y-(y-pan.y)*factor};zoom=next;draw();},{passive:false});
+  canvas.onpointerdown=event=>{if(event.button!==0)return;drag={x:event.clientX,y:event.clientY,pan:{...pan}};canvas.setPointerCapture(event.pointerId);};
+  canvas.onpointermove=event=>{if(!drag)return;pan={x:drag.pan.x+event.clientX-drag.x,y:drag.pan.y+event.clientY-drag.y};draw();};
+  const endPan=()=>{drag=null;};canvas.onpointerup=endPan;canvas.onpointercancel=endPan;canvas.onlostpointercapture=endPan;
+  for(const [id,action]of [['loadLab','lab-load'],['loadFrame','lab-frame']])$(id).onclick=async()=>{if(!result||!canBuild())return;setBusy(true);try{const snapshot=await window.laserTool.study(action,getLayout());window.dispatchEvent(new CustomEvent('lab-snapshot',{detail:snapshot}));$('labTab').click();}catch(e){$('previewSummary').textContent=e.message;}finally{setBusy(false);}};
+  $('showPreview').onclick=()=>{if(result){$('previewDialog').showModal();draw();}};
+  $('closePreview').onclick=()=>{$('previewDialog').close();stop();};$('previewDialog').addEventListener('close',stop);
+  $('previewProgress').oninput=()=>{stop();draw();};
+  $('playPreview').onclick=()=>{
+    if(frame!==null){stop();return;}if(!result?.rehearsalAllowed)return;
+    if(Number($('previewProgress').value)>=1000)$('previewProgress').value=0;
+    const start=performance.now(),initial=Number($('previewProgress').value);$('playPreview').textContent='Pause';
+    function tick(now){$('previewProgress').value=Math.min(1000,initial+(now-start)/20);draw();if(Number($('previewProgress').value)>=1000)stop();else frame=requestAnimationFrame(tick);}
+    frame=requestAnimationFrame(tick);
+  };
+  new ResizeObserver(draw).observe(canvas);
+  return {invalidate};
+}

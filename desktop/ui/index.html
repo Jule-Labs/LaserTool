@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>LaserTool 0.18.0 · Workshop</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="miyachi.css">
+  <link rel="stylesheet" href="posts.css"><link rel="stylesheet" href="draw.css"><link rel="stylesheet" href="workshop.css">
+</head>
+<body>
+  <header><div class="brand"><span class="mark">L</span> LaserTool <span class="muted">/</span> <span class="project">Untitled study</span></div><div class="post-strip">
+    <select id="postChoice" aria-label="Active post processor" disabled></select>
+    <button id="postSetup">Post processors…</button>
+    <button id="postOutput" class="primary" disabled>Post process…</button>
+    <button id="lecFiles">Controller files…</button>
+  </div></header>
+  <main>
+    <section class="workspace">
+      <div class="toolbar"><div><strong>Workspace</strong><span class="muted"> / offline artwork</span></div><div><button id="zoomOut" aria-label="Zoom out">−</button><button id="fit">Fit bed</button><button id="fitAll">Bed + artwork</button><button id="zoomIn" aria-label="Zoom in">+</button></div></div>
+        <div class="file-row"><button id="newStudy">New study</button><button id="importDxf" class="primary">Import DXF</button><button id="importSvg">Import SVG</button><button id="openDat">Open DAT…</button><button id="openMiyachi" aria-haspopup="dialog">Miyachi · Red dot</button><button id="appendArtwork">Add artwork…</button><button id="openStudy">Open study</button><button id="saveStudy" disabled>Save study…</button><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button><button id="fitArtwork">Fit artwork</button><button id="moveLayout" title="Translate the whole layout to the bed corner; retain size and relative spacing">Move layout to bed</button></div>
+      <div id="diagnosticFocus" class="diagnostic-focus" hidden><span id="diagnosticFocusText" role="status"></span><button id="clearDiagnosticFocus">Clear highlight</button></div>
+      <div class="canvas-wrap"><canvas id="bed" tabindex="0" aria-label="Offline artwork canvas, dimensions in millimetres"></canvas><span class="canvas-label">STUDY BED 400 × 415 mm</span></div>
+      <div class="canvas-footer"><span>Drag empty space to box-select · Shift-drag pans · arrows nudge</span><span id="position">X 60.0 · Y 60.0 mm</span></div>
+      <section class="operations">
+
+        <div class="compact-row recovery-row"><select id="recoveryList" aria-label="Recovery snapshots"></select><button id="recoverStudy" disabled>Recover snapshot</button><button id="refreshRecovery">Refresh recovery</button><span id="recoveryStatus" class="muted">Recovery snapshots stay local.</span></div>
+        <div class="arrange-row"><select id="objects" multiple aria-label="Artwork groups"></select><div class="placement"><div><button id="selectAll">Select all</button><button id="clearSelection">Clear</button><button id="group">Group</button><button id="ungroup">Ungroup</button></div><label>X <input id="posX" type="number" step="0.1" aria-label="Selection X in millimetres"></label><label>Y <input id="posY" type="number" step="0.1" aria-label="Selection Y in millimetres"></label><button id="applyPosition">Place (mm)</button><small id="dimensions"></small></div></div>
+        <details id="partTools" class="part-tools" open><summary>Part editing</summary>
+          <div class="compact-row"><input id="partName" aria-label="Selected part name" maxlength="80" placeholder="Select one part to name"><button id="renamePart">Rename</button><button id="copyParts" title="Copy selected artwork (⌘C / Ctrl+C)">Copy</button><button id="pasteParts" title="Paste artwork (⌘V / Ctrl+V)">Paste</button><button id="duplicate">Duplicate</button><button id="deleteParts">Delete</button></div>
+          <div class="compact-row"><button id="rotateLeft">↶ 90°</button><button id="rotateRight">↷ 90°</button><input id="rotationDegrees" type="number" value="90" aria-label="Rotation in degrees"><button id="rotateCustom">Rotate CCW</button><select id="assignLayer" aria-label="Destination layer"></select><button id="assignParts">Assign layer</button></div>
+          <div class="transform-tools"><label>W <input id="sizeW" type="number" min="0.01" step="0.1"></label><label>H <input id="sizeH" type="number" min="0.01" step="0.1"></label><label><input id="aspectLock" type="checkbox" checked> Link</label><button id="applySize">Set size (mm)</button><button id="mirrorX">Mirror X</button><button id="mirrorY">Mirror Y</button></div>
+          <div class="transform-tools"><label>Close gaps ≤ <input id="repairTolerance" type="number" value="0.001" min="0" max="1" step="0.001"> mm</label><button id="repairGaps">Apply gap repair</button><button id="clearRepair">Remove repair</button><span class="muted">Inspect repairs in Preview; undoable</span></div>
+          <div class="transform-tools"><select id="alignMode" aria-label="Alignment"><option value="left">Left</option><option value="centerX">Horizontal centers</option><option value="right">Right</option><option value="bottom">Bottom</option><option value="centerY">Vertical centers</option><option value="top">Top</option><option value="distributeX">Distribute horizontally</option><option value="distributeY">Distribute vertically</option></select><button id="alignParts">Align selection</button></div>
+          <div class="transform-tools"><label>Columns <input id="arrayColumns" type="number" min="1" max="100" value="2"></label><label>Rows <input id="arrayRows" type="number" min="1" max="100" value="1"></label><label>Gap mm <input id="arrayGap" type="number" min="0" value="5"></label><button id="arrayParts">Make array</button></div>
+        </details>
+        <div class="bed-placement"><label><input id="stockEnabled" type="checkbox" checked> Check stock</label><label>Stock W <input id="stockWidth" type="number" value="400" min="1" max="400"></label><label>H <input id="stockHeight" type="number" value="400" min="1" max="415"></label><label>X <input id="stockX" type="number" value="0"></label><label>Y <input id="stockY" type="number" value="0"></label><button id="applyStock">Set stock / offcut (mm)</button></div>
+        <div class="bed-placement"><label>Margin <input id="margin" type="number" value="10" min="0" max="199" step="1" aria-label="Bed margin in millimetres"> mm</label><button id="toCorner">Selection to corner</button><button id="centerBed">Center selection on bed</button><span class="muted">No resizing</span></div>
+        <div class="bed-placement"><label>Part gap <input id="packingGap" type="number" value="0.5" min="0" step="0.1" aria-label="Arrangement gap in millimetres"> mm</label><label><input id="packingRotation" type="checkbox"> Allow 90° rotation</label><button id="arrangeSelected">Arrange selected on stock</button><span class="muted">Separate outlines; kerf allowance included. Group holes first.</span></div>
+        <p id="placementStatus" role="status" class="muted">Box-select fully enclosed groups. Ctrl/⌘ adds to selection; Escape cancels. Arrow keys move 1 mm, Shift + arrows 10 mm.</p>
+        <p id="artworkStatus" class="muted" role="status">Import a DXF or SVG to arrange at its declared physical size.</p><p id="artworkError" class="error" role="alert"></p>
+      </section>
+    </section>
+    <aside>
+      <div class="machine-card">
+        <label for="machineChoice">Active machine</label><span>0.18.0</span>
+        <select id="machineChoice" disabled></select><button id="machineEdit">Setup…</button>
+        <strong id="machineField"></strong>
+      </div>
+      <div class="side-tabs" role="tablist" aria-label="Workspace panels"><button id="layersTab" role="tab" aria-selected="true">Layers</button><button id="previewTab" role="tab" aria-selected="false">Preview</button><button id="labTab" role="tab" aria-selected="false">Run lab</button><button id="machineTab" role="tab" aria-selected="false">Machine</button></div>
+      <section id="layersPanel" role="tabpanel" aria-labelledby="layersTab">
+        <div class="section-heading"><h2>Layers &amp; operations</h2><span id="layerCount" class="muted"></span></div>
+        <div id="layerRows"></div>
+        <button id="editLayers">Edit layer table…</button>
+        <select id="layerList" aria-label="Layers in operation order"></select>
+        <div class="compact-row"><button id="addLayer">Add layer</button><button id="removeLayer">Remove empty</button><button id="layerUp" aria-label="Move layer up">↑</button><button id="layerDown" aria-label="Move layer down">↓</button></div>
+        <div class="layer-editor"><label>Name <input id="layerName" maxlength="80"></label><label>Color <input id="layerColor" type="color" value="#8ed6b0"></label><button id="renameLayer">Apply name/color</button></div>
+        <div class="layer-flags"><label><input id="layerVisible" type="checkbox" checked> Visible in editor</label><label><input id="layerLocked" type="checkbox"> Lock part editing</label><label><input id="layerInclude" type="checkbox" checked> Include in preview/output</label></div>
+        <p class="muted small-note">Visibility and locking do not change output inclusion. Hardware output is unavailable.</p>
+        <div class="section-heading"><h2>Operation settings</h2></div>
+        <div class="operation-fields"><label>Intent <select id="operationKind"><option value="unassigned">Unassigned</option><option value="cut">Cutting · follow outlines</option><option value="score">Scoring · follow outlines</option><option value="fill">Engraving · fill</option><option value="fill-line">Engraving + outline</option></select></label><label>Speed (mm/min) <input id="operationSpeed" type="number" min="0.01" max="100000" placeholder="Required for rehearsal"></label><label>Power (%) <input id="operationPower" type="number" min="0" max="100" placeholder="Required for rehearsal"></label><label>Passes <input id="operationPasses" type="number" min="1" max="100" value="1"></label><label>Kerf width (mm) <input id="operationKerf" type="number" min="-5" max="5" step="0.01" value="0"></label><label>Fill rule <select id="operationFillRule"><option value="source">Source rule</option><option value="evenodd">Even-odd holes</option><option value="nonzero">Nonzero winding</option></select></label><label>Scan interval (mm) <input id="operationInterval" type="number" min="0.01" max="10" step="0.01" value="0.1"></label><label>Scan angle (°) <input id="operationScanAngle" type="number" min="-180" max="180" value="0"></label><label>Overscan (mm) <input id="operationOverscan" type="number" min="0" max="100" step="0.1" value="0"></label><label><input id="operationAirAssist" type="checkbox"> Air assist on</label><label>Combined order <select id="operationOrder"><option value="fill-first">Fill then outline</option><option value="outline-first">Outline then fill</option></select></label><label>Outline speed (mm/min) <input id="operationOutlineSpeed" type="number" min="0.01" max="100000"></label><label>Outline power (%) <input id="operationOutlinePower" type="number" min="0" max="100"></label><label>Outline passes <input id="operationOutlinePasses" type="number" value="1" min="1" max="100"></label><button id="applyOperation">Apply operation</button></div>
+        <p class="muted small-note">No material recipes are supplied. Combined operations have separate outline settings; the order is editable. Air on/off uses simulator M8/M9; physical Falcon mapping is unverified. Positive kerf expands outer edges and shrinks holes by half the entered width. Fill is unidirectional; preview includes laser-off overscan. Review compensated geometry before export.</p>
+        <div class="compact-row"><label>LightBurn kerf offset <input id="kerfOffset" type="number" step="0.01" value="0"></label><button id="convertKerf">Copy as full width × 2</button></div>
+        <details class="preset-panel"><summary>Materials &amp; operation presets</summary>
+          <div class="material-library-grid">
+            <section><h3>Material batch</h3><label>Choose material <select id="materialList"></select></label><button id="newMaterial">New material</button>
+              <label>Material name <input id="presetMaterial" maxlength="80" placeholder="e.g. Plywood — store / date"></label>
+              <div class="material-thickness"><label>Nominal thickness (mm) <input id="presetThickness" type="number" min="0.01" max="100" step="0.1"></label><label>Measured thickness (mm) <input id="presetMeasuredThickness" type="number" min="0.01" max="100" step="0.01"></label></div>
+              <div class="compact-row"><button id="saveMaterial">Save material</button><button id="deleteMaterial">Delete empty material</button></div>
+            </section>
+            <section><h3>Operation recipes</h3><label>Saved operation <select id="presetList" aria-label="Material operation presets"></select></label><div class="compact-row"><button id="applyPreset">Use preset…</button><button id="deletePreset">Delete operation</button></div>
+              <p id="savedPresetSummary" class="muted"></p>
+              <label>Operation name <input id="presetName" maxlength="80" placeholder="e.g. Cutting, Engraving, Scoring"></label>
+              <label>Operation notes <textarea id="presetNotes" maxlength="2000" rows="2"></textarea></label>
+              <label class="check-label"><input id="presetTested" type="checkbox"> I have tested these values</label>
+              <p id="presetSource" class="muted"></p><div class="compact-row"><button id="savePreset">Save as new preset</button><button id="updatePreset">Update selected preset</button></div>
+            </section>
+          </div><p id="materialError" class="error" role="alert"></p><p id="materialStatus" class="muted" role="status"></p>
+          <p class="muted small-note">Recipes copy settings; later library edits never change a saved study. Material thickness does not resize artwork. A tested flag records your observation.</p>
+        </details>
+      </section>
+      <section id="previewPanel" role="tabpanel" aria-labelledby="previewTab" hidden>
+        <h3>Offline toolpath preview</h3><p class="muted">Review layer inclusion, sequence and placement. This cannot operate hardware.</p>
+        <div class="operation-fields"><label>Placement <select id="placementMode"><option value="bed">Artwork bed coordinates</option><option value="relative">Current position · declared head</option></select></label><label>Anchor <select id="placementAnchor"><option value="bottom-left">Bottom left</option><option value="bottom">Bottom</option><option value="bottom-right">Bottom right</option><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option><option value="top-left">Top left</option><option value="top">Top</option><option value="top-right">Top right</option></select></label><label>Declared head X (mm) <input id="headX" type="number" value="200"></label><label>Declared head Y (mm) <input id="headY" type="number" value="207.5"></label><button id="applyPlacement">Apply placement intent</button></div><p class="muted small-note">These are offline coordinates, not measured machine position. Frame simulation returns to the same declared point.</p>
+        <button id="buildPreview" class="primary wide">Build toolpath preview</button><button id="cancelPreview" class="wide" hidden>Cancel planning</button>
+        <p id="previewSummary" role="status">No preview built.</p>
+        <button id="showPreview" class="wide" disabled>Open preview</button>
+        <div class="compact-row"><button id="loadLab" disabled>Load into run lab</button><button id="loadFrame" disabled>Load frame simulation</button><button id="exportPlan" disabled>Export plan JSON</button><button id="exportGcode" disabled>Export G-code…</button></div><p class="small-note muted">Experimental export assumes GRBL M4 laser mode, S-max 1000 and G54 XY millimetres. Verify origin and machine behavior externally. Only the private simulator can receive output. No physical controller connection.</p>
+        <ul id="previewDiagnostics" class="diagnostics"></ul>
+      </section>
+      <section id="labPanel" role="tabpanel" aria-labelledby="labTab" hidden>
+        <h3>Virtual run lab</h3><p class="muted">Rehearse a reviewed plan. Hardware remains disabled.</p>
+        <h4 class="lab-section-title">Simulator connection</h4>
+        <button id="virtualCncConnect" class="wide">Start private VirtualCNC (macOS/Linux)</button><button id="labConnect" class="wide">Connect in-memory lab</button>
+        <div class="status-card" id="labStatusCard"><span class="eyebrow" id="labPlanKind">VIRTUAL RUN</span><strong id="labState" role="status">Disconnected</strong><progress id="labProgressBar" max="1" value="0" aria-label="Acknowledged plan lines"></progress><p id="labProgress"></p><p id="labReason" class="muted"></p><small id="labIdentity"></small></div>
+        <div class="compact-row lab-run-actions"><button id="labStart" class="primary">Start simulation</button><button id="labPause">Pause</button><button id="labResume">Resume</button><button id="labAbort" class="stop-action">Abort</button></div>
+        <div class="lab-next"><span class="eyebrow">NEXT STEP</span><p id="labNextStep" role="status">Connect a simulator, then review and load a plan from Preview.</p><button id="labPreview">Go to Preview</button></div>
+        <p id="virtualCncStatus" class="muted small-note"></p>
+        <div class="compact-row lab-clock"><label class="small-note"><input id="labAutoTick" type="checkbox" checked> Advance automatically</label><button id="labTick">Step 100 ms</button></div>
+        <button id="labDisconnect" class="wide">Disconnect simulator</button>
+        <details id="jogTools"><summary>Finite jog · simulation only</summary><div class="compact-row"><label>Step <select id="jogDistance"><option value="0.1">0.1 mm</option><option value="1" selected>1 mm</option><option value="10">10 mm</option></select></label><label>Feed <input id="jogFeed" type="number" min="100" max="3000" value="600"> mm/min</label></div><div class="jog-grid"><button id="jogUp" aria-label="Jog positive Y">Y +</button><button id="jogLeft" aria-label="Jog negative X">X −</button><button id="jogCancel">Cancel jog</button><button id="jogRight" aria-label="Jog positive X">X +</button><button id="jogDown" aria-label="Jog negative Y">Y −</button></div><p id="jogStatus" class="small-note muted"></p><p class="small-note muted">Each click requests one bounded step with output off. Jogging discards the loaded plan. In-memory position models jogging only; use private VirtualCNC for motion inspection. Physical head movement by hand remains your main workflow.</p></details>
+        <p id="hostStatus" class="muted small-note">Host guard: sleep inhibition during active simulation; interruption requires reconnect.</p><p id="labErrorMessage" class="error" role="alert"></p>
+        <details id="labFaultTools"><summary>Fault injection · in-memory lab</summary><p class="small-note muted">Deliberately interrupt a rehearsal to inspect recovery. These controls are unavailable for private VirtualCNC.</p><div class="compact-row"><button id="labAlarm">Alarm</button><button id="labReset">Unexpected reset</button><button id="labError">Command error</button><button id="labStall">Toggle stalled replies</button></div></details>
+        <details id="labProtocol"><summary>Protocol trace</summary><pre id="labLog"></pre></details>
+        <div class="lab-history"><h4 class="lab-section-title">Virtual run history</h4><div class="compact-row"><button id="labHistory">Refresh history</button><button id="exportRunHistory">Export…</button></div><p id="labHistoryStatus" class="small-note muted" role="status">Refresh to see saved rehearsals. Simulation does not record physical material results.</p><ul id="labHistoryList" class="diagnostics"></ul></div>
+      </section>
+      <section id="machinePanel" role="tabpanel" aria-labelledby="machineTab" hidden>
+      <div class="section-heading"><h2>Machine settings</h2></div>
+      <strong id="fieldSummary"></strong>
+      <div class="compact-row"><button id="configureField">Configure workspace…</button></div>
+      <div id="machineDat">
+        <p id="machineGeometry"></p>
+        <div class="compact-row"><button id="machinePens">Pen settings &amp; red dot…</button><button id="machineFiles">Controller files…</button></div>
+        <p class="muted">Use Layers for workshop operations. Set the individual Miyachi pen profiles in Pen settings.</p>
+      </div>
+      <div id="falconTools"><p class="muted">Enclosure interlock: not connected / monitoring unavailable. Air intensity is adjusted on the cutter. Finish behavior: stay at final point. Custom start/end code is deferred.</p>
+      <h3>Falcon simulator</h3><div class="compact-row"><button id="openMachineSetup">Machine setup…</button></div>
+      <h3>Connection diagnostics</h3><p class="muted">Compare the private simulator with your reported Falcon profile. Physical devices are listed by name only; access remains disabled.</p><div class="compact-row"><button id="refreshConnections">Refresh diagnostics</button><button id="exportConnections">Export report…</button></div><p id="connectionSummary" class="small-note">Refresh to inspect this host and simulator.</p><p id="connectionError" class="error" role="alert"></p><p id="connectionInventory" class="muted small-note"></p><ul id="connectionPorts" class="diagnostics"></ul><p id="connectionVirtualCNC" class="muted small-note"></p><p id="connectionState" class="small-note"></p><details><summary>Profile comparison and captured settings</summary><ul id="connectionChecks" class="diagnostics"></ul><pre id="connectionObserved"></pre><p class="muted small-note">Matches apply to the simulator. Actual travel, reference, air commands and material behavior remain unverified.</p></details>
+      <p id="connectionTransport" class="muted small-note"></p>
+      <h3>Connection-state sandbox</h3><p class="muted">A separate in-memory controller for inspecting GRBL states. Use Run lab to rehearse a loaded plan.</p>
+      <div class="status-card"><span class="eyebrow">CONNECTION</span><strong id="state" role="status">Starting simulator…</strong><dl><dt>Firmware</dt><dd id="firmware">—</dd><dt>Controller state</dt><dd id="raw">Unknown</dd><dt>Reference</dt><dd>Unknown</dd><dt>Output</dt><dd class="safe">Disabled</dd></dl></div>
+      <div class="button-row"><button class="primary" id="connect">Connect simulator</button><button id="disconnect" disabled>Disconnect</button></div>
+      <button id="status" class="wide" disabled>Query simulated status</button>
+      <p id="error" class="error" role="alert"></p>
+      <div class="section-heading"><h2>Fault scenarios</h2></div><div class="button-row faults"><button id="alarm" disabled>Alarm</button><button id="reset" disabled>Reset</button><button id="drop" disabled>Disconnect cable</button></div>
+      <div class="run-gate"><strong>Hardware controls unavailable</strong><p>No physical home, jog, frame or laser controls exist. Virtual framing is available in Preview.</p><button disabled class="wide">Start job — disabled</button></div>
+      <details open><summary>Simulation diagnostics</summary><pre id="log" aria-label="Simulation diagnostics">Waiting for connection.</pre></details>
+      </div></section>
+    </aside>
+  </main>
+  <dialog id="previewDialog"><div class="preview-heading"><h2>Offline toolpath rehearsal</h2><button id="closePreview">Close</button></div><p class="muted">Includes hidden layers when output inclusion is on. Only the private simulator may receive this plan. Physical operation remains disabled. Dashed paths are unpowered movement.</p><div class="compact-row"><button id="previewFitJob">Fit motion</button><button id="previewFitArtwork">Fit artwork</button><button id="previewFitOutput">Fit cut/engrave</button><button id="previewFitBed">Bed + job</button><label class="small-note"><input id="showTravel" type="checkbox" checked> Show travel</label><label class="small-note"><input id="showFrame" type="checkbox"> Show unpowered frame / return route</label><span class="muted small-note">Scroll to zoom · drag to pan</span></div><details id="previewReview"><summary>Compare outlines &amp; bounds</summary><div class="compact-row"><label><input id="showPlanned" type="checkbox" checked> Planned paths · layer colors</label><label><input id="showOriginal" type="checkbox"> Original outlines · cyan</label><label><input id="showExcluded" type="checkbox"> Excluded artwork · pink dotted</label><label><input id="showBounds" type="checkbox"> Bounds rectangles</label></div><div id="previewBoundsSummary" class="review-bounds"></div><p class="muted small-note">Originals precede repair, kerf and fill. Excluded artwork is context only. Cut/engrave bounds include planned paths even at zero power. Motion includes transfers and overscan; frame includes the declared start/return. Bed-coordinate mode has unknown initial travel.</p></details><div id="previewFocus" class="diagnostic-focus" hidden><span id="previewFocusText" role="status"></span><button id="clearPreviewFocus">Clear highlight</button></div><canvas id="previewCanvas" aria-label="Backend-generated offline toolpath preview"></canvas><div class="compact-row"><button id="playPreview">Play</button><input id="previewProgress" type="range" min="0" max="1000" value="1000" aria-label="Preview progress"><span id="previewPosition"></span></div><p id="previewIdentity" class="muted"></p></dialog>
+  <footer><span>Local workspace · millimetres</span><span>Workshop / 0.18.0</span></footer>
+  <script src="renderer.js"></script>
+  <script type="module" src="connections.js"></script>
+  <script src="dialogs.js"></script>
+  <script type="module" src="artwork.js"></script>
+</body>
+</html>

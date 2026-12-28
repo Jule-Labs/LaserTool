@@ -1,0 +1,176 @@
+.drawing-area {
+  display: flex;
+  flex: 1;
+  min-height: 120px;
+  gap: 8px;
+  margin: 0 16px;
+}
+.drawing-area .canvas-label {
+  top: 19px;
+  left: 19px;
+}
+.drawing-area .canvas-wrap {
+  margin: 0;
+  min-width: 0;
+}
+#drawRail {
+  display: grid;
+  grid-template-columns: repeat(2, 32px);
+  align-content: start;
+  gap: 4px;
+  overflow: auto;
+  flex: none;
+  padding: 2px;
+}
+#drawRail button {
+  padding: 5px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+}
+#drawRail svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#drawRail [aria-pressed='true'],
+#drawBar [aria-pressed='true'] {
+  color: #10291e;
+  background: #b4edcb;
+}
+#drawBar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 16px 7px;
+  min-height: 30px;
+  font-size: 12px;
+}
+#drawBar strong {
+  min-width: 68px;
+  color: #b4edcb;
+}
+#drawBar button {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+#drawReadout {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  color: #afc6bb;
+}
+#drawBar [hidden],
+#drawDialog [hidden] {
+  display: none;
+}
+#toolHint {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: 8px;
+}
+#toolHint.error {
+  color: #ffb49a;
+}
+#drawDialog {
+  width: min(460px, 85vw);
+  margin: auto 24px auto auto;
+  max-height: 90vh;
+}
+#drawDialog::backdrop {
+  background: #010a0626;
+}
+#drawFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+#drawFields label {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  font-size: 12px;
+  color: #b6c8c0;
+}
+#drawFields input:not([type='checkbox']),
+#drawFields textarea,
+#drawFields select {
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+  background: #101b17;
+  color: #edf9ef;
+  padding: 7px;
+  border: 1px solid #3e554b;
+  border-radius: 4px;
+}
+#drawFields .drawCheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+}
+.drawWide,
+#drawCommands {
+  grid-column: 1/-1;
+}
+#drawCommands {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  max-height: 58vh;
+  overflow: auto;
+}
+#drawCommands button {
+  text-align: left;
+  font-size: 12px;
+}
+#drawCommands small {
+  display: block;
+  color: #a6c1b6;
+}
+#drawInfo {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #b4edcb;
+  overflow-wrap: anywhere;
+}
+#drawDialog canvas {
+  max-height: 140px;
+  object-fit: contain;
+  grid-column: 1/-1;
+}
+#drawDialog :focus-visible,
+#drawRail :focus-visible {
+  outline: 2px solid #b4edcb;
+}
+#drawRail button:focus-visible {
+  outline-offset: -2px;
+}
+@media (max-height: 820px) {
+  #drawRail {
+    grid-template-columns: repeat(3, 30px);
+    gap: 3px;
+  }
+  #drawRail button {
+    width: 30px;
+    height: 30px;
+  }
+  .operations {
+    max-height: 158px;
+  }
+  .toolbar {
+    height: 37px;
+  }
+  .workspace > .file-row {
+    margin-bottom: 6px;
+  }
+}

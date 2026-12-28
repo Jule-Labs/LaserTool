@@ -1,0 +1,53 @@
+.post-strip,.post-row,.post-summary{display:flex;align-items:center;gap:8px}
+.post-strip{flex:none}
+.post-strip select{width:clamp(150px,18vw,290px);margin:0}
+.post-strip button,.post-strip select{font-size:12px;padding:7px 10px}
+.post-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.post-grid label{display:flex;flex-direction:column;align-items:stretch;gap:7px}
+.post-dialog input,.post-dialog select{width:100%;margin:0}
+.post-dialog [hidden]{display:none}
+.post-row,.post-summary{justify-content:space-between;margin:16px 0}
+.post-summary{overflow-wrap:anywhere;flex-wrap:wrap}
+.post-row button{flex:none}
+.post-hint{padding:12px 14px;line-height:1.55;border-left:2px solid #6c9986;background:#111c19;margin:14px 0;color:#c0d3ca}
+.post-status{overflow-wrap:anywhere;line-height:1.5}
+.post-status:not(.error){color:#9de5c3}
+#lecJobs{padding:8px;height:176px;overflow:auto;background:#0d1715;border:1px solid #324a41;border-radius:6px;color:#9eafa7}
+#lecJobs button{display:flex;width:100%;border:0;justify-content:space-between;background:transparent;overflow-wrap:anywhere;text-align:left}
+#lecJobs button span{flex:none;margin-left:12px}
+#lecJobs button[aria-pressed=true],#lecJobs button:hover{background:#355f51}
+@media(max-width:1040px){header{height:auto;min-height:54px;padding:8px 12px;flex-wrap:wrap;gap:6px}.post-strip{flex-wrap:wrap;max-width:100%}.post-strip button{padding:6px}}
+#lecVersion,#lecSummary {max-height:120px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 monospace;color:#adecce;padding:12px;background:#10201c;border:1px solid #375e4d;margin-bottom:12px}
+#layerList{height:30px}
+#layerRows{max-height:160px;overflow:auto}
+#layerRows button{display:grid;text-align:left;width:100%;border-left:6px solid;gap:3px;padding:7px 10px;margin-bottom:3px;font-size:12px}
+#layerRows strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#layerRows span{color:#b4ccc1;font-variant-numeric:tabular-nums}
+#layerRows [aria-pressed=true]{background:#24483e;border-color:#639883}
+#layerTable{width:min(1040px,96vw)}
+.layer-scroll{max-height:52vh;overflow:auto}
+#layerTable table{border-collapse:collapse;width:100%;font-size:12px;text-align:center}
+#layerTable th{position:sticky;top:0;background:#233b34;white-space:nowrap;padding:9px}
+#layerTable td{padding:6px 4px;border-bottom:1px solid #334740}
+#layerTable input,#layerTable select{margin:0}
+#layerTable input[type=number]{width:88px}
+#layerTable input[type=text]{min-width:120px;width:100%}
+#layerTable input[type=color]{width:34px;padding:1px}
+#layerTable input:disabled{opacity:.35}
+.machine-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:2px 0 6px;padding:12px;background:#1a3028;border:1px solid #375448;border-radius:8px}
+.machine-card label,.machine-card span{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#a1c8b7}
+.machine-card span{text-align:right}
+.machine-card select{min-width:0;width:100%;margin:0}
+.machine-card strong{grid-column:1/-1;color:#b5edce;font-size:13px;font-variant-numeric:tabular-nums}
+#machinePanel [hidden],#rememberRow[hidden]{display:none}
+#machinePanel .compact-row{margin-top:10px;flex-wrap:wrap}
+#lecManual label,#lecSaved label{margin:8px 0}
+#lecBrowser input[type=checkbox]{width:auto;margin-right:6px}
+#jobReview,#jobResult,#ftpOptions{margin:12px 0;padding:12px 14px;border:1px solid #395447;border-radius:8px;background:#14241f}
+#jobReview .post-row{margin-top:0}
+#jobReview label,#jobResult label{display:block;margin:10px 0;line-height:1.55}
+#jobReview select,#jobNotes{display:block;width:100%;margin-top:6px}
+#jobNotes{resize:vertical;padding:8px;background:#101b17;color:inherit;border:1px solid #456252;border-radius:4px}
+#jobDetails{white-space:pre-wrap;max-height:160px;overflow:auto;line-height:1.6;overflow-wrap:anywhere}
+#jobDetails:not(.error){color:#abe4c8}
+#ftpOptions summary{cursor:pointer}

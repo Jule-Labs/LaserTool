@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.dat binary
+*.png binary
+desktop/licenses/* -whitespace
+tests/fixtures/artwork/curve-oracle.json linguist-generated=true
