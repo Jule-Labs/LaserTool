@@ -1,6 +1,6 @@
 # LaserTool
 
-**Jule Labs · 0.26.0-alpha.3 · Alpha · GPL-3.0-only**
+**Jule Labs · 0.26.0-alpha.4 · Alpha · GPL-3.0-only**
 
 [Roadmap](ROADMAP.md) · [Kerf and travel](docs/kerf.md) · [Cooling and relief](docs/cooling-relief.md)
 
@@ -13,7 +13,7 @@ Draw a part, assign operations to layers and inspect the resulting laser paths l
 - Draw [splines and text on paths](docs/curves.md), edit Bézier handles, trace bitmaps and create QR codes and barcodes.
 - Import SVG and DXF artwork. Arrange parts on stock, offset outlines, repair small gaps and preview kerf compensation.
 - Set speed, power, passes and other operation parameters by layer. Inspect travel and cutting order in an offline rehearsal.
-- Save editable studies and export SVG, GRBL-oriented output and JSON plans. Experimental Miyachi DAT support covers a limited job format.
+- Save editable studies and export SVG, GRBL-oriented output with optional [G2/G3 arc fitting](docs/arc-export.md) and JSON plans. Experimental Miyachi DAT support covers a limited job format.
 
 **Windows USB engraving is experimental and can fire a real laser.** Controller tools can still connect over Ethernet and transfer files. The DAT preview and read-back tests do not establish controller compatibility or safe machine behavior. Keep the synthetic examples and unverified exports off physical equipment.
 

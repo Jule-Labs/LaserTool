@@ -9,6 +9,24 @@ import (
 // Encode consumes exactly the immutable paths shown in preview. It never opens
 // a device. Export assumptions are visible in the file and must be qualified.
 func Encode(plan Result) (string, error) {
+	return encode(plan, nil)
+}
+
+type ArcReport struct {
+	Arcs          int     `json:"arcs"`
+	Replaced      int     `json:"replaced"`
+	MaxDeviation  float64 `json:"maxDeviation"`
+	StockFallback bool    `json:"stockFallback"`
+}
+
+// EncodeArcs is file-only. Rehearsal and live transports retain the linear plan.
+func EncodeArcs(plan Result) (string, ArcReport, error) {
+	report := ArcReport{StockFallback: len(plan.StockOutline) > 0}
+	text, err := encode(plan, &report)
+	return text, report, err
+}
+
+func encode(plan Result, report *ArcReport) (string, error) {
 	if !plan.RehearsalAllowed || len(plan.Paths) == 0 {
 		return "", fmt.Errorf("resolve all preflight errors before export")
 	}
@@ -78,7 +96,22 @@ func Encode(plan Result) (string, error) {
 				b.WriteString("M5 S0\n")
 			}
 		}
-		for _, p := range path.Points[1:] {
+		eligible := report != nil && !report.StockFallback && path.Kind == "line" && !path.Sweep &&
+			(path.Operation.Kind == "cut" || path.Operation.Kind == "score")
+		for k := 1; k < len(path.Points); {
+			if eligible {
+				if arc, ok := nextArc(path.Points[k-1:]); ok {
+					k += arc.spans
+					end := path.Points[k-1]
+					move(arc.code, end.X, end.Y, " I"+format(arc.i)+" J"+format(arc.j)+" F"+format(*path.Operation.Speed))
+					report.Arcs++
+					report.Replaced += arc.spans
+					report.MaxDeviation = max(report.MaxDeviation, arc.deviation)
+					continue
+				}
+			}
+			p := path.Points[k]
+			k++
 			if path.Kind == "travel" {
 				if path.TravelFeed > 0 {
 					move("G1", p.X, p.Y, " F"+format(path.TravelFeed))
@@ -112,6 +145,9 @@ func Encode(plan Result) (string, error) {
 		}
 	}
 	b.WriteString("M5 S0\nM9\nG90\nM5 S0\n")
+	if report != nil {
+		fmt.Fprintf(&b, "(Experimental XY arcs %d replacing %d lines - fit limit 0.015 mm)\n", report.Arcs, report.Replaced)
+	}
 	if b.Len() > 16*1024*1024 {
 		return "", fmt.Errorf("G-code exceeds export budget")
 	}

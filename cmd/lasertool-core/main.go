@@ -103,7 +103,7 @@ func main() {
 		return
 	}
 
-	if len(os.Args) == 2 && (os.Args[1] == "--preview" || os.Args[1] == "--export-gcode" || os.Args[1] == "--frame-lab") {
+	if len(os.Args) == 2 && (os.Args[1] == "--preview" || os.Args[1] == "--export-arcs" || os.Args[1] == "--export-gcode" || os.Args[1] == "--frame-lab") {
 		data, err := io.ReadAll(io.LimitReader(os.Stdin, preview.MaxBytes+1))
 		if err == nil && len(data) > preview.MaxBytes {
 			err = fmt.Errorf("preview request exceeds size limit")
@@ -120,7 +120,14 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
-		if os.Args[1] == "--export-gcode" || os.Args[1] == "--frame-lab" {
+		if os.Args[1] == "--export-arcs" {
+			text, report, e := preview.EncodeArcs(result)
+			if e != nil {
+				fmt.Fprintln(os.Stderr, e)
+				os.Exit(1)
+			}
+			json.NewEncoder(os.Stdout).Encode(map[string]any{"gcode": text, "planId": result.ID, "arcReport": report})
+		} else if os.Args[1] == "--export-gcode" || os.Args[1] == "--frame-lab" {
 			text, err := preview.Encode(result)
 			if os.Args[1] == "--frame-lab" {
 				text, err = preview.EncodeFrame(result)

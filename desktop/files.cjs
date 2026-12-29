@@ -129,20 +129,21 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         if(!active)throw Error('Open a study or artwork first');
         const layout=validateProject(payload.layout,active.doc);
         const request={sources:active.sources,layout,field:post.field};
-        let data;
+        let data,arcReport;
         if(post.kind==='dat'){
           const {encodeDAT}=await import('./miyachi.mjs');
           data=encodeDAT(active.doc,layout,post.planned?await worker('--preview',request):null,post.field,await (await optics).options());
         }else if(post.kind==='grbl'){
-          data=(await worker('--export-gcode',request)).gcode;
+          const encoded=await worker(payload.arcs===true?'--export-arcs':'--export-gcode',request);
+          data=encoded.gcode;arcReport=encoded.arcReport;
         }else data=JSON.stringify(await worker('--preview',request),null,2)+'\n';
-        const defaultPath=post.stem+(post.kind==='dat'?'-OFFLINE-TEST':'')+'.'+post.extension;
+        const defaultPath=post.stem+(arcReport?'-arcs':'')+(post.kind==='dat'?'-OFFLINE-TEST':'')+'.'+post.extension;
         const result=await dialog.showSaveDialog(getWindow(),{title:'Post process · '+post.name,defaultPath,filters:[{name:post.name,extensions:[post.extension]}]});
         if(result.canceled||!result.filePath)return null;
         if(path.extname(result.filePath).toLowerCase()!=='.'+post.extension)throw Error('Choose a .'+post.extension+' filename');
         if(post.kind==='dat')await fs.writeFile(result.filePath,data,{flag:'wx'});
         else await atomicWrite(result.filePath,data);
-        return {name:path.basename(result.filePath),size:Buffer.byteLength(data)};
+        return {name:path.basename(result.filePath),size:Buffer.byteLength(data),arcReport};
       }
       if(action==='lec-inventory'){
         accounts.reset();inventorySnapshot=null;
@@ -368,15 +369,15 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         lab.describePlan({planId:jobId,studyName:active.name||active.sources[0].name,sourceHash:plan.sourceHash,mode:action==='lab-frame'?'frame':'job',placement:layout.placement,stock:layout.stock,stats:plan.stats,experiment:layout.experiment?{title:layout.experiment.title,material:layout.experiment.material}:null,layers:layout.layers.filter(l=>l.include).map(l=>({id:l.id,name:l.name,operation:l.operation}))});
         return await lab.request('load',{jobId,code:result.gcode,start:layout.placement.mode==='relative'?[layout.placement.x,layout.placement.y]:undefined});
       }
-      if(action==='export-plan' ||action==='export-gcode'){
+      if(action==='export-plan' ||action==='export-gcode'||action==='export-arcs'){
         if(!active)throw new Error('Import artwork first');
         const layout=validateProject(payload,active.doc);
-        const result=await worker(action==='export-plan'?'--preview':'--export-gcode',{sources:active.sources,layout,field:await machine()});
+        const result=await worker(action==='export-plan'?'--preview':action==='export-arcs'?'--export-arcs':'--export-gcode',{sources:active.sources,layout,field:await machine()});
         const extension=action==='export-plan'?'json':'nc';
-        const {canceled,filePath}=await dialog.showSaveDialog(getWindow(),{defaultPath:`LaserTool-offline-plan.${extension}`,filters:[{name:action==='export-plan'?'Offline plan':'Experimental GRBL G-code',extensions:[extension]}]});
+        const {canceled,filePath}=await dialog.showSaveDialog(getWindow(),{defaultPath:`LaserTool-offline-plan${result.arcReport?'-arcs':''}.${extension}`,filters:[{name:action==='export-plan'?'Offline plan':'Experimental GRBL G-code',extensions:[extension]}]});
         if(canceled||!filePath)return null;
         await atomicWrite(filePath,action==='export-plan'?JSON.stringify(result,null,2)+'\n':result.gcode);
-        return {name:path.basename(filePath)};
+        return {name:path.basename(filePath),arcReport:result.arcReport};
       }
       if(action==='preview'){
         if(!active)throw new Error('Import artwork first');

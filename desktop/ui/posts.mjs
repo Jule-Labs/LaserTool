@@ -1,3 +1,4 @@
+import {arcSummary} from './arc-export.mjs';
 import {formats,normalize,defaults,defaultField} from './post-model.mjs';
 const $=id=>document.getElementById(id);
 const invoke=(action,value)=>window.laserTool.study(action,value);
@@ -197,6 +198,7 @@ export function installPosts(getLayout,onProfile){
  const output=modal('postReview','Post process',`
    <div class="post-summary"><strong id="outName"></strong><span id="outStem"></span></div>
    <p class="post-hint" id="outHelp"></p>
+   <label id="arcChoice"><input type="checkbox" id="outArcs"> Fit G2/G3 arcs · experimental file only · 0.015 mm</label>
    <div class="post-row"><button id="outPreview">Inspect red dot…</button><button class="primary" id="outSave">Export…</button></div>`);
  let config,draft,ready=false,blocked=false,saving=false;
  const selected=c=>c.profiles.find(p=>p.id===c.active);
@@ -281,6 +283,7 @@ export function installPosts(getLayout,onProfile){
  };
  $('postOutput').onclick=()=>{
    const p=selected(config);
+   $('arcChoice').hidden=p.kind!=='grbl';$('outArcs').checked=false;
    $('outName').textContent=label(p);$('outStem').textContent=p.stem+(p.kind==='dat'?'-OFFLINE-TEST':'')+'.'+p.extension;
    $('outHelp').textContent=description(p);$('outPreview').hidden=p.kind!=='dat';
    $('outSave').textContent='Export '+(p.kind==='dat'?'test DAT':p.extension.toUpperCase())+'…';status(output);output.showModal()
@@ -289,8 +292,8 @@ export function installPosts(getLayout,onProfile){
  $('outPreview').onclick=()=>{output.close();$('openMiyachi').click()};
  $('outSave').onclick=()=>run(output,async()=>{
    status(output,'Building output…');
-   const res=await invoke('post-process',{id:config.active,layout:getLayout()});
-   status(output,res?'Saved '+res.name+' · '+res.size.toLocaleString()+' bytes':'Cancelled.')
+   const res=await invoke('post-process',{id:config.active,layout:getLayout(),arcs:$('outArcs').checked});
+   status(output,res?'Saved '+res.name+' · '+res.size.toLocaleString()+' bytes'+arcSummary(res.arcReport):'Cancelled.')
  });
  invoke('get-posts').then(c=>{config=c;sync()}).catch(e=>{$('artworkError').textContent=e.message});
  return {refresh(imported,busy){ready=imported;blocked=busy;buttons()},planned:()=>config&&selected(config).kind==='dat'&&selected(config).planned};
