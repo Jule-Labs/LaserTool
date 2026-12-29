@@ -79,3 +79,46 @@ test('editable text, curves and packing preserve separate groups',async()=>{
  assert.equal(job.count,3)
  assert.ok(job.groups.every(g=>g.bounds.minX>=3.999))
 })
+
+test('Preview a recipe without modifying operations, then restore it explicitly',async()=>{
+ const h=await headless()
+ const {revision,layers}=await h.call('inspect_study',{})
+ const layer=layers[0].id
+ const shape=await h.call('draw',{revision,layer,shapes:[{kind:'Line',x:10,y:15,length:25}]})
+ const op=await h.call('set_operation',{revision:shape.revision,kind:'score',speed:600,power:5,include:true,layer})
+ const saved=await h.call('save_variant',{revision:op.revision,name:'Single'})
+ const twice=await h.call('set_repeat',{revision:saved.revision,count:2,seconds:10,air:false})
+ const full=await h.call('preview_job',{})
+ const sample=await h.call('preview_job',{variant:'Single'})
+ assert.equal(sample.stats.traversals,1)
+ assert.equal(full.stats.traversals,2)
+ assert.equal(sample.differences.length,1)
+ assert.equal((await h.call('preview_job',{})).planId,full.planId)
+ await h.call('apply_variant',{revision:twice.revision,name:'Single'})
+ assert.equal((await h.call('preview_job',{})).planId,sample.planId)
+})
+
+test('Mixed study placement respects overscan, image audit and plan identity',async t=>{
+ const dir=await mkdtemp(path.join(tmpdir(),'lt-mcp-image-'))
+ t.after(()=>rm(dir,{recursive:true,force:true}))
+ const {defaults,machineKey}=await import('../desktop/ui/raster.mjs')
+ const h=await headless(dir)
+ const {revision,layers,machine}=await h.call('inspect_study',{})
+ const layer=layers[0].id
+ const shape=await h.call('draw',{revision,layer,shapes:[{kind:'Line',x:10,y:15,length:25}]})
+ const op=await h.call('set_operation',{revision:shape.revision,kind:'score',speed:600,power:5,include:true,layer})
+ await h.call('save_study',{revision:op.revision,file:'test.ltstudy'})
+ const file=path.join(dir,'test.ltstudy')
+ const study=JSON.parse(await readFile(file,'utf8'))
+ study.version=13
+ study.layout.image={name:'test',profile:machine.id,binding:machineKey(machine),config:{...defaults,width:2,pitch:1,power:10},
+  source:'AAAA',height:2,rows:2,cols:2,cells:Buffer.from([255,0,0,127]).toString('base64'),enabled:false}
+ await writeFile(file,JSON.stringify(study))
+ const load=await h.call('open_study',{revision:op.revision,file:'test.ltstudy'})
+ await assert.rejects(h.call('place_raster',{revision:load.revision,x:0,y:20,enabled:true}),/overscan/)
+ const image=await h.call('place_raster',{revision:load.revision,x:10,y:20,enabled:true})
+ const plan=await h.call('preview_job',{})
+ assert.equal(plan.image.scans,2)
+ await h.call('export_job',{revision:image.revision,planId:plan.planId,file:'mixed.nc'})
+ assert.match(await readFile(path.join(dir,'mixed.nc'),'utf8'),/Vector operations follow/)
+})

@@ -38,3 +38,21 @@ The server accepts requests up to 1 MiB, serializes operations and never replays
 4. Click the footer badge and choose **Off → Apply access** when finished. Quitting or reloading the window also disables access. Previously connected clients cannot reuse a revoked session.
 
 Desktop mode exposes no file actions. Use the normal Save command to retain changes. Access applies to every study opened in this window while enabled. The local client uses a Unix socket or Windows named pipe and a temporary session record in the user's home folder. Any process with access to that account can use the enabled mode. Only enable it for a trusted local environment. The client never connects to a controller. Review edits before using any normal desktop output controls.
+
+### Recipes and mixed studies
+
+Use **save_variant** to name the current vector settings, change the settings, then call **preview_job** with and without the variant name. The variant response lists changed fields. Previewing a recipe leaves the current job untouched. To export that recipe, **apply_variant**, preview the resulting job and supply that plan ID. Layer identities and order must match. Inclusion flags stay unchanged.
+
+**place_raster** repositions an existing embedded image in absolute bed coordinates. Set enabled explicitly. Active images must match the machine binding, fit the field including overscan, and use one program run. The raster summary gives scan time separately from the vector estimate. Use the desktop Raster engraving tool to add a new image or change pixel processing.
+
+### Portable companion
+
+The separate LaserTool-MCP archive contains this server, drawing dependencies and offline planning binaries. Extract the entire folder and use Node 22.12 or newer with its desktop/mcp.mjs file. No npm install is required. Run `node --test tests/mcp.test.mjs` from the extracted folder for a self-test. A Codex configuration example for the running desktop is below. Use the absolute path to Node if it is outside your client's search path.
+
+```toml
+[mcp_servers.lasertool]
+command = "node"
+args = ["/absolute/path/to/LaserTool-MCP-0.29.0-alpha.1/desktop/mcp.mjs", "--desktop"]
+```
+
+To rebuild the companion from a clean source checkout, build drawing dependencies, run `node scripts/build.mjs` and then `node scripts/package-mcp.mjs`. Package output must be a new directory.

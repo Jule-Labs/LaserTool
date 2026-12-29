@@ -1,4 +1,6 @@
 // Shared by the offline CLI and the opt-in editor bridge. No transport authority.
+import {snapshotRecipe,compareRecipe,applyRecipe} from './variants.mjs'
+import {prepareImage} from './study-image.mjs'
 import {newLayer,emptyOperation,validateProject,freshId,rotateGroups,worldPoint} from './project.mjs'
 import {groupBounds,translate} from './layout.mjs'
 import {geometry} from './draw-geometry.mjs'
@@ -27,7 +29,7 @@ function tool(name,description,props={},required=[],access='read'){
 }
 tool('inspect_study','Read current revision, machine field, placement, stock, layer operations and up to 100 groups. Distances in mm.',{offset:num})
 tool('inspect_outline','Read up to 500 world-space points from one outline. Indices start at zero.',{group:str,outline:num,offset:num},['group'])
-tool('preview_job','Plan offline. Return plan ID, bounds, nominal timings, diagnostics and up to 50 paths in execution order.',{offset:num})
+tool('preview_job','Plan offline. Return plan ID, bounds, nominal timings, diagnostics and up to 50 paths in execution order. Supply variant to simulate a saved vector recipe without applying it.',{offset:num,variant:str})
 tool('audit_job','Compare the linear vector export to the offline simulator. No device access.')
 tool('add_layer','Add an excluded layer. Returns its ID.',{name:str},['name'],'edit')
 tool('draw','Add editable shapes to a layer by ID. Rectangle XY is lower left, ellipse XY is center. Specify width/height, Line length/angle, Arc radius/start/sweep or Text text/height. Path nodes use absolute in/out control points.',{layer:str,shapes:list(shape,50)},['layer','shapes'],'edit')
@@ -39,6 +41,9 @@ tool('set_operation','Replace the layer operation. Speed in mm/min, power in per
  tabs:obj({count:num,width:num,positions:list(num,64)},['count','width'])
 },['layer','kind','speed','power','include'],'edit')
 tool('set_repeat','Set whole-program runs or supply layer ID for layer runs. Delay in seconds between runs. Optional layer-only air sweep in mm/min.',{layer:str,...repeat.properties,sweep:num},repeat.required,'edit')
+tool('save_variant','Capture current vector operation settings and repeats under a new name. Output flags and raster settings are independent.',{name:str},['name'],'edit')
+tool('apply_variant','Restore a named vector recipe after checking layer identities. Preview it first with preview_job.',{name:str},['name'],'edit')
+tool('place_raster','Move the existing embedded raster in mm and explicitly set its output. Retains the processed pixels, speed and scan calibration.',{x:num,y:num,enabled:bool},['x','y','enabled'],'edit')
 tool('open_study','Replace headless session from a workspace .ltstudy, .svg or .dxf file. Imported artwork starts with output excluded.',{file:str},['file'],'open')
 tool('save_study','Write a new .ltstudy in the workspace. Never overwrites.',{file:str},['file'],'file')
 tool('export_job','Write a new offline .nc, .svg or .json plan in the workspace. For .nc supply the reviewed plan ID from preview_job.',{file:str,planId:str,arcs:bool},['file'],'file')
@@ -81,11 +86,19 @@ export function inspect({layout,doc,profile,revision},a){
   return {revision,closed:p.closed,count:p.points.length,offset,points:p.points.slice(offset,offset+500).map(q=>worldPoint(q,g,item))}
  }
  const {id,name,kind,field}=profile
- return {revision,units:'mm',machine:{id,name,kind,field},stock:layout.stock,placement:layout.placement,repeat:layout.repeat,
+ return {revision,variants:(layout.variants||[]).map(v=>v.name),units:'mm',machine:{id,name,kind,field},stock:layout.stock,placement:layout.placement,repeat:layout.repeat,
   image:layout.image&&{enabled:layout.image.enabled,rows:layout.image.rows,cols:layout.image.cols,config:layout.image.config},
   layers:layout.layers.map(({id,name,color,locked,visible,include,operation,repeat})=>({id,name,color,locked,visible,include,operation,repeat})),
   count:layout.groups.length,offset,groups:layout.groups.slice(offset,offset+100).map(g=>({id:g.id,name:g.name,layer:g.layerId,kind:g.shape?.kind,
    locked:!!g.locked,hidden:!!g.hidden,construction:!!g.construction,outlines:g.items.length,bounds:groupBounds(doc,[g])}))}
+}
+export function recipe(layout,name){
+ const variant=layout.variants?.find(v=>v.name===name)
+ if(!variant)throw Error('Unknown recipe. Check inspect_study for available variants.')
+ const differences=compareRecipe(layout,variant)
+ const draft=structuredClone(layout)
+ applyRecipe(draft,variant)
+ return {draft,differences}
 }
 export function summarize(result,revision,a){
  const {id,stats,diagnostics,reviewBounds,rehearsalAllowed,imageSummary}=result
@@ -102,6 +115,7 @@ function drawing(spec,layerId){
  for(const key of Object.keys(spec))if(key!=='kind'&&!keys.includes(key))throw Error('Unexpected '+key+' for '+spec.kind)
  for(const key of keys)if(!['angle','font','bold','italic','tracking','closed'].includes(key)&&spec[key]===undefined)throw Error('Missing '+key)
  for(const key of ['width','height','length','radius'])if(spec[key]!==undefined&&spec[key]<=0)throw Error('Use positive dimensions.')
+ if(spec.kind==='Text'&&spec.height>415)throw Error('Text height exceeds the field.')
  const shape={...shapeDefaults(spec.kind,{x:0,y:0}),closed:false,...spec}
  const items=geometry(shape).map(draw=>({draw,index:-1,dx:0,dy:0,matrix:[1,0,0,1]}))
  return {id:freshId(),name:spec.kind,layerId,shape,items,dx:0,dy:0,repairTolerance:0}
@@ -114,13 +128,28 @@ export function change(state,name,a){
   return l
  }
  const ids=[]
- if(name==='add_layer'){
+ if(name==='save_variant'){
+  const v=snapshotRecipe(layout,a.name)
+  layout.variants=[...(layout.variants||[]),v]
+ }else if(name==='apply_variant'){
+  for(const l of layout.layers)if(l.locked)throw Error('Unlock layers before applying a recipe.')
+  return {layout:validateProject(recipe(layout,a.name).draft,doc),ids}
+ }else if(name==='place_raster'){
+  const image=layout.image
+  if(!image)throw Error('Embed an image in the study first.')
+  Object.assign(image.config,{x:a.x,y:a.y})
+  image.enabled=a.enabled
+  prepareImage(layout,profile)
+ }else if(name==='add_layer'){
   const l=newLayer(a.name,layout.layers.length)
   l.include=false;layout.layers.push(l);ids.push(l.id)
  }else if(name==='draw'){
   unlocked(a.layer)
+  let total=0
   for(const spec of a.shapes){
    const g=drawing(spec,a.layer)
+   for(const item of g.items)total+=item.draw.points.length
+   if(total>250000)throw Error('Draw fewer points.')
    layout.groups.push(g);ids.push(g.id)
   }
  }else if(name==='set_operation'){

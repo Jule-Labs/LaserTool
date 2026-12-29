@@ -1,4 +1,4 @@
-import {checkTool,inspect,change,summarize} from './mcp-tools.mjs'
+import {checkTool,inspect,change,summarize,recipe} from './mcp-tools.mjs'
 
 export function installMCP(get,apply){
  const $=id=>document.getElementById(id)
@@ -43,9 +43,10 @@ export function installMCP(get,apply){
   }else if(name==='inspect_study'||name==='inspect_outline'){
    result=inspect(s,args)
   }else{
-   const plan=await window.laserTool.study(name==='preview_job'?'preview':'audit-linear',s.layout)
+   const variant=args.variant?recipe(s.layout,args.variant):null
+   const plan=await window.laserTool.study(name==='preview_job'?'preview':'audit-linear',variant?.draft??s.layout)
    if(mode!==msg.mode||state().revision!==s.revision)throw Error('Drawing changed during planning.')
-   result=name==='preview_job'?summarize(plan,s.revision,args):{revision:s.revision,...plan}
+   result=name==='preview_job'?{...summarize(plan,s.revision,args),variant:args.variant,differences:variant?.differences}:{revision:s.revision,...plan}
   }
   $('mcpLast').textContent='Last request · '+name+' · '+new Date().toLocaleTimeString()
   badge.title=$('mcpLast').textContent

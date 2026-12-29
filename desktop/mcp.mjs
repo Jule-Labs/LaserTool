@@ -7,7 +7,7 @@ import {open,realpath,stat,lstat} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
-import {tools,checkTool,inspect,change,summarize} from './ui/mcp-tools.mjs'
+import {tools,checkTool,inspect,change,summarize,recipe} from './ui/mcp-tools.mjs'
 import {validateProject,newLayer,newProject} from './ui/project.mjs'
 import {defaults} from './ui/post-model.mjs'
 import {prepareImage,combineProgram} from './ui/study-image.mjs'
@@ -94,7 +94,9 @@ export async function headless(dir){
    state.layout=next.layout;state.revision=randomUUID()
    return {revision:state.revision,ids:next.ids}
   }
-  const {image,variants,...vector}=layout
+  const variant=a.variant?recipe(layout,a.variant):null
+  const draft=variant?.draft??layout
+  const {image,variants,...vector}=draft
   if(name==='export_job'&&a.file.endsWith('.svg')){
    if(image?.enabled||a.arcs)throw Error('SVG only supports vector artwork.')
    return files.write(a.file,'.svg',await artwork(doc,layout,profile.field))
@@ -104,13 +106,13 @@ export async function headless(dir){
    if(image?.enabled)throw Error('Linear audit is vector only.')
    return {revision,...await worker.request('--audit-linear',request)}
   }
-  const raster=prepareImage(layout,profile)
+  const raster=prepareImage(draft,profile)
   const plan=await worker.request('--preview',request)
   if(raster){
    plan.id=createHash('sha256').update(plan.id).update(JSON.stringify(image)).digest('hex')
    plan.imageSummary={scans:raster.scans,seconds:raster.seconds}
   }
-  if(name==='preview_job')return summarize(plan,revision,a)
+  if(name==='preview_job')return {...summarize(plan,revision,a),variant:a.variant,differences:variant?.differences}
   if(name!=='export_job')throw Error('Unsupported tool.')
   if(a.file.endsWith('.json')){
    if(raster||a.arcs)throw Error('JSON supports linear vector plans only.')
