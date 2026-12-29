@@ -15,3 +15,25 @@ test('offline capability checks respect sender restrictions',()=>{
  assert.match(review({},{},'grbl','relative').usb,/absolute/);
  assert.match(review({kind:'fill'}).layers[0].reason,/score/);
 });
+
+import {timeline,revisit} from '../desktop/ui/timing.mjs';
+test('exact crossings count beam-off time and do not count successive chords in one cell',()=>{
+ const work={kind:'line',powered:true,operation:{speed:60},points:[{x:0,y:0},{x:.5,y:0},{x:2,y:0}]};
+ const schedule=timeline([{...work,cooling:{seconds:4}}, {...work,points:[...work.points].reverse()}]);
+ assert.equal(schedule.total,8);
+ assert.equal(schedule.waits,1);
+ assert.equal(schedule.waitSeconds,4);
+ assert.equal(new Set(schedule.segments.map(s=>s.id)).size,5);
+ const map=revisit(schedule.segments);
+ assert.equal(map.visits,2);
+ assert.equal(map.shortest,4);
+ assert.equal(map.gaps.get('1.1'),4);
+ assert.throws(()=>revisit(schedule.segments,1),/crossings/);
+});
+test('diagonal reversal and off sweeps preserve durations and ignore off exposures',()=>{
+ const p={kind:'line',powered:true,operation:{speed:60},points:[{x:-1,y:-1},{x:1,y:1}]};
+ const s=timeline([p,{kind:'travel',points:[...p.points].reverse(),sweep:true,travelFeed:120},p]);
+ assert.ok(Math.abs(s.sweepSeconds-Math.SQRT2)<1e-10);
+ assert.equal(revisit(s.segments).visits,2);
+ assert.equal(revisit(s.segments.slice(0,2)).visits,0);
+});

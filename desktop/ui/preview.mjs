@@ -1,13 +1,15 @@
+import {timeline,timingView} from './timing.mjs';
 import {renderCapabilities} from './job-review.mjs';
 import {arcSummary} from './arc-export.mjs';
 import {diagnosticView,drawDiagnostic,hasDiagnosticLocation} from './diagnostics.mjs';
 // Only renders the immutable backend result. Never derives paths from the editor.
 export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile) {
   const $=id=>document.getElementById(id), canvas=$('previewCanvas'),ctx=canvas.getContext('2d');
+  const timing=timingView(draw);
   let focus=null;
   let result=null,revision=0,frame=null,segments=[],total=0,bounds=null,allBounds=null,jobBounds=null,zoom=1,pan={x:0,y:0},drag=null;
   function stop(){if(frame!==null)cancelAnimationFrame(frame);frame=null;$('playPreview').textContent='Play';}
-  function invalidate(){$('capabilityReport').hidden=true;$('capabilityReport').replaceChildren();$('previewArcs').checked=false;clearFocus();revision++;stop();result=null;segments=[];$('previewDialog').close();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent='Preview needs rebuilding after edits.';$('previewDiagnostics').replaceChildren();}
+  function invalidate(){timing.reset();$('capabilityReport').hidden=true;$('capabilityReport').replaceChildren();$('previewArcs').checked=false;clearFocus();revision++;stop();result=null;segments=[];$('previewDialog').close();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent='Preview needs rebuilding after edits.';$('previewDiagnostics').replaceChildren();}
   function draw(){
     if(!result||!bounds||!$('previewDialog').open)return;
     const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -20,7 +22,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
     for(const s of segments){
       const a=screen(s.a),b=screen(s.b);const done=target>=s.end;const partial=!done&&target>s.start;
       const visible=$('showPlanned').checked&&(!s.travel||$('showTravel').checked);
-      ctx.strokeStyle=s.sweep?'#55e4eb':s.travel?'#9eaaa1':s.color;ctx.globalAlpha=done?(.8):.14;ctx.setLineDash(s.travel?[3,5]:[]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);if(visible)ctx.stroke();
+      ctx.strokeStyle=s.sweep?'#55e4eb':s.travel?'#9eaaa1':timing.color(s);ctx.globalAlpha=done?(.8):.14;ctx.setLineDash(s.travel?[3,5]:[]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);if(visible)ctx.stroke();
       if(partial){const t=(target-s.start)/(s.end-s.start),p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};ctx.globalAlpha=.95;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(p.x,p.y);if(visible)ctx.stroke();position=p;active=s;}
       else if(done){position=b;active=s;}
     }
@@ -56,12 +58,14 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
     $('previewPosition').textContent=`${Math.round(progress*100)}%${active?` · ${active.cooling?'Cooling '+Math.ceil(active.end-target)+' s'+(active.cooling.air?' · air on':''):active.sweep?'Air sweep':active.travel?'transfer':active.name+' · pass '+active.pass}${active.run?' · program '+active.run+' · layer run '+active.cycle:''}`:''}`;
   }
   function prepare(){
-    segments=[];total=0;bounds={minX:0,minY:0,maxX:bed.width,maxY:bed.height};jobBounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};zoom=1;pan={x:0,y:0};let last=null;
-    function segment(a,b,p,travel){const length=60*Math.hypot(b.x-a.x,b.y-a.y)/(travel?p.travelFeed||3000:p.operation.speed||3000);segments.push({a,b,sweep:p.sweep,run:p.programRun,cycle:p.layerRun,start:total,end:total+length,color:p.color,name:p.name,pass:p.pass,travel});total+=length;}
-    for(const p of result.paths){if(last&&Math.hypot(last.x-p.points[0].x,last.y-p.points[0].y)>1e-8)segment(last,p.points[0],p,true);for(let i=0;i<p.points.length;i++){const point=p.points[i];jobBounds.minX=Math.min(jobBounds.minX,point.x);jobBounds.minY=Math.min(jobBounds.minY,point.y);jobBounds.maxX=Math.max(jobBounds.maxX,point.x);jobBounds.maxY=Math.max(jobBounds.maxY,point.y);bounds.minX=Math.min(bounds.minX,point.x);bounds.minY=Math.min(bounds.minY,point.y);bounds.maxX=Math.max(bounds.maxX,point.x);bounds.maxY=Math.max(bounds.maxY,point.y);if(i)segment(p.points[i-1],point,p,p.kind==='travel');}last=p.points.at(-1);
-      if(p.cooling){
-        segments.push({a:last,b:last,run:p.programRun,cycle:p.layerRun,start:total,end:total+p.cooling.seconds,cooling:p.cooling,travel:true,color:'#55cbd5'});
-        total+=p.cooling.seconds;
+    segments=[];total=0;bounds={minX:0,minY:0,maxX:bed.width,maxY:bed.height};jobBounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};zoom=1;pan={x:0,y:0};
+    const schedule=timeline(result.paths);
+    segments=schedule.segments;total=schedule.total;
+    timing.load(schedule,result.id,result.rehearsalAllowed);
+    for(const path of result.paths)for(const point of path.points){
+      for(const box of [jobBounds,bounds]){
+        box.minX=Math.min(box.minX,point.x);box.minY=Math.min(box.minY,point.y);
+        box.maxX=Math.max(box.maxX,point.x);box.maxY=Math.max(box.maxY,point.y);
       }
     }
     for(const p of result.stockOutline||[]){bounds.minX=Math.min(bounds.minX,p.x);bounds.minY=Math.min(bounds.minY,p.y);bounds.maxX=Math.max(bounds.maxX,p.x);bounds.maxY=Math.max(bounds.maxY,p.y);}
