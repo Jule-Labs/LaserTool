@@ -318,7 +318,19 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         if(canceled||!filePaths.length)return null;
         const file=filePaths[0],name=path.basename(file);
         const units=await (await optics).options();
-        const decoded=decodeDAT(await readBounded(file,10*1024*1024,true),units);
+        const bytes=await readBounded(file,10*1024*1024,true);
+        const {readContainer}=await import('./dat-container.mjs');
+        let nativeFill=false;
+        if(readContainer(bytes).records.some(r=>r.properties.some(p=>p.key==='NativeFillList'&&p.bytes.length))){
+          const {response}=await dialog.showMessageBox(getWindow(),{
+            type:'question',buttons:['Outlines only','Include fill strokes','Cancel'],defaultId:0,cancelId:2,
+            message:'This DAT contains separate fill strokes.',
+            detail:'Including fills converts them to ordinary editable paths, even for disabled objects. Applying a new fill afterwards can duplicate strokes.'
+          });
+          if(response===2)return null;
+          nativeFill=response===1;
+        }
+        const decoded=decodeDAT(bytes,{...units,nativeFill});
         const sources=[{name:'lec-outlines.svg',format:'svg',text:asSVG(decoded)}],doc=await parse(sources);
         const layers=[],groups=[];
         let index=0;
@@ -333,7 +345,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const layout=validateProject({...newProject(doc,{groups:[]}),layers,groups,miyachi:decoded.job},doc);await sizeStock(layout);
         if(!await discard())return null;
         await store.clearRecovery();active={sources,doc,name};dirty=true;recoveredFrom=null;
-        return {doc,layout,name,dirty,notice:'DAT raw outlines · '+units.scale+' units/mm, repositioned to stock. Original transforms, fills and unsupported fields omitted ('+decoded.ignored+' skipped). Keep the original file.'};
+        return {doc,layout,name,dirty,notice:(nativeFill?'DAT outlines and fill strokes':'DAT raw outlines')+' · '+units.scale+' units/mm, repositioned to stock. Original transforms and unsupported fields omitted ('+decoded.ignored+' skipped). Keep the original file.'};
       }
       if(action==='preview-dat'||action==='export-dat'){
         if(!active)throw Error('Import a drawing first');

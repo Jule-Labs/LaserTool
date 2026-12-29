@@ -92,6 +92,7 @@ export function optics(store, readProfiles, dialog, window, read) {
       scale = fieldUnits ? lens.calfactor : 1000;
     return {
       scale,
+      nativeFill: choice.nativeFill === true,
       toleranceMM: tolerance(choice.toleranceMM),
       connected: choice.connected === true,
       managed,
@@ -101,6 +102,7 @@ export function optics(store, readProfiles, dialog, window, read) {
         ' · ' +
         (fieldUnits ? scale + ' bits/mm (experimental)' : '1,000 units/mm') +
         (choice.connected === true ? ' · connected strokes' : '') +
+        (choice.nativeFill ? ' · native combined fills' : '') +
         (choice.toleranceMM ? ' · fit ' + choice.toleranceMM + ' mm' : '') +
         (lens ? ' · ' + lens.stem : ''),
     };
@@ -142,12 +144,14 @@ export function optics(store, readProfiles, dialog, window, read) {
       if (input.lens && !entry) throw Error('Unknown lens.');
       if (entry && parse(entry).is3D) throw Error('Extended tables are inspection only.');
       if (input.fieldUnits && !entry) throw Error('Choose a 2D lens for field units.');
+      if(input.nativeFill && !input.managed) throw Error('Native fill requires the managed DAT schema.');
       db.posts = db.posts.filter((p) => p.id !== profile.id);
       db.posts.push({
         id: profile.id,
         lens: entry?.id || '',
         fieldUnits: !!input.fieldUnits,
         managed: !!input.managed,
+        nativeFill: input.nativeFill === true,
         toleranceMM: tolerance(input.toleranceMM),
         connected: input.connected === true,
       });

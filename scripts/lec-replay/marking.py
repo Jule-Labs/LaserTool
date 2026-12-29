@@ -42,7 +42,7 @@ def check(cond, msg):
 
 
 def run(
-    data, ext, cal, expected, control=False, *, observe=None, power_map=0, timing=50
+    data, ext, cal, expected, control=False, *, observe=None, power_map=0, timing=50, fill_moves=None, fill_first=False
 ):
     m = Uc(UC_ARCH_ARM, UC_MODE_ARM)
     m.mem_map(B, 0x100000, UC_PROT_READ | UC_PROT_EXEC)
@@ -230,7 +230,7 @@ def run(
             w(R, 0x400000)
         elif a == 0x79760 and x == 77 and z == len(data) and y == H:
             m.mem_write(y, data)
-            # Only the ephemeral guest copy has these two flags changed.
+            # Only the ephemeral guest copy has the requested flags changed.
             for record in range(1, struct.unpack_from("<H", data, 2)[0]):
                 off = word(y + 8 + 8 * record)
                 n, table = struct.unpack_from("<HI", data, off + 200)
@@ -249,7 +249,7 @@ def run(
                             word(y + h) == 1 and data[pos] == 0, "disabled inputs only"
                         )
                         flags.add(key)
-                        if key in (b"MarkOutline", b"InternalEnable"):
+                        if key in (b"MarkOutline", b"InternalEnable") or (fill_moves is not None and key == b"MarkFill"):
                             m.mem_write(y + pos, bytes([1]))
                 check(len(flags) == 4, "missing flags")
             out(t, z)
@@ -385,7 +385,7 @@ def run(
     for index, obj in enumerate(objects, 1):
         check(word(word(O + 12) + 4 * (index - 1)) == obj, "object order")
         check(word(obj) == B + 0x7BEF0, "wrong vector vtable")
-        check(bytes(m.mem_read(obj + 0x778, 2)) == bytes([1, 0]), "mark flags")
+        check(bytes(m.mem_read(obj + 0x778, 2)) == bytes([1, int(fill_moves is not None)]), "mark flags")
         print(
             "profile",
             struct.unpack("<dd", m.mem_read(obj + 0x848, 16)),
@@ -430,6 +430,8 @@ def run(
             for op, x, y in points
             if op in (0, 3, 4, 5, 6)
         ]
+        if fill_moves is not None:
+            moves = fill_moves + moves if fill_first else moves + fill_moves
         check(moves == emitted[index - 1], "emitted path mismatch")
         if observe is None:
             check(

@@ -52,6 +52,7 @@ const lens = dialog(
  <p class="muted" id="lensHint"></p>
  <h3 id="lensProfile"></h3>
  <label>Offline writer<select id="datSchema"><option value="managed">Managed schema · full profiles</option><option value="compact">Compact · reduced settings</option></select></label>
+ <label>Workshop fill + line<select id="datFill"><option value="flat">Flatten into outline</option><option value="native">Separate native fill · managed only</option></select></label>
  <label>Stroke tolerance (mm)<input type="number" id="datFit" min="0" max="0.1" step="0.001" value="0"></label>
  <p class="muted">0 keeps all samples. Fitting removes points within the tolerance before coordinate rounding. Review small details in the red-dot preview.</p>
  <label>Stroke timing<select id="datStroke"><option value="lines">Mark delay per segment</option><option value="connected">Connected · polygon delay at joins</option></select></label>
@@ -167,6 +168,7 @@ async function refreshLens(selected) {
     ? profile.name + ' · ' + profile.field.width + ' × ' + profile.field.height + ' mm'
     : 'Choose a DAT machine to apply settings';
   $('datUnits').value = choice.fieldUnits ? 'field' : 'world';
+  $('datFill').value = choice.nativeFill ? 'native' : 'flat';
   $('datFit').value = choice.toleranceMM ?? 0;
   $('datStroke').value = choice.connected ? 'connected' : 'lines';
   $('datSchema').value = choice.managed ? 'managed' : 'compact';
@@ -196,6 +198,7 @@ $('ctbApply').onclick = () =>
     const v = await call('optics-apply', {
       id: library.profile.id,
       managed: $('datSchema').value === 'managed',
+      nativeFill: $('datFill').value === 'native',
       toleranceMM: $('datFit').valueAsNumber,
       connected: $('datStroke').value === 'connected',
       fieldUnits: $('datUnits').value === 'field',

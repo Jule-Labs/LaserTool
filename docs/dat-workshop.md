@@ -64,3 +64,7 @@ Choose **Setup → Lens tables → Stroke timing → Connected** and apply to th
 In **Setup → Lens tables**, choose a stroke tolerance from 0 to 0.1 mm. Zero leaves every sample intact. The tolerance applies to the sampled path before DAT coordinate rounding, independently of stroke timing. Review the amber source under the green read-back in Miyachi red dot. The comparison covers transformed outlines or the selected workshop paths, including hatch lines.
 
 The fitter never joins strokes. It preserves endpoints, axis extrema, reversals and turns of 30° or more. Smaller features can change within tolerance. The original points are retained if the bounded search runs out of work or would collapse a closed contour. The field check uses the complete source bounds. This cannot recover detail missing from the source sampling or establish physical accuracy.
+
+## Combined workshop fills
+
+In Setup → Lens tables, the managed writer can separate a combined fill and outline into two native lists. Choose Workshop toolpaths in Miyachi red dot. Single-kind objects keep the outline representation. Interleaved groups or contradictory MarkFillFirst settings stop native export. Flattening remains the default. The preview includes both lists in workshop order. Open DAT offers an explicit choice to include separate fill strokes as editable lines. Avoid hatching those lines again. No native pass expansion is assumed.

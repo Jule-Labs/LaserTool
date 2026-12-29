@@ -40,7 +40,20 @@ export function encodeDAT(doc, layout, compiled, field, options = {}) {
     if (bounds.count > 250000) throw Error('Too many input points for stroke fitting.');
     for (const o of objects) o.lines = o.lines.map(line => fitStroke(line, options.toleranceMM));
   }
-  for (const o of objects) o.vectors = encodeVectors(o.lines, scale, fieldUnits, 'lec1', options.connected === true);
+  const encode = lines => encodeVectors(lines, scale, fieldUnits, 'lec1', options.connected === true);
+  for (const o of objects) {
+    const mask = o.fillMask;
+    if (options.nativeFill === true && mask?.includes(true) && mask.includes(false)) {
+      requireOK(managed, 'Native fill requires the managed DAT schema.');
+      const first = mask[0], split = mask.findIndex(flag => flag !== first);
+      requireOK(!mask.slice(split).includes(first), 'Interleaved passes require flattened DAT fills.');
+      requireOK((o.values['Object.MarkFillFirst'] ?? first) === first, 'MarkFillFirst conflicts with workshop order.');
+      const a = o.lines.slice(0,split), b = o.lines.slice(split);
+      o.values = {...o.values, 'Object.MarkFillFirst': first};
+      o.vectors = encode(first ? b : a);
+      o.fillVectors = encode(first ? a : b);
+    } else o.vectors = encode(o.lines);
+  }
   const records = managed
     ? managedRecords(layout, objects)
     : [
@@ -83,7 +96,7 @@ export function encodeDAT(doc, layout, compiled, field, options = {}) {
   return data;
 }
 
-export function decodeDAT(data, { scale = 1000, fieldUnits = false } = {}) {
+export function decodeDAT(data, { scale = 1000, fieldUnits = false, nativeFill = false } = {}) {
   const { records, magic } = readContainer(data);
   requireOK(
     magic === 0xf00d && records.length >= 2 && records.length <= 65,
@@ -98,7 +111,7 @@ export function decodeDAT(data, { scale = 1000, fieldUnits = false } = {}) {
     job = {};
   for (const [i, record] of records.entries()) {
     const values = i ? {} : job,
-      lines = [];
+      lines = [], fillLines = [];
     let name = 'Object ' + i;
     for (const { group, key, slot, bytes, word } of record.properties) {
       requireOK(!word);
@@ -107,7 +120,7 @@ export function decodeDAT(data, { scale = 1000, fieldUnits = false } = {}) {
         name = bytes.toString('utf16le', 0, Math.min(len, 160)).trim() || name;
         continue;
       }
-      if (i && !group && key === 'NativeOutlineList') {
+      if (i && !group && (key === 'NativeOutlineList' || (nativeFill && key === 'NativeFillList'))) {
         requireOK(len / 12 <= 300000, 'Too many vector points');
         const result = vectorPaths(decodeVectors(bytes, record.type.split('.').at(-1) === 'LECVector'), scale, fieldUnits);
         requireOK(
@@ -116,7 +129,7 @@ export function decodeDAT(data, { scale = 1000, fieldUnits = false } = {}) {
         );
         requireOK((paths += result.lines.length) <= 10000, 'Too many subpaths');
         ignored += result.ignored;
-        lines.push(...result.lines);
+        (key === 'NativeFillList' ? fillLines : lines).push(...result.lines);
         continue;
       }
       const section = group || (i ? 'Object' : 'Job');
@@ -155,6 +168,10 @@ export function decodeDAT(data, { scale = 1000, fieldUnits = false } = {}) {
         lines.length && lines.every((l) => l.length >= 2),
         'Object ' + i + ' has no complete vector outline. Import stopped to avoid missing geometry.',
       );
+      if (fillLines.length) {
+        if (values['Object.MarkFillFirst']) lines.unshift(...fillLines);
+        else lines.push(...fillLines);
+      }
       objects.push({ name, lines, values });
     }
   }

@@ -72,9 +72,10 @@ export function fromWorkshop(result,layout) {
     if(!p.powered||p.kind==='travel')continue;
     const layer=layout.layers.find(l=>l.id===p.layerId);
     if(!layer?.include)throw Error('Unexpected planned layer');
-    if(objects.at(-1)?.id!==layer.id)objects.push({name:layer.name,id:layer.id,values:layer.miyachi||{},lines:[]});
+    if(objects.at(-1)?.id!==layer.id)objects.push({name:layer.name,id:layer.id,values:layer.miyachi||{},lines:[],fillMask:[]});
     count+=p.points.length;
     if(count>250000||++paths>10000||objects.length>64)throw Error('Plan exceeds DAT limits. Reduce paths, passes or layers.');
+    objects.at(-1).fillMask.push(p.kind==='fill');
     objects.at(-1).lines.push(p.points.map(q=>[q.x,q.y]));
   }
   return centred(objects);

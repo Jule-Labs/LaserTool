@@ -147,3 +147,23 @@ test('both writers preserve stroke count and bound sampled circle deviation',()=
  }
  assert.throws(()=>encodeDAT(source,layout,null,{width:19.99,height:20},{toleranceMM:.1}),/exceeds/);
 });
+
+test('native combined fills preserve workshop ordering and never enable marking',()=>{
+ const l=project(),id=l.layers[0].id;
+ const make=kinds=>({rehearsalAllowed:true,paths:kinds.map((kind,i)=>({kind,layerId:id,powered:true,points:[{x:0,y:i},{x:2,y:i}]}))});
+ const options={managed:true,nativeFill:true,connected:true};
+ for(const kinds of [['fill','fill','line'],['line','fill','fill']]){
+   const result=make(kinds);
+   const data=encodeDAT(doc,l,result,null,options);
+   const props=readContainer(data).records[1].properties;
+   assert.ok(props.some(p=>p.key==='NativeFillList'));
+   for(const flag of ['MarkFill','MarkOutline','InternalEnable','ExternalEnable'])
+     assert.deepEqual(props.find(p=>p.key===flag).bytes,Buffer.of(0));
+   assert.deepEqual(decodeDAT(data,options).objects[0].lines,decodeDAT(encodeDAT(doc,l,result)).objects[0].lines);
+   assert.equal(decodeDAT(data).objects[0].lines.length,1);
+ }
+ assert.throws(()=>encodeDAT(doc,l,make(['fill','line','fill']),null,options),/Interleaved/);
+ assert.throws(()=>encodeDAT(doc,l,make(['fill','line']),null,{nativeFill:true}),/managed/);
+ l.layers[0].miyachi={'Object.MarkFillFirst':false};
+ assert.throws(()=>encodeDAT(doc,l,make(['fill','line']),null,options),/conflicts/);
+});
