@@ -1,3 +1,4 @@
+import {recorder} from './run-report.mjs'
 import {engravingReview} from './engrave.mjs'
 import {inside,route,progressPercent} from './usb-path.mjs'
 const $=id=>document.getElementById(id)
@@ -10,6 +11,23 @@ anchor.replaceChildren(...[...$('placementAnchor').options].map(o=>new Option(o.
 anchor.value='bottom-left'
 const pauseButton=$('usbPause'),delivery=$('usbDelivery')
 const task=$('usbTask'),laser=()=>task.value==='laser'
+const evidence=recorder()
+let reviewedPlan
+function reportStatus(){
+ const last=evidence.last()
+ $('lastEngraving').hidden=!last
+ $('saveEvidence').disabled=!last||connected
+ if(!last)return
+ const q=last.flow
+ $('runEvidence').textContent=last.outcome+' · '+(last.elapsedMs/1000).toFixed(2)+' s · '+last.pauses+' pauses · '+last.idleSamples+' Idle samples'+(q?' · '+q.midStrokeIdle+' mid-stroke Idle · '+q.peakBytes+' bytes peak':' · no flow sample')
+}
+$('saveEvidence').onclick=async()=>{
+ if(!evidence.last()||connected)return
+ try{
+  const result=await api.study('save-run-evidence',evidence.last())
+  $('evidenceStatus').textContent=result?'Report saved locally.':'Save cancelled.'
+ }catch(error){$('evidenceStatus').textContent=error.message}
+}
 let checkedJob=0,armed=false,arming=false,abortPending=false
 function disarm(){checkedJob=0;armed=false}
 const queued=()=>['buffered','stream','engrave'].includes(running)
@@ -122,12 +140,14 @@ function poll(){
  api.usb('status',ports.value).catch(()=>stop())
 }
 function reset(reason){
+ evidence.interrupt()
  pollWait?.resolve(false);pollWait=null;inspectOnIdle=false
  clearTimeout(timer)
  pauseWanted=false;resumeIndex=null
  connected=busy=verified=preparing=false
  holding=running=origin=position=null;invalidate()
  $('usbProfile').textContent=''
+ reportStatus()
  $('usbState').textContent='Disconnected'
  $('usbPosition').textContent='—'
  message(reason);render()
@@ -135,13 +155,15 @@ function reset(reason){
 async function request(action,data){
  clearTimeout(timer)
  busy=true
- if(action==='connect'){inspectOnIdle=true;invalidate();connected=true;log=[];note('Connecting to '+ports.value);$('usbState').textContent='Connecting…'}
+ if(action==='connect'){inspectOnIdle=true;invalidate();connected=true;reportStatus();log=[];note('Connecting to '+ports.value);$('usbState').textContent='Connecting…'}
  if(action!=='status'){arm.checked=false;message(data?.mode==='home'?'Homing requested. Use the physical stop if needed.':'Waiting for controller…')}
  render()
  try{await api.usb(action,data??ports.value)}
  catch(e){await api.usb('stop').catch(()=>{});reset(e.message)}
 }
 api.onUSB(line=>{
+ evidence.observe(line)
+ if(line.startsWith('READY ')||line.startsWith('NOTE Engraving complete.'))reportStatus()
  if(line.startsWith('CLOSED ')){
   const warning=abortPending||running==='engrave'?'Check output at machine. Use hardware stop if needed. ':''
   abortPending=false
@@ -337,6 +359,7 @@ $('laserReview').onclick=async()=>{
   if(token!==revision||(connected&&!verified)||!dialog.open||!laser())return
   if(detail.layout.layers.some(l=>l.include&&!l.visible))throw Error('Show or exclude hidden layers before engraving.')
   review=engravingReview(plan,start,$('laserDelivery').value)
+  reviewedPlan=plan.id
   showTiming(review)
   $('usbSummary').textContent=review.points.length+' targets · '+review.length.toFixed(1)+' mm including return'
   if(!connected){message('Offline preview from XY 0,0. Connect and inspect before a live review.');return}
@@ -358,6 +381,9 @@ $('laserArm').onclick=async()=>{
 $('laserStart').onclick=()=>{
  if(!laser()||!armed||!checkedJob||busy||preparing||!verified||!review?.job||!dialog.open||!document.hasFocus())return
  const id=checkedJob
+ evidence.start(reviewedPlan,review.job.delivery,$('usbProfile').textContent)
+ $('evidenceStatus').textContent='Disconnect before saving. No artwork, port, coordinates or camera frames.'
+ reportStatus()
  disarm();running='engrave';request('engrave',id)
  message('Live job · verifying controller before motion')
 }

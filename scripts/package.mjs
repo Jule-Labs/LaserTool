@@ -17,8 +17,15 @@ rmSync(stage, { force: true, recursive: true }); mkdirSync(stage, { recursive: t
 cpSync('LICENSE', path.join(stage, 'LICENSE'));
 cpSync('THIRD_PARTY.md', path.join(stage, 'THIRD_PARTY.md'));
 cpSync('desktop', path.join(stage, 'desktop'), { recursive: true });
-writeFileSync(path.join(stage, 'package.json'), JSON.stringify({ name: pkg.name, version: pkg.version, main: pkg.main }));
-const proof = { host: `${process.platform}/${process.arch}`, electron: pkg.devDependencies.electron, packager: pkg.devDependencies['@electron/packager'], crossBuild, builtAt: new Date().toISOString(), note: 'Go application backend compiled from source. Electron runtime is upstream prebuilt. Unsigned development bundles; target launch qualification is separate.', packages: [] };
+let revision=null;
+try {
+  const git=(...args)=>execFileSync('git',args,{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
+  if(!git('rev-parse','--show-prefix')){
+    revision={commit:git('rev-parse','HEAD'),dirty:!!git('status','--porcelain','--untracked-files=normal')};
+  }
+} catch { /* Source distributions may lack Git metadata. */ }
+writeFileSync(path.join(stage, 'package.json'), JSON.stringify({ name: pkg.name, version: pkg.version, main: pkg.main,revision }));
+const proof = { revision, host: `${process.platform}/${process.arch}`, electron: pkg.devDependencies.electron, packager: pkg.devDependencies['@electron/packager'], crossBuild, builtAt: new Date().toISOString(), note: 'Go application backend compiled from source. Electron runtime is upstream prebuilt. Unsigned development bundles; target launch qualification is separate.', packages: [] };
 for (const [platform, arch] of targets) {
   const backend = path.join(root, 'build/staging', `${platform}-${arch}`, 'backend');
   mkdirSync(backend, { recursive: true });

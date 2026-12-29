@@ -1,6 +1,6 @@
 import {_electron as electron} from 'playwright'
 import assert from 'node:assert/strict'
-import {mkdirSync} from 'node:fs'
+import {mkdirSync,readFileSync} from 'node:fs'
 import path from 'node:path'
 import {randomUUID} from 'node:crypto'
 const dir=path.resolve('build/usb-'+randomUUID())
@@ -178,6 +178,15 @@ try{
  assert.equal(await app.evaluate(()=>global.burn),1)
  assert.ok(await p.isDisabled('#laserStart'))
  await p.click('#usbStop')
+ await app.evaluate(({dialog},f)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:f})},dir+'/evidence.json')
+ await p.click('#lastEngraving summary')
+ await p.click('#saveEvidence')
+ await p.waitForFunction(()=>document.querySelector('#evidenceStatus').textContent.includes('saved locally'))
+ const report=JSON.parse(readFileSync(dir+'/evidence.json'))
+ assert.equal(report.outcome,'unconfirmed')
+ assert.equal(report.flow.midStrokeIdle,2)
+ assert.equal(report.flow.peakBytes,106)
+ assert.doesNotMatch(JSON.stringify(report),/COM5|MPos|M4 S|points/)
  console.log('Motion UI passed',count)
 }finally{
  await p.screenshot({path:'build/usb-final.png'}).catch(()=>{})

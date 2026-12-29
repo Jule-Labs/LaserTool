@@ -37,3 +37,26 @@ test('diagonal reversal and off sweeps preserve durations and ignore off exposur
  assert.equal(revisit(s.segments).visits,2);
  assert.equal(revisit(s.segments.slice(0,2)).visits,0);
 });
+
+import {recorder,sanitizeRun} from '../desktop/ui/run-report.mjs';
+test('only explicit verified return marks a run complete and no raw data survives',()=>{
+ let time=100;
+ const r=recorder(()=>time);
+ r.start('a'.repeat(64),'contour','CV50 20231129-1110 private');
+ r.observe('RX <Idle|MPos:private>');
+ r.observe('PAUSED 4');r.observe('FLOW 3 2 4 120 90 5 4000');
+ time+=5050;
+ r.observe('NOTE Engraving complete. Idle, M5, S0 and return position verified.');
+ r.interrupt();
+ const summary=sanitizeRun({...r.last(),raw:'private',flow:{...r.last().flow,extra:'private'}});
+ assert.equal(summary.outcome,'verified-return');
+ assert.equal(summary.elapsedMs,5050);
+ assert.equal(summary.flow.peakBytes,90);
+ assert.equal(summary.pauses,1);
+ assert.equal(summary.idleSamples,1);
+ assert.doesNotMatch(JSON.stringify(summary),/private/);
+ assert.throws(()=>sanitizeRun({...summary,planId:'name'}));
+ r.start('b'.repeat(64),'','');
+ r.observe('CLOSED private');
+ assert.equal(r.last().outcome,'interrupted');
+});

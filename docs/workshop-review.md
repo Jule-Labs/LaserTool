@@ -1,0 +1,31 @@
+# Workshop review in 0.27 alpha 1
+
+## Check output before connecting
+
+Build a preview and expand **Output checks**. Select a row to inspect that layer. The whole job must also pass the sender's combined restrictions, including one set of process settings. An offline review assumes a start at XY 0,0. A live review requires a new inspection and actual position. A successful GRBL file preflight does not authorize USB output.
+
+## Compare passes
+
+Open **Preview → Compare outlines, bounds & timing** and turn on **Revisit timing**. Pin the summary, change the layer or program runs and rebuild to compare. The pinned summary lasts until cleared or the window closes.
+
+The model divides XY into fixed 1 mm cells and measures time from leaving a powered cell to entering it again. Consecutive chords inside one cell count as one exposure. Beam-off moves and waits advance the clock. Each segment shows its shortest gap. Red is under one second, amber is one to under five seconds, green is five seconds or longer and grey means first visit. The colors are comparisons only. They predict neither temperature nor adequate cooling. The estimate omits acceleration and communication latency. Initial travel is included only when present in the plan. Different cells can contain nearby points and one cell can contain different features.
+
+## Keep tabs on a cut
+
+In **Layer operation → Cut compensation → Holding tabs**, enter the count and commanded beam-off distance. Zero count disables tabs. A positive count requires closed contours. The planner measures spacing after compensation, shifts the pattern to avoid sharp corners and refuses layouts it cannot fit. Review the gold gaps in Preview. Nested holes within the same layer stay continuous. A hole placed on a separate layer is evaluated as an outer loop on that layer. Turn off tabs there if needed.
+
+Each gap uses M5 S0 and a feed move along the profile. Tabs remain intact in the commanded path on every pass and repeat. No automatic release is scheduled. Actual bridge width depends on kerf and process conditions. DAT output refuses tabbed layers. Studies with tabs require version 11 readers.
+
+## Map measured removal to passes
+
+Open **Layers → Relief CAM → Measured depth library**. For each calibration band enter a line of repeated measurements in micrometres, separated by spaces. Row one represents one pass. Enter the material lot, machine, optics, focus reference and a unique name. The local record also retains speed, power, maximum spacing, slice count and scan direction. The chart shows mean removal and observed range. Overlapping ranges and non-increasing means are rejected. A spread above 10 percent of the mean is flagged.
+
+For STL or image relief, select the matching record and set the target maximum removal. Mapping chooses the nearest measured mean, including the zero reference, with ties going to fewer passes. The target cannot exceed the largest mean. Check sample spacing after rounding the grid, coupon provenance and physical setup independently. Observed spread does not estimate future process accuracy. Validate against a separate coupon before relying on depth. The diagram represents pass counts. It cannot represent undercuts.
+
+The library is local to this installation. Generated studies retain editable vector layers with output off. They do not embed the original mesh or measurement library. A new measured relief requires one program run. Changing the process, placement scale or repeats afterwards can invalidate the depth model.
+
+## Save evidence locally
+
+After a Windows engraving session, disconnect and expand **Last engraving → Save redacted JSON**. The report lasts for the current app session and is replaced by the next engraving. It records a plan hash, build information when available, a recognized firmware identifier, delivery mode, elapsed time, pause and Idle counts, final outcome and available queue statistics. Only the worker's explicit verified-return message records a verified return. This is a controller report, not optical verification. Missing telemetry is left out. A dropped connection never implies successful completion.
+
+The export excludes images, filenames, coordinates, serial port names and raw controller text. A plan hash can still identify a known job. Review the file before sharing.

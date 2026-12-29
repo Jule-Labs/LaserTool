@@ -88,6 +88,17 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
     try{
       const {validateProject,upgradeV1,upgradeV2,validatePreset,newProject,newLayer}=await model;
       if(typeof action==='string'&&action.startsWith('optics-'))return await (await optics).run(action,payload);
+      if(action==='save-run-evidence'){
+        const {sanitizeRun}=await import('./ui/run-report.mjs');
+        const summary=sanitizeRun(payload);
+        const {revision=null,version}=require('../package.json');
+        const report={format:'LaserTool-run-evidence',schema:1,version,revision,...summary};
+        const out=await dialog.showSaveDialog(getWindow(),{defaultPath:'LaserTool-run-'+summary.planId.slice(0,12)+'.json',filters:[{name:'Run report',extensions:['json']}]});
+        if(out.canceled||!out.filePath)return null;
+        if(path.extname(out.filePath).toLowerCase()!=='.json')throw Error('Choose a JSON file.');
+        await atomicWrite(out.filePath,JSON.stringify(report,null,2)+'\n');
+        return true;
+      }
       if(action==='camera-target'){
         if(!['pdf','svg'].includes(payload))throw Error('Unknown target format')
         const {tiles,svg}=await import('./ui/bed-markers.mjs')

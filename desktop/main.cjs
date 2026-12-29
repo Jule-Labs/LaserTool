@@ -63,6 +63,9 @@ function request(action) {
 }
 app.whenReady().then(() => {
   if(!primaryInstance)return;
+  const rev=require('../package.json').revision;
+  app.setAboutPanelOptions({applicationName:'LaserTool',applicationVersion:app.getVersion(),
+    version:rev?rev.commit.slice(0,12)+(rev.dirty?' · modified':' · clean'):'Source revision unavailable'});
   // Local workshop camera only. Never grant microphone, screen or subframe access.
   const cameraPage=(wc,permission,details)=>permission==='media'&&!!window&&!window.isDestroyed()&&
     wc===window.webContents&&details.isMainFrame&&details.requestingUrl===page&&wc.getURL()===page

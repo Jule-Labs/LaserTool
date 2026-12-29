@@ -1,6 +1,6 @@
 # LaserTool roadmap
 
-**Decision for Jule Labs** · Proposed milestones after 0.26.0-alpha.2
+**Decision for Jule Labs** · 0.27.0-alpha.1 · [Workshop guide](docs/workshop-review.md)
 
 Make it possible to open a real workshop job, see exactly what each machine will do, run the supported parts, and bring measurements back into the next job. Start with the Falcon 2 and keep the Miyachi work moving as evidence arrives.
 
@@ -11,7 +11,7 @@ The biggest gap is between **what we can plan and what we can run**. LaserTool c
 At review time the [public repository](https://github.com/Jule-Labs/LaserTool) had two commits. The initial 0.18.0 source distribution was followed by [0.19.0 at af870e7](https://github.com/Jule-Labs/LaserTool/commit/af870e7ebc92a4097f64ee5199a30748e39a30f7). Local HEAD and remote main matched. No remote tags were advertised. The public checkout's package metadata said 0.26.0-alpha.1. Before this document, 32 files differed from HEAD and 46 were untracked. The separate development directory had no Git checkout.
 
 - [x] **LT-01 · Preserve the baseline.** Review tracked changes and new files for local machine details, credentials, vendor assets and licensing. Build from a clean copy including the generated drawing library. Commit the reviewed 0.26 source and this plan. Keep a single honest catch-up commit unless an earlier snapshot is independently reproducible. Record earlier milestones in a changelog.
-- [ ] **LT-02 · Make every build traceable.** Display version, commit and dirty status in About and diagnostic reports. One reviewed commit per working increment. Run CI on each branch and push reviewed milestones. Tag only builds reproduced from a clean commit. Publish checksums, test evidence, known limitations and the tested hardware matrix. Do not tag earlier binaries retroactively.
+- [ ] **LT-02 · Make every build traceable.** Packaged builds record Git revision and dirty status in About and run evidence when built from a checkout. One reviewed commit per working increment. Run CI on each branch and push reviewed milestones. Tag only builds reproduced from a clean commit. Publish checksums, test evidence, known limitations and the tested hardware matrix. Do not tag earlier binaries retroactively.
 - [ ] **LT-03 · Prove recovery.** On a clean Mac and Windows runner, build the drawing bundle, run Go and JS tests, run virtual USB, camera and CAM smoke tests, open an older study and save/reopen version 9 and 10 studies. Verify the app against the recorded commit. Retain the current and previous qualified builds locally.
 
 ### Source milestones
@@ -66,7 +66,7 @@ Keep the sender, controller interrogation and live camera in LaserTool. CamCraft
 
 - [x] **LT-04 · Capability report.** Show the selected machine, transport, firmware, bed and origin in one place. Give each operation a status for preview, export and live execution. A blocked job links to its exact failing layer and the supported alternative. No silent omissions.
 - [ ] **LT-05 · Single plan for review and execution.** Keep stable IDs for moves, cooling, air changes, passes and run boundaries. Compare exported and simulated motion including power state, coordinate mode and timing. Reject unsupported operations before arming.
-- [ ] **LT-06 · Motion evidence.** Save a redacted diagnostic bundle with build, profile, plan hash, measured duration, pauses, Idle samples, queue high-water mark and final state. Make the current flow diagnostics available after disconnect. Keep photos and source artwork opt-in.
+- [x] **LT-06 · Motion evidence.** Save a redacted diagnostic bundle with build, profile, plan hash, measured duration, pauses, Idle samples, queue high-water mark and final state. Make the current flow diagnostics available after disconnect. Keep photos and source artwork opt-in.
 - [ ] **LT-07 · Mac connection diagnosis.** Distinguish an absent USB device, an enumerated device without a serial port, a busy port and a controller that fails inspection. Test direct and hub configurations. Do not promise a software fix for a device the OS cannot enumerate.
 
 **Exit test** — Open Moonfox, the rotor and the cooling study on both platforms. Predict each supported output accurately without connecting. Replay delayed and missing acknowledgements, stale position, alarm and disconnect. No automatic replay after ambiguous delivery. Compare Moonfox on the actual Falcon only in a separate attended session. Preserve before/after photos and inspect dot spacing, elapsed time and dimensions. Zero planned stops alone is insufficient evidence.
