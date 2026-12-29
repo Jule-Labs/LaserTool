@@ -41,3 +41,19 @@ The bundled library and notices ship offline. To rebuild them, run `cd draw-deps
 Text properties check the current expanded text, including the selected data row. Missing characters are listed once with Unicode codes. Choose a suggested compatible typeface or change the text or style. No replacement is automatic. Check each data row you intend to use. Glyph availability alone cannot guarantee correct script shaping.
 
 To detach existing curved lettering, select the lettering, open Properties and choose **Straighten at guide start**. Preview the result before applying. This resets alignment to left, clears baseline and offset, and starts at the first guide point (last when reversed). The text object retains its transform. The original construction curve stays excluded. Undo restores the previous shape.
+
+## Marking batch
+
+Search Tools (⌘K or Ctrl+K) → Marking batch. Choose Text, QR, Data Matrix or Code 128 barcode. Enter cell dimensions and the bottom-left grid origin in drawing millimetres. Parts run left to right, then upward. The size is cap height for text or total symbol width including side margins for codes. Barcode height is a third of that width.
+
+Try `{lot}-{part}-{n}` with two parts, three minimum digits and this pasted CSV.
+
+```csv
+lot,part
+A07,003
+A07,004
+```
+
+The counter starts at First serial. The optional {date} token uses the displayed fixed date. Use a single physical line per record, comma separators and unique column names. Quoted commas and doubled quotes are supported. A batch stops on missing fields, duplicate content, oversized marks or cells outside the drawing field.
+
+Save fixture JSON before Apply to record contents and cell centers. The manifest is a design reference only. Placement, moving the group and DAT centering can change final coordinates. Apply creates one group of static paths. Keep the CSV separately. Use workshop fill for solid bars or modules and verify readability independently. Previously saved QR and barcode outlines may retain incorrect heights from earlier builds. Recreate them and check dimensions.

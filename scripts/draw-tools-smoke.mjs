@@ -162,6 +162,17 @@ try {
   const plan = JSON.parse(readFileSync(dir + '/plan.json'));
   assert.ok(plan.paths.length > 10);
   assert.ok(!plan.originals.some((q) => q.groupId === study.layout.groups.find((g) => g.construction).id));
+  await p.click('#postReview [data-close-dialog]');await cmd('Marking batch');
+  await p.selectOption('#drawFields [name=kind]', 'Data Matrix');
+  await p.fill('#drawFields [name=text]', 'SAME');
+  assert.match(await p.innerText('#drawError'), /Duplicate/);
+  await p.fill('#drawFields [name=text]', 'LOT-{n}');
+  await save('fixture.json');
+  await p.click('#drawInfo button');
+  await p.waitForFunction(()=>document.querySelector('#drawInfo button').textContent.includes('Saved'));
+  assert.equal(JSON.parse(readFileSync(dir+'/fixture.json')).parts[3].content,'LOT-004');
+  await p.click('#acceptDraw');
+  await p.waitForFunction(()=>!document.querySelector('#drawDialog').open);
   assert.deepEqual(errors, []);
   console.log('All drawing tools passed');
 } finally {

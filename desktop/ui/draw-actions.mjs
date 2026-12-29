@@ -1,3 +1,4 @@
+import {markingBatch} from './marking-batch.mjs';
 import {
   add,
   angle,
@@ -163,6 +164,41 @@ export function commands(api) {
           ps.length + ' result paths · Amber preview. Applying converts the result to paths.';
       },
     );
+  }
+  function batch(){
+    const today=new Date();
+    const date=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    panel('Marking batch',[
+      ['kind','Text','Marking',['Text','QR','Data Matrix','Barcode']],
+      ['size',4,'Text height or symbol width · mm'],
+      ['text','LT-{n}','Template · {n}, {date}, {column}'],
+      ['records','','Optional CSV · header and one line per part'],
+      ['start',1,'First serial'],['digits',3,'Minimum digits'],['date',date,'Fixed date'],
+      ['count',4,'Parts'],['columns',2,'Columns'],
+      ['x',0,'Left · mm'],['y',0,'Bottom · mm'],['pitchX',30,'Cell width · mm'],['pitchY',15,'Cell height · mm'],
+    ],v=>{
+      const {paths}=markingBatch(v,bed);
+      create(paths,null,null);
+      activate('Select');
+    },v=>{
+      preview([]);
+      $('drawInfo').textContent='';
+      const {paths,manifest}=markingBatch(v,bed);
+      preview(paths);
+      $('drawInfo').textContent=manifest.parts[0].content+' … '+manifest.parts.at(-1).content+
+        ' · '+paths.length+' paths. Apply creates fixed outlines. Use fill for solid marks. DAT centers artwork.';
+      const save=document.createElement('button');
+      save.type='button';save.textContent='Save fixture JSON…';
+      save.onclick=async()=>{
+        save.disabled=true;
+        try{
+          const file=await window.laserTool.study('save-fixture',{values:v,bed:{width:bed.width,height:bed.height}});
+          if(file)save.textContent='Saved '+file;
+        }catch(e){$('drawError').textContent=e.message;}
+        finally{save.disabled=false;}
+      };
+      $('drawInfo').append(' ',save);
+    });
   }
   function arrange(kind) {
     const base = groups[0],
@@ -487,6 +523,7 @@ export function commands(api) {
     ['Actual size · 96 dpi', () => api.zoom(96 / 25.4 / api.camera().scale)],
     ['Align and distribute', align, many],
     ['Transform / skew / pivot', () => arrange('Transform'), some],
+    ['Marking batch · serials / CSV', batch],
     ['Radial array', () => arrange('Radial array'), some],
     ['Array along guide', () => arrange('Along guide'), pair],
     ['Text on path', textGuide, n === 1 ? '' : pair],

@@ -297,17 +297,17 @@ function code(s, text) {
     text.length && text.length <= 256 && s.width > 0,
     'Enter a payload of 1–256 characters and a positive width.',
   );
-  const qr = s.kind === 'QR',
+  const qr = s.kind === 'QR' || s.kind === 'Data Matrix',
     m = s.margin;
   check(Number.isInteger(m) && m >= (qr ? 4 : 10), 'Quiet margin too small.');
-  const data = raw({ bcid: qr ? 'qrcode' : 'code128', text })[0],
+  const data = raw({ bcid: s.kind === 'Data Matrix' ? 'datamatrix' : qr ? 'qrcode' : 'code128', text })[0],
     paths = [];
   const unit = s.width / ((qr ? data.pixx : data.sbs.reduce((a, b) => a + b, 0)) + 2 * m);
   function bar(x, y, w, h) {
     const a = s.x + (x + m) * unit,
       b = s.y + (y + (qr ? m : 0)) * unit;
     paths.push(
-      line([point(a, b), point(a + w * unit, b), point(a + w * unit, b + h), point(a, b + h)], true),
+      line([point(a, b), point(a + w * unit, b), point(a + w * unit, b + h * unit), point(a, b + h * unit)], true),
     );
   }
   if (qr) {
@@ -332,7 +332,7 @@ export function geometry(s) {
   const { x, y, width: w, height: h, radius: r, kind } = s,
     o = point(x, y);
   if (kind === 'Text') return lettering(s, payload(s));
-  if (['QR', 'Barcode'].includes(kind)) return code(s, payload(s));
+  if (['QR', 'Barcode', 'Data Matrix'].includes(kind)) return code(s, payload(s));
   if (kind === 'Rectangle') {
     check(w > 0 && h > 0);
     const rs = [s.bl, s.br, s.tr, s.tl].map((v) => Math.max(0, Math.min(v || 0, w / 2, h / 2)));

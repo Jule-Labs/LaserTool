@@ -285,6 +285,15 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         jobReport={...await inspectJob({...snapshot,name,allowLoad}),inventoryConfiguration:snapshot.configuration,laserTool:app.getVersion()};
         return jobReport;
       }
+      if(action==='save-fixture'){
+        const {markingBatch}=await import('./ui/marking-batch.mjs');
+        const {manifest}=markingBatch(payload.values,payload.bed);
+        const result=await dialog.showSaveDialog(getWindow(),{defaultPath:'fixture.json',filters:[{name:'Artwork fixture',extensions:['json']}]});
+        if(result.canceled||!result.filePath)return null;
+        if(!result.filePath.toLowerCase().endsWith('.json'))throw Error('Choose a new .json filename');
+        await fs.writeFile(result.filePath,JSON.stringify(manifest,null,2)+'\n',{flag:'wx',mode:0o600});
+        return path.basename(result.filePath);
+      }
       if(action==='save-controller-report'){
         if(!jobReport)throw Error('Inspect the controller first.');
         const result=await dialog.showSaveDialog(getWindow(),{title:'Save controller diagnostic report',defaultPath:'LEC-inspection-'+jobReport.created.replace(/[:.]/g,'-')+'.json',filters:[{name:'Controller report',extensions:['json']}]});
