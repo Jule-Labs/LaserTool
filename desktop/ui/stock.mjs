@@ -3,7 +3,7 @@ const EPS = 1e-8;
 const cross = (a,b,c) => (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
 const distance = (a,b) => Math.hypot(b.x-a.x,b.y-a.y);
 const on = (p,a,b) => Math.abs(cross(a,b,p))<=EPS && p.x>=Math.min(a.x,b.x)-EPS && p.x<=Math.max(a.x,b.x)+EPS && p.y>=Math.min(a.y,b.y)-EPS && p.y<=Math.max(a.y,b.y)+EPS;
-function intersects(a,b,c,d) {
+export function intersects(a,b,c,d) {
   const x=cross(a,b,c),y=cross(a,b,d),z=cross(c,d,a),w=cross(c,d,b);
   return ((x>0&&y<0||x<0&&y>0)&&(z>0&&w<0||z<0&&w>0))||on(c,a,b)||on(d,a,b)||on(a,c,d)||on(b,c,d);
 }

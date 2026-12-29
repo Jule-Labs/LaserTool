@@ -1,3 +1,4 @@
+import {renderOrder} from './release-order.mjs';
 import {timeline,timingView} from './timing.mjs';
 import {renderCapabilities} from './job-review.mjs';
 import {arcSummary} from './arc-export.mjs';
@@ -9,7 +10,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
   let focus=null;
   let result=null,revision=0,frame=null,segments=[],total=0,bounds=null,allBounds=null,jobBounds=null,zoom=1,pan={x:0,y:0},drag=null;
   function stop(){if(frame!==null)cancelAnimationFrame(frame);frame=null;$('playPreview').textContent='Play';}
-  function invalidate(){$('auditLinear').hidden=true;$('auditResult').textContent='';timing.reset();$('capabilityReport').hidden=true;$('capabilityReport').replaceChildren();$('previewArcs').checked=false;clearFocus();revision++;stop();result=null;segments=[];$('previewDialog').close();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent='Preview needs rebuilding after edits.';$('previewDiagnostics').replaceChildren();}
+  function invalidate(){$('releaseOrder').hidden=true;$('releaseOrder').replaceChildren();$('auditLinear').hidden=true;$('auditResult').textContent='';timing.reset();$('capabilityReport').hidden=true;$('capabilityReport').replaceChildren();$('previewArcs').checked=false;clearFocus();revision++;stop();result=null;segments=[];$('previewDialog').close();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent='Preview needs rebuilding after edits.';$('previewDiagnostics').replaceChildren();}
   function draw(){
     if(!result||!bounds||!$('previewDialog').open)return;
     const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -61,6 +62,23 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
     segments=[];total=0;bounds={minX:0,minY:0,maxX:bed.width,maxY:bed.height};jobBounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};zoom=1;pan={x:0,y:0};
     const schedule=timeline(result.paths);
     segments=schedule.segments;total=schedule.total;
+    renderOrder($('releaseOrder'),result.paths,(index,later,label)=>{
+      stop()
+      const lines=[result.paths[index].points]
+      if(later!==null)lines.push(result.paths[later].points)
+      focus={paths:lines,points:lines.map(l=>l[0])}
+      $('previewFocus').hidden=false
+      $('previewFocusText').textContent=label+' · Gold outlines, pink starts. Timeline near cut completion.'
+      const end=segments.find(s=>s.id===index+'.'+(lines[0].length-1))?.end
+      $('previewProgress').value=total&&end?Math.ceil(1000*end/total):1000
+      $('previewDialog').showModal()
+      const box={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
+      for(const line of lines)for(const {x,y} of line){
+        box.minX=Math.min(box.minX,x-5);box.maxX=Math.max(box.maxX,x+5)
+        box.minY=Math.min(box.minY,y-5);box.maxY=Math.max(box.maxY,y+5)
+      }
+      fitView(box)
+    })
     timing.load(schedule,result.id,result.rehearsalAllowed);
     for(const path of result.paths)for(const point of path.points){
       for(const box of [jobBounds,bounds]){

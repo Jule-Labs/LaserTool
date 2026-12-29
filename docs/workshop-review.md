@@ -51,3 +51,9 @@ Enter the corresponding bed measurements or click A, B and C on a calibrated sna
 LaserTool aligns the midpoints and direction of AB without resizing. C checks the result independently. All three residuals must meet the chosen tolerance. The tolerance does not measure camera accuracy. Confirm the whole-study switch to absolute placement if prompted. Apply moves only the selection and supports Undo. Review the entire job, including stock and kerf, before output.
 
 Named fixtures are stored locally by machine choice and bed dimensions. Loading one restores drawing coordinates only. Always remeasure the workpiece.
+
+## Review potential releases
+
+After building Preview, expand **Cut order**. Select a closure to zoom to the cut and the first subsequent powered path that touches, crosses or lies inside it. The timeline moves near the end of that cut. Repeated passes are included deliberately because software cannot tell which pass will break through. Move engraving or inside cuts earlier where needed.
+
+The review checks individual powered closed cut paths. It counts holding gaps separately and cannot infer release from multiple open paths, kerf width, heat or stock movement. Large jobs show an incomplete review when the comparison limit is reached. The check never reorders or removes work.

@@ -60,3 +60,17 @@ test('only explicit verified return marks a run complete and no raw data survive
  r.observe('CLOSED private');
  assert.equal(r.last().outcome,'interrupted');
 });
+
+import {releaseOrder} from '../desktop/ui/release-order.mjs'
+test('Cut order checks crossings, repeats, concave pockets and review limits',()=>{
+ const path=(...pairs)=>({powered:true,kind:'line',operation:{kind:'cut'},points:pairs.map(([x,y])=>({x,y}))})
+ const ring={...path([0,0],[10,0],[10,5],[5,5],[5,10],[0,10],[0,0]),closed:true}
+ const pocket=path([7,7],[8,8]),cross=path([-1,1],[11,1]),inside=path([1,1],[3,3])
+ assert.equal(releaseOrder([ring,pocket]).alerts,0)
+ for(const later of [cross,inside,ring,path([5,6],[9,9])]){
+  assert.equal(releaseOrder([ring,{...inside,powered:false},later]).rows[0].later,2)
+ }
+ assert.equal(releaseOrder([inside,ring]).alerts,0)
+ assert.equal(releaseOrder([ring,cross],1).unchecked,1)
+ assert.equal(releaseOrder([{...ring,closed:false},{tab:true}]).closures,0)
+})
