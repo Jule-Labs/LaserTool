@@ -76,10 +76,12 @@ function circular(o, rx, ry, start, sweep) {
     rx > 0 && ry > 0 && Math.abs(sweep) > 0 && Math.abs(sweep) <= 360,
     'Check radii and sweep (up to 360°).',
   );
-  const n = Math.max(
+  const count = Math.max(
     3,
     Math.min(4096, Math.ceil((Math.abs(sweep) / 90) * Math.max(10, Math.sqrt(Math.max(rx, ry) / 0.03)))),
   );
+  // Include all four axis extrema so complete ellipses retain exact spans.
+  const n = Math.abs(sweep) === 360 ? 4 * Math.ceil(count / 4) : count;
   return Array.from({ length: n + 1 }, (_, i) => {
     const a = (start + (sweep * i) / n) * rad;
     return add(o, point(rx * Math.cos(a), ry * Math.sin(a)));

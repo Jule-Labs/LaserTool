@@ -82,7 +82,12 @@ export function parseLightBurn(text){
  const format=root.getAttribute('FormatVersion')||'0'
  if(!['0','1'].includes(format))throw Error('Unknown LightBurn format version.')
  const layers=new Map(),groups=[],warnings=new Map(),verticesById=new Map(),edgesById=new Map()
- const warn=s=>warnings.set(s,(warnings.get(s)||0)+1)
+ const output=new Map()
+ let partial=false
+ const warn=(s,loss=true)=>{
+  if(loss)partial=true
+  warnings.set(s,(warnings.get(s)||0)+1)
+ }
  function layer(id){
   if(!/^\d{1,2}$/.test(id))throw Error('Unknown layer index.')
   if(!layers.has(id)){
@@ -99,7 +104,10 @@ export function parseLightBurn(text){
   const name=val(el,'name')?.trim()
   if(name)l.name=name.slice(0,80)
   l.visible=!yes(val(el,'hide'))
-  if(/^(false|0)$/i.test(val(el,'doOutput')))warn('Source output disabled on '+l.name)
+  const flag=val(el,'doOutput')
+  const state=/^(false|0)$/i.test(flag)?'off':yes(flag)?'on':'unspecified'
+  output.set(l.id,state)
+  if(state==='off')warn('Source output disabled on '+l.name,false)
   if(el.querySelector('SubLayer,SubLayerSetting,subname'))warn('Sub-layer settings omitted')
  }
  function paths(e){
@@ -121,16 +129,18 @@ export function parseLightBurn(text){
   if(depth>32||++count>15000)throw Error('Too many nested shapes.')
   const type=e.getAttribute('Type'),id=e.getAttribute('CutIndex')??inherited
   const raw=child(e,'XForm')?.textContent.trim()
+  if(child(e,'XForm')&&!raw)throw Error('Empty shape transform.')
   const local=raw?raw.split(/\s+/).map(number):identity
   if(local.length!==6)throw Error('Invalid shape transform.')
   const m=compose(parent,local)
+  if(m.some(n=>!Number.isFinite(n))||m[0]*m[3]===m[1]*m[2])throw Error('Invalid or collapsed shape transform.')
+  if(e.hasAttribute('MaskID')||e.hasAttribute('UsedByID')){warn('Masked object skipped');return}
   if(type==='Group'){
    if(!child(e,'Children')&&!child(e,'Shape'))warn('Empty or unsupported group skipped')
    const container=child(e,'Children')||e
    for(const sub of container.children)if(sub.tagName==='Shape')visit(sub,m,depth+1,id)
    return
   }
-  if(e.hasAttribute('MaskID')||e.hasAttribute('UsedByID')){warn('Masked object skipped');return}
   if(type==='Text'){
    const backup=child(e,'BackupPath')
    if(!backup||backup.getAttribute('Type')!=='Path'){warn('Text without backup outlines skipped');return}
@@ -159,7 +169,7 @@ export function parseLightBurn(text){
  if(!groups.length)throw Error('No supported vector outlines. '+[...warnings.keys()].join(', '))
  if(root.querySelector('Array,ArraySetting,VariableText > Variable'))warn('Array or variable data omitted')
  const layout=validateProject({version:5,layers:[...layers.values()],groups},{paths:[]})
- return {layout,warnings:[...warnings].map(([message,n])=>n+' × '+message),
+ return {layout,partial,output,warnings:[...warnings].map(([message,n])=>n+' × '+message),
   flipX:yes(root.getAttribute('MirrorX')),flipY:yes(root.getAttribute('MirrorY'))}
 }
 
@@ -169,16 +179,19 @@ export function installLightBurn(fileAction,bed){
  dialog.innerHTML=`<div class="dialog-heading"><h2>LightBurn import</h2><button id="lbCancel">Cancel</button></div>
  <input id="lbFile" type="file" accept=".lbrn2,.lbrn">
  <p id="lbInfo"></p><div class="compact-row"><label><input id="lbFlipX" type="checkbox">Mirror X</label><label><input id="lbFlipY" type="checkbox">Mirror Y</label></div>
- <p id="lbLayers"></p>
+ <label>Artwork position <select id="lbPosition"><option value="origin">Move to lower left</option><option value="source">Keep source XY</option><option value="center">Center on bed</option></select></label>
+ <details><summary>Source layers and output</summary><div id="lbLayers"></div></details>
  <canvas id="lbPreview" width="900" height="420" aria-label="Imported geometry"></canvas>
  <p id="lbBounds"></p><p id="lbWarnings"></p>
  <p>Verify orientation and dimensions. Groups become separate shapes. Colors are approximate. Machine settings, sub-layers, power and speed are omitted. All output starts off.</p>
- <button id="lbConfirm" class="primary" disabled>Create new study</button>`
+ <label id="lbAcknowledge" hidden><input type="checkbox" id="lbAccept"> I reviewed the conversion losses. Import supported outlines only.</label>
+ <button id="lbConfirm"  class="primary" disabled>Create new study</button>`
  const button=document.createElement('button');button.id='importLightBurn';button.hidden=true
  document.body.append(button,dialog)
  const $=id=>dialog.querySelector('#'+id)
  let source,layout,revision=0
  function clear(){
+  $('lbAccept').checked=false;$('lbAcknowledge').hidden=true;$('lbPosition').value='origin'
   source=layout=null;$('lbConfirm').disabled=true;$('lbPreview').width=900
   $('lbLayers').textContent=$('lbWarnings').textContent=$('lbBounds').textContent=$('lbInfo').textContent=''
  }
@@ -191,8 +204,12 @@ export function installLightBurn(fileAction,bed){
    if($('lbFlipX').checked){i.matrix[0]*=-1;i.matrix[2]*=-1;i.dx=b.minX+b.maxX-i.dx}
    if($('lbFlipY').checked){i.matrix[1]*=-1;i.matrix[3]*=-1;i.dy=b.minY+b.maxY-i.dy}
   }
-  translate(layout.groups,-b.minX,-b.minY)
+
   const w=b.maxX-b.minX,h=b.maxY-b.minY,scale=Math.min(850/(w||.01),370/(h||.01))
+  const mode=$('lbPosition').value
+  const x=mode==='source'?b.minX:mode==='center'?(bed.width-w)/2:0
+  const y=mode==='source'?b.minY:mode==='center'?(bed.height-h)/2:0
+  translate(layout.groups,x-b.minX,y-b.minY)
   const canvas=$('lbPreview'),ctx=canvas.getContext('2d')
   ctx.fillStyle='#38453e';ctx.fillRect(0,0,900,420)
   const layers=new Map(layout.layers.map(l=>[l.id,l]))
@@ -202,16 +219,24 @@ export function installLightBurn(fileAction,bed){
    ctx.setLineDash(l.visible?[]:[6,5])
    for(const p of i.draw.points){
     const q=worldPoint(p,g,i)
-    ctx.lineTo(450+(q.x-w/2)*scale,210-(q.y-h/2)*scale)
+    ctx.lineTo(450+(q.x-x-w/2)*scale,210-(q.y-y-h/2)*scale)
    }
    ctx.stroke()
   }
   const f=n=>n.toFixed(3)
-  $('lbBounds').textContent='Source XY '+f(b.minX)+', '+f(b.minY)+' → 0, 0 mm · '+f(w)+' × '+f(h)+' mm'+(w>bed.width||h>bed.height?' · Outside selected bed':'')
-  $('lbLayers').textContent=layout.layers.map(l=>l.name+(l.visible?'':' (hidden)')).join(' · ')
+  $('lbBounds').textContent='Source XY '+f(b.minX)+', '+f(b.minY)+' → '+f(x)+', '+f(y)+' mm · '+f(w)+' × '+f(h)+' mm'+(x<0||y<0||x+w>bed.width||y+h>bed.height?' · Outside selected bed':'')
+  const counts=new Map()
+  for(const g of layout.groups)counts.set(g.layerId,1+(counts.get(g.layerId)||0))
+  $('lbLayers').replaceChildren(...layout.layers.map(l=>{
+   const row=document.createElement('div')
+   row.style.borderLeft='8px solid '+l.color
+   row.textContent=l.name+' · '+(counts.get(l.id)||0)+' shapes · '+(l.visible?'visible':'hidden')+' · source output '+(source.output.get(l.id)||'unspecified')+' → off'
+   return row
+  }))
   $('lbWarnings').textContent=source.warnings.join(' · ')
-  $('lbInfo').textContent=layout.groups.length+(layout.groups.length===1?' shape · ':' shapes · ')+layout.layers.length+(layout.layers.length===1?' layer':' layers')+' · dashed outlines are hidden. Source mirror flags set the initial view.'
-  $('lbConfirm').disabled=false
+  $('lbInfo').textContent=(source.partial?'Partial conversion · ':'Vector geometry · ')+layout.groups.length+(layout.groups.length===1?' shape · ':' shapes · ')+layout.layers.length+(layout.layers.length===1?' layer':' layers')+' · dashed outlines are hidden. Source mirror flags set the initial view.'
+  $('lbAcknowledge').hidden=!source.partial
+  $('lbConfirm').disabled=source.partial&&!$('lbAccept').checked
  }
  $('lbFile').onchange=async()=>{
   const token=++revision;clear()
@@ -225,15 +250,16 @@ export function installLightBurn(fileAction,bed){
    review()
   }catch(e){clear();$('lbWarnings').textContent=e.message}
  }
- $('lbFlipX').onchange=$('lbFlipY').onchange=review
+ $('lbAccept').onchange=()=>{$('lbConfirm').disabled=!layout||source.partial&&!$('lbAccept').checked}
+ $('lbPosition').onchange=$('lbFlipX').onchange=$('lbFlipY').onchange=review
  $('lbCancel').onclick=()=>dialog.close()
  $('lbConfirm').onclick=async()=>{
-  if(!layout)return
+  if(!layout||source.partial&&!$('lbAccept').checked)return
   $('lbConfirm').disabled=true
   try{
    if(await fileAction('lightburn',layout))dialog.close()
    else if(document.getElementById('artworkError').textContent)$('lbWarnings').textContent=document.getElementById('artworkError').textContent
-  }finally{$('lbConfirm').disabled=!layout}
+  }finally{$('lbConfirm').disabled=!layout||source.partial&&!$('lbAccept').checked}
  }
  dialog.onclose=()=>{revision++;clear();$('lbFile').value=''}
  button.onclick=()=>dialog.showModal()

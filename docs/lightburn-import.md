@@ -1,6 +1,8 @@
 # LightBurn vector import
 
-**File → Import LightBurn** reads an XML .lbrn2 or legacy .lbrn project up to 8 MB. Check the preview against the original. Source mirror flags initialize the two reflection controls. Different machine origins can change the intended orientation. Check a known asymmetric feature and the dimensions before accepting. All supported outlines move together to the lower left of the bed without resizing. Large artwork can remain outside the bed.
+**File → Import LightBurn** reads an XML .lbrn2 or legacy .lbrn project up to 8 MB. Check the preview against the original. Source mirror flags initialize the two reflection controls. Different machine origins can change the intended orientation. Check a known asymmetric feature and the dimensions before accepting. Choose lower-left placement (default), center on the selected bed or keep source XY. All supported outlines move together without resizing. Mirrors reflect within the artwork bounds. Placement here controls artwork coordinates. Choose bed coordinates separately in Preview if absolute output is intended. Large artwork can remain outside the bed.
+
+Expand **Source layers and output** for shape counts, visibility and original output flags. Partial conversions require acknowledgement of the reported losses. Masked groups and their contents are skipped together.
 
 **Create new study** opens the converted geometry with every layer excluded from output. Save to a separate .ltstudy. The original XML, machine data and connection details are not embedded. Save the original separately for future edits.
 

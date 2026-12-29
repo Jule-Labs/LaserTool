@@ -154,3 +154,8 @@ header{height:50px;min-height:50px;padding:0 16px;gap:14px;flex-wrap:nowrap}
 #tabMap[hidden],#tabManual[hidden]{display:none}
 #tabPositions{width:100%}
 #tabManual .compact-row{margin-top:8px}
+#lbReview{width:min(720px,94vw);max-height:92vh;overflow:auto}
+#lbLayers{max-height:150px;overflow:auto}
+#lbLayers>div{padding:4px 8px;margin:4px 0}
+#lbAcknowledge{color:#ffcb86;margin-bottom:12px}
+#scanNumber{width:7em}

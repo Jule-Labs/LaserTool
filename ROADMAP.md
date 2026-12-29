@@ -83,8 +83,8 @@ Keep the sender, controller interrogation and live camera in LaserTool. CamCraft
 
 ### 0.29 · Bring existing projects across
 
-- [ ] **LT-11 · LBRN2 importer.** 0.28 alpha 1 reads a vector subset, reviewed against synthetic fixtures and a public project. Expand with a user-owned fixture set containing asymmetric geometry, transforms, units, layer colors, disabled layers, text, holes and sub-layers. Import as a new study. Preserve the source. Flag substituted fonts, dropped settings and unsupported constructs. Never import connection secrets or activate output automatically.
-- [ ] **LT-12 · Project fidelity.** 0.28 alpha 1 preserves editable paths, rectangles and ellipses and reports source and relocated bounds. Named process variants now travel with v12 studies. Geometry variants remain separate studies. Follow with legacy LBRN and material libraries if the fixtures show demand.
+- [ ] **LT-11 · LBRN2 importer.** 0.28 alpha 1 reads a vector subset, reviewed against synthetic fixtures and a public project. Alpha 3 exercises twelve analytical synthetic fixtures, reports source output and gates partial conversions. Expand with a user-owned fixture set containing asymmetric geometry, transforms, units, layer colors, disabled layers, text, holes and sub-layers. Import as a new study. Preserve the source. Flag substituted fonts, dropped settings and unsupported constructs. Never import connection secrets or activate output automatically.
+- [ ] **LT-12 · Project fidelity.** 0.28 alpha 1 preserves editable paths, rectangles and ellipses and reports source and relocated bounds. Named process variants now travel with v12 studies. Alpha 3 can keep original XY or center artwork on the bed. Geometry variants remain separate studies. Follow with legacy LBRN and material libraries if the fixtures show demand.
 
 **Exit test** — Ten reference projects with an explicit supported subset. Compare layer order, dimensions, origins and output flags. Require maximum deviation of 0.05 mm on supported reference geometry. Unsupported operations must be visible and blocked. Score partial imports separately from successful ones.
 
