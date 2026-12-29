@@ -9,11 +9,24 @@ import (
 // Width is the commanded beam-off distance measured along the compensated
 // path. It is not a prediction of retained material after kerf and heat.
 type Tabs struct {
-	Count int     `json:"count"`
-	Width float64 `json:"width"`
+	Count     int       `json:"count"`
+	Width     float64   `json:"width"`
+	Positions []float64 `json:"positions,omitempty"`
 }
 
 func (t Tabs) valid() bool {
+	if t.Positions != nil {
+		if len(t.Positions) != t.Count {
+			return false
+		}
+		last := 0.
+		for _, v := range t.Positions {
+			if !finite(v) || v <= last || v >= 100 {
+				return false
+			}
+			last = v
+		}
+	}
 	return t.Count >= 1 && t.Count <= 64 && finite(t.Width) && t.Width >= .05 && t.Width <= 50
 }
 
@@ -31,34 +44,59 @@ func tabPieces(p Path) ([]Path, error) {
 	if pitch <= t.Width+.05 {
 		return nil, fmt.Errorf("tabs leave insufficient cut length; reduce their count or width")
 	}
-	// Choose one phase for the whole contour, trying centred first. Keep
-	// tab boundaries and interiors away from sharp changes in direction.
-	phases := []float64{.5, .375, .625, .25, .75, .125, .875}
-	phase := -1.
-	for _, fraction := range phases {
-		offset := pitch * fraction
+	// Manual positions are percentages in compensated travel order. Never
+	// relocate a requested gap when a corner would interfere.
+	perimeter := lengths[len(ps)-1]
+	centers := make([]float64, t.Count)
+	clear := func() bool {
 		clearance := t.Width/2 + .01
-		if min(offset, pitch-offset) < clearance {
-			continue
+		if centers[0] < clearance || perimeter-centers[len(centers)-1] < clearance {
+			return false
 		}
-		good := true
+		for i := 1; i < len(centers); i++ {
+			if centers[i]-centers[i-1] < t.Width+.05 {
+				return false
+			}
+		}
+		j := 0
 		for k := 1; k < len(ps)-1; k++ {
-			if math.Abs(math.Remainder(lengths[k]-offset, pitch)) > clearance {
+			for j < len(centers) && lengths[k] > centers[j]+clearance {
+				j++
+			}
+			if j == len(centers) {
+				break
+			}
+			if lengths[k] < centers[j]-clearance {
 				continue
 			}
 			a, b, c := ps[k-1], ps[k], ps[k+1]
 			if (b.X-a.X)*(c.X-b.X)+(b.Y-a.Y)*(c.Y-b.Y) < .94*distance(a, b)*distance(b, c) {
-				good = false
+				return false
+			}
+		}
+		return true
+	}
+	if t.Positions != nil {
+		for i, pct := range t.Positions {
+			centers[i] = pct * perimeter / 100
+		}
+		if !clear() {
+			return nil, fmt.Errorf("manual tabs overlap or approach a corner or seam; check every outer loop")
+		}
+	} else {
+		found := false
+		for _, fraction := range []float64{.5, .375, .625, .25, .75, .125, .875} {
+			for i := range centers {
+				centers[i] = (fraction + float64(i)) * pitch
+			}
+			if clear() {
+				found = true
 				break
 			}
 		}
-		if good {
-			phase = offset
-			break
+		if !found {
+			return nil, fmt.Errorf("cannot keep tabs clear of corners; change tab count or width")
 		}
-	}
-	if phase < 0 {
-		return nil, fmt.Errorf("cannot keep tabs clear of corners; change tab count or width")
 	}
 	// Split in arc-length order. Adjacent spans share the exact same endpoint.
 	out := make([]Path, 0, 2*t.Count+1)
@@ -67,7 +105,7 @@ func tabPieces(p Path) ([]Path, error) {
 	for n := 0; n <= 2*t.Count; n++ {
 		end := lengths[len(ps)-1]
 		if n < 2*t.Count {
-			end = phase + float64(n/2)*pitch + float64(2*(n%2)-1)*t.Width/2
+			end = centers[n/2] + float64(2*(n%2)-1)*t.Width/2
 		}
 		part := p
 		part.Closed = false
@@ -107,7 +145,7 @@ func (r *Result) applyTabs() error {
 	var out []Path
 	points := 0
 	for i, p := range r.Paths {
-		if p.Operation.Tabs == nil || p.Kind == "travel" || p.hole {
+		if p.Operation.Tabs == nil || p.Kind == "travel" || p.Hole {
 			if out != nil {
 				out = append(out, p)
 			}

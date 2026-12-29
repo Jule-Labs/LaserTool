@@ -11,6 +11,7 @@ const { connectionReport } = require('./connections.cjs');
 // Older applications discard unknown fields. Keep the Go layout version
 // unchanged but protect Miyachi metadata with a newer outer file version.
 function studyVersion(layout) {
+  if(layout.layers.some(l=>l.operation.tabs?.positions)||layout.variants?.some(v=>v.layers.some(l=>l.operation.tabs?.positions)))return 14;
   if(layout.image)return 13;
   if(layout.variants?.length)return 12;
   if(layout.layers.some(l=>l.operation.tabs))return 11;
@@ -393,7 +394,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
       if(action==='recover'){
         if(!await discard())return null;
         const saved=await store.restore(payload);
-        if(saved.format!=='LaserTool-offline-study'||![3,4,5,6,7,8,9,10,11,12,13].includes(saved.version)||saved.units!=='mm')throw new Error('Unsupported recovery file');
+        if(saved.format!=='LaserTool-offline-study'||![3,4,5,6,7,8,9,10,11,12,13,14].includes(saved.version)||saved.units!=='mm')throw new Error('Unsupported recovery file');
         const doc=await parse(saved.sources),layout=validateProject(saved.layout,doc);
         await store.clearRecovery();active={sources:saved.sources,doc,name:saved.recovery?.name||'Recovered study'};dirty=true;recoveredFrom=payload===store.recoveryId?null:payload;
         return {doc,layout,name:saved.recovery?.name||'Recovered study',dirty:true};
@@ -415,7 +416,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const file=filePaths[0];let sources,layout,version=1,name=path.basename(file);
         if(action==='open'){
           const saved=JSON.parse(await readBounded(file,STUDY_LIMIT));
-          if(saved.format!=='LaserTool-offline-study'||![1,2,3,4,5,6,7,8,9,10,11,12,13].includes(saved.version)||saved.units!=='mm')throw new Error('Unsupported study format/version');
+          if(saved.format!=='LaserTool-offline-study'||![1,2,3,4,5,6,7,8,9,10,11,12,13,14].includes(saved.version)||saved.units!=='mm')throw new Error('Unsupported study format/version');
           sources=saved.version>=3?saved.sources:[{name:saved.source?.name,format:'dxf',text:saved.source?.text}];layout=saved.layout;version=saved.version;
           if(!layout)throw new Error('Missing study layout');
         }else if(action==='place-import'){sources=[pendingImport];pendingImport=null}else sources=[await sourceFile(file)];

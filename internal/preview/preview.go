@@ -112,7 +112,7 @@ type Diagnostic struct {
 }
 type Path struct {
 	Tab           bool `json:"tab,omitempty"`
-	hole          bool
+	Hole          bool `json:"hole,omitempty"`
 	Sweep         bool `json:"sweep,omitempty"`
 	connector     bool
 	ProgramRun    int             `json:"programRun,omitempty"`
@@ -781,7 +781,7 @@ func Build(req Request) (Result, error) {
 				source = p.c.Sources[0]
 			}
 			for pass := 1; pass <= l.Operation.Passes; pass++ {
-				path := Path{hole: p.c.Depth%2 == 1, Closed: p.c.Closed, Kind: "line", Powered: l.Operation.Power != nil && *l.Operation.Power > 0, LayerID: l.ID, GroupID: p.g.ID, Name: p.g.Name, Color: l.Color, SourceIndex: source, SourceIndices: p.c.Sources, Pass: pass, Operation: l.Operation, Points: p.c.Points}
+				path := Path{Hole: p.c.Depth%2 == 1, Closed: p.c.Closed, Kind: "line", Powered: l.Operation.Power != nil && *l.Operation.Power > 0, LayerID: l.ID, GroupID: p.g.ID, Name: p.g.Name, Color: l.Color, SourceIndex: source, SourceIndices: p.c.Sources, Pass: pass, Operation: l.Operation, Points: p.c.Points}
 				if e := emit(path); e != nil {
 					return Result{}, e
 				}

@@ -47,7 +47,7 @@ func TestTabsRemainOffAcrossRuns(t *testing.T) {
 	}
 }
 func TestTabsRejectInvalid(t *testing.T) {
-	for _, tc := range []Tabs{{0, 1}, {65, 1}, {2, 0}, {32, 11}} {
+	for _, tc := range []Tabs{{Count: 0, Width: 1}, {Count: 65, Width: 1}, {Count: 2, Width: 0}, {Count: 32, Width: 11}} {
 		q := ringRequest()
 		q.Layout.Layers[0].Operation.Tabs = &tc
 		if r, e := Build(q); e == nil && r.RehearsalAllowed {
@@ -58,5 +58,44 @@ func TestTabsRejectInvalid(t *testing.T) {
 	q.Layout.Layers[0].Operation.Tabs = &Tabs{Count: 2, Width: 1}
 	if r, e := Build(q); e == nil && r.RehearsalAllowed {
 		t.Fatal("open tab path")
+	}
+}
+
+func TestManualGapPositions(t *testing.T) {
+	for _, reverse := range []bool{false, true} {
+		q := ringRequest()
+		op := &q.Layout.Layers[0].Operation
+		op.ReverseCut = reverse
+		op.Passes = 2
+		op.Tabs = &Tabs{Count: 2, Width: 1, Positions: []float64{10, 60}}
+		r, e := Build(q)
+		if e != nil || !r.RehearsalAllowed {
+			t.Fatal(e, r.Diagnostics)
+		}
+		var along float64
+		gaps := 0
+		for _, p := range r.Paths {
+			if p.Hole || p.Kind == "travel" && !p.Tab {
+				continue
+			}
+			if p.Tab {
+				if math.Abs(along+.5-([]float64{32, 192, 352, 512})[gaps]) > 1e-6 || p.Powered {
+					t.Fatal(along, p)
+				}
+				gaps++
+			}
+			for j := 1; j < len(p.Points); j++ {
+				along += distance(p.Points[j-1], p.Points[j])
+			}
+		}
+		if gaps != 4 {
+			t.Fatal(gaps)
+		}
+		for _, bad := range [][]float64{{25, 60}, {.01, 60}, {45, 45.1}, {60, 55}, {0, 100}, {10}} {
+			op.Tabs.Positions = bad
+			if x, err := Build(q); err == nil && x.RehearsalAllowed {
+				t.Fatal("unsafe placement accepted", bad)
+			}
+		}
 	}
 }

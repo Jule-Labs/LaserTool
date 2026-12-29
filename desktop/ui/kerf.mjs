@@ -17,7 +17,10 @@ export function cutOptions(op) {
   if (tabs!==undefined && (op.kind!=='cut'||!Number.isInteger(tabs?.count)||tabs.count<1||tabs.count>64||
       !Number.isFinite(tabs.width)||tabs.width<.05||tabs.width>50))
     throw new Error('Use 1–64 tabs and a beam-off length of 0.05–50 mm on a cut layer.');
-  return {...(tabs?{tabs:{count:tabs.count,width:tabs.width}}:{}),...(kerfSide ? {kerfSide} : {}), ...(reverseCut ? {reverseCut} : {})};
+  const pos=tabs?.positions;
+  if(pos!==undefined&&(!Array.isArray(pos)||pos.length!==tabs.count||pos.some((v,i)=>!Number.isFinite(v)||v<=0||v>=100||i>0&&v<=pos[i-1])))
+    throw Error('Use increasing gap positions strictly between 0 and 100%.');
+  return {...(tabs?{tabs:{count:tabs.count,width:tabs.width,...(pos?{positions:[...pos]}:{})}}:{}),...(kerfSide ? {kerfSide} : {}), ...(reverseCut ? {reverseCut} : {})};
 }
 
 export function setCut(op,side,width,reverseTravel) {

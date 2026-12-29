@@ -533,6 +533,15 @@ async function saveRecovery(){
 async function refreshRecovery(){try{const records=await window.laserTool.study('recoveries');$('recoveryList').replaceChildren(option('','Choose recovery…'),...records.map(r=>{const o=option(r.id,`${r.name} · ${r.updatedAt?r.updatedAt.slice(0,16):'unreadable'}`);o.disabled=!r.valid;return o;}));if(records.length)$('recoveryStatus').textContent=`${records.length} recovery snapshot(s) available.`;refresh();}catch(e){$('recoveryStatus').textContent=e.message;}}
 $('refreshRecovery').onclick=refreshRecovery;$('recoveryList').onchange=refresh;$('recoverStudy').onclick=()=>fileAction('recover');
 operationEditor=installOperationEditor({
+ tabPreview:operation=>{
+  const draft=copy(layout)
+  delete draft.image;delete draft.repeat
+  for(const l of draft.layers){
+   l.include=l.id===activeLayerId
+   if(l.include){delete l.repeat;l.operation={...operation,passes:1}}
+  }
+  return window.laserTool.study('preview',draft)
+ },
  getLayer:()=>layout.layers.find(l=>l.id===activeLayerId)||layout.layers[0],
  apply:operation=>{if(!imported||fileBusy||labActive)return false;updateLayer(l=>{l.operation=operation;});return !$('artworkError').textContent;},
  onError:showError,

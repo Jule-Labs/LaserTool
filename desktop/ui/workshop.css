@@ -150,3 +150,7 @@ header{height:50px;min-height:50px;padding:0 16px;gap:14px;flex-wrap:nowrap}
 #rasCanvas:not(.actual){object-fit:fill}
 #rasterEditor button[aria-pressed=true]{background:#325747;border-color:#94d4b0;color:white}
 #rasName{overflow-wrap:anywhere}
+#tabMap{width:100%;height:auto;cursor:crosshair;margin-top:8px}
+#tabMap[hidden],#tabManual[hidden]{display:none}
+#tabPositions{width:100%}
+#tabManual .compact-row{margin-top:8px}

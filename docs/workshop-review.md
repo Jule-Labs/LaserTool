@@ -67,3 +67,9 @@ Relief CAM accepts unsigned 16-bit grayscale PNG files without transparency up t
 Choose **Setup → Process variants**. Give the current settings a name before changing layer operations or cooling schedules. Capture up to 16 alternatives. The comparison lists changes from the current job to the selected variant. Applying or removing a variant supports Undo. Save the study to keep the variants, which require study format 12.
 
 Variants store layer operations and layer and program repeats. They do not change output switches, geometry, stock, layer order, placement, machine or Miyachi-specific fields. They require the same layer identities in the same order. Rebuild Preview after applying a variant, particularly after editing geometry.
+
+## Place tabs manually in 0.28 alpha 2
+
+Choose a cut layer, open its operation and expand **Holding tabs**. Select **Manual · along travel** and choose **Load contours**. The blue arrow marks the start and travel direction. Click the compensated outline to place gold centres or click a gold centre to remove it. Enter percentages separated by spaces for precise placement. Gap width is in millimetres along the compensated path.
+
+The same percentage pattern applies to each outer loop in the layer. Use the loop list to inspect them, or split parts onto separate layers for different patterns. The picker marks centres only. Rebuild Preview to check actual lengths. The planner refuses overlapping gaps or gaps near sharp corners or the seam. It does not silently move manual positions. Recheck after changing direction, compensation or artwork. Internal loops on the same layer stay continuous. Manual locations need study version 14.
