@@ -78,3 +78,28 @@ test('tab settings are cut-only and cleared when switching to engraving',()=>{
  assert.throws(()=>validateProject(p,doc));
  setCut(op,'auto',0,false);assert.equal(op.tabs,undefined);
 });
+
+import {snapshotRecipe,compareRecipe,applyRecipe} from '../desktop/ui/variants.mjs'
+test('Named process variants round-trip independently of artwork and inclusion',()=>{
+ const original=project()
+ original.repeat={count:3,seconds:4,air:true}
+ original.layers[0].operation.speed=1200
+ original.variants=[snapshotRecipe(original,'Thin')]
+ const next=validateProject(JSON.parse(JSON.stringify(original)),doc)
+ next.layers[0].operation.speed=2000
+ next.groups[0].dx=75
+ next.layers[0].include=false
+ delete next.repeat
+ const v=next.variants[0]
+ assert.equal(compareRecipe(next,v).length,2)
+ applyRecipe(next,v)
+ assert.equal(next.repeat.seconds,4)
+ assert.equal(next.layers[0].operation.speed,1200)
+ assert.equal(next.groups[0].dx,75)
+ assert.equal(next.layers[0].include,false)
+ assert.throws(()=>snapshotRecipe(next,'thin'))
+ next.layers.reverse()
+ assert.throws(()=>applyRecipe(next,v),/identities/)
+ v.layers[0].operation.speed=-1
+ assert.throws(()=>validateProject(next,doc))
+})

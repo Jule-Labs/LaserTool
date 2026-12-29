@@ -136,3 +136,6 @@ header{height:50px;min-height:50px;padding:0 16px;gap:14px;flex-wrap:nowrap}
 #lbFile{width:100%}
 #lbPreview{width:100%;height:auto;margin-top:12px}
 #lbWarnings{color:#ffcb86;max-height:120px;overflow:auto}
+#variantsDialog .compact-row{margin:12px 0}
+#varList,#varName{width:min(300px,100%);min-width:0}
+#varChanges{max-height:34vh;overflow:auto;line-height:1.75;overflow-wrap:anywhere}

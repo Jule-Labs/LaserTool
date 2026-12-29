@@ -1,3 +1,4 @@
+import {installVariants} from './variants.mjs'
 import {installLightBurn} from './lightburn.mjs'
 import {installRegistration} from './registration.mjs'
 import {installBedCamera} from './bed-camera.mjs'
@@ -248,6 +249,7 @@ installRelief((slices,config)=>{
 });
 installRaster(()=>reviewedProfile)
 installLightBurn(fileAction,bed)
+installVariants(()=>layout,edit,()=>imported&&!labActive&&!fileBusy)
 let usbMachine=false
 window.addEventListener('usb-artwork',event=>{
  const d=event.detail

@@ -60,7 +60,21 @@ export function validateProject(project, doc) {
   if(typeof stock.enabled!=='boolean'||![stock.x,stock.y].every(coordinate)||!Number.isFinite(stock.width)||stock.width<=0||stock.width>400||!Number.isFinite(stock.height)||stock.height<=0||stock.height>415)throw new Error('Stock must fit within 400 × 415 mm travel');
   if(project.experiment!==undefined&&project.version<6)throw new Error('Material-test observations require study version 6.');
   const experiment=project.experiment===undefined?undefined:validateExperiment(project.experiment,op=>validateProject({version:5,layers:[{...newLayer('Result',0,'result'),operation:op}],groups:[]},{paths:[]}).layers[0].operation);
-  return { ...repeats(project.repeat), ...settings(project.miyachi,true), version: experiment?6:5, ...(experiment?{experiment}:{}), layers, groups, placement:{...placement},stock:validateStock(stock) };
+  // Validate saved operations independently. Removed layers may still exist in a
+  // historical recipe. Only the exact ordered IDs can be restored by the UI.
+  const variants=[]
+  if(project.variants!==undefined){
+    if(!Array.isArray(project.variants)||project.variants.length>16)throw Error('Invalid process variants.')
+    const names=new Set()
+    for(const entry of project.variants){
+      if(!nameValid(entry?.name)||entry.name.length>64||names.has(entry.name.trim().toLowerCase())||!Array.isArray(entry.layers)||entry.layers.length>64)throw Error('Invalid variant name or layers.')
+      names.add(entry.name.trim().toLowerCase())
+      const input=entry.layers.map(l=>({...newLayer(l.name,0,l.id),operation:l.operation,repeat:l.repeat}))
+      const checked=validateProject({version:5,layers:input,groups:[],repeat:entry.repeat},{paths:[]})
+      variants.push({name:entry.name.trim(),...repeats(checked.repeat),layers:checked.layers.map(l=>({id:l.id,name:l.name,operation:l.operation,...repeats(l.repeat,true)}))})
+    }
+  }
+  return { ...(variants.length?{variants}:{}), ...repeats(project.repeat), ...settings(project.miyachi,true), version: experiment?6:5, ...(experiment?{experiment}:{}), layers, groups, placement:{...placement},stock:validateStock(stock) };
 }
 export function upgradeV1(layout, doc) {
   // Caller first validates v1's complete, unique source-index coverage.

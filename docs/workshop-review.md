@@ -61,3 +61,9 @@ The review checks individual powered closed cut paths. It counts holding gaps se
 ## Use a numeric height map
 
 Relief CAM accepts unsigned 16-bit grayscale PNG files without transparency up to 16 MB and 12 megapixels. Confirm the **16-bit grayscale** label after loading. The numeric reader ignores display gamma and averages raw values over each grid cell before pass selection. Zero represents maximum removal and 65535 represents untouched stock by default. **White removes more** reverses this. The target range comes from the chosen coupon or pass count. Pixel values do not encode physical units. The study retains the generated lines, so keep the original map to reslice later.
+
+## Keep process variants in one study
+
+Choose **Setup → Process variants**. Give the current settings a name before changing layer operations or cooling schedules. Capture up to 16 alternatives. The comparison lists changes from the current job to the selected variant. Applying or removing a variant supports Undo. Save the study to keep the variants, which require study format 12.
+
+Variants store layer operations and layer and program repeats. They do not change output switches, geometry, stock, layer order, placement, machine or Miyachi-specific fields. They require the same layer identities in the same order. Rebuild Preview after applying a variant, particularly after editing geometry.
