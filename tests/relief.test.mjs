@@ -133,3 +133,31 @@ test('Stacked STL intersections distinguish duplicate faces from hidden levels',
  assert.deepEqual(triple.z,project([1]).z)
  assert.deepEqual(triple.stacked,project([3,1]).stacked)
 })
+
+test('rotated scans clip at holes and stay inside every selected cell for both diagonals',()=>{
+ const g=grid(7,5,7,1,4), depth=Array.from({length:35},(_,i)=>i%4?4:0)
+ const {slices}=sliceMap(depth,g,true,{rotate:true,interlace:true})
+ assert.equal(slices.length,4)
+ for(const [index,s] of slices.entries()){
+  const seen=new Set()
+  for(const {draw:{points:[a,b]}} of s.items){
+   const dx=b.x-a.x,dy=b.y-a.y
+   assert.ok(Math.hypot(dx,dy)>0)
+   if(index===1||index===3)assert.ok(Math.abs(dx-(index===1?dy:-dy))<1e-8)
+   else assert.equal(index===0?dy:dx,0)
+   for(let j=0;j<100;j++){
+    const t=(j+.5)/100,x=a.x+t*dx,y=a.y+t*dy
+    assert.ok(x>=0&&x<7&&y>=0&&y<5)
+    const cell=Math.floor(5-y)*7+Math.floor(x)
+    assert.equal(depth[cell],4)
+    seen.add(cell)
+   }
+  }
+  assert.equal(seen.size,depth.filter(Boolean).length)
+ }
+})
+test('interlacing changes visitation order without losing rows',()=>{
+ const g=grid(1,5,1,1,1)
+ const {slices}=sliceMap([1,1,1,1,1],g,false,{interlace:true})
+ assert.deepEqual(slices[0].items.map(i=>Number(i.draw.points[0].y.toFixed(8))),[4.5,2.5,.5,3.5,1.5])
+})

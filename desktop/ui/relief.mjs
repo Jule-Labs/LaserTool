@@ -1,3 +1,4 @@
+import {diagonalScan} from './diagonal-scan.mjs'
 import {installSection} from './section.mjs'
 import {installDepthLibrary} from './depth-library.mjs'
 import {parseSTL,projectMesh,meshDepth,staircase,surface} from './surface.mjs'
@@ -48,15 +49,28 @@ export function quantize(data,{cols,rows,levels},invert,mapper){
  return depth
 }
 
-export function sliceMap(depth,{cols,rows,width,height,levels},cross){
+export function sliceMap(depth,{cols,rows,width,height,levels},cross,{rotate=false,interlace=false}={}){
  if(depth.length!==cols*rows)throw Error('Invalid depth map size.')
  const slices=[]
  let count=0,length=0
  for(let level=1;level<=levels;level++){
-  const vertical=cross&&level%2===0
+  if(rotate&&level%2===0){
+   const runs=diagonalScan(depth,{cols,rows,width,height},level,level%4===2,interlace,10000-count)
+   if(!runs.length)break
+   const items=runs.map(points=>{
+    count++
+    length+=Math.hypot(points[1].x-points[0].x,points[1].y-points[0].y)
+    return {index:-1,dx:0,dy:0,matrix:[1,0,0,1],draw:{closed:false,points}}
+   })
+   slices.push({level,items})
+   continue
+  }
+  const vertical=rotate?level%4===3:cross&&level%2===0
   const lines=vertical?cols:rows,n=vertical?rows:cols
   const items=[]
-  for(let i=0;i<lines;i++){
+  const step=interlace?2:1
+  for(let bank=0;bank<step;bank++)for(let i=bank;i<lines;i+=step){
+   const reverse=Math.floor(i/step)%2
    const covered=j=>depth[vertical?j*cols+i:i*cols+j]>=level
    const point=j=>({x:(vertical?i+.5:j)*width/cols,y:height*(1-(vertical?j:i+.5)/rows)})
    const runs=[]
@@ -67,10 +81,10 @@ export function sliceMap(depth,{cols,rows,width,height,levels},cross){
     if(++count>10000)throw Error('More than 10,000 scan lines. Reduce slices or use a coarser spacing.')
     const points=[point(start),point(j)]
     length+=(j-start)*(vertical?height/rows:width/cols)
-    if(i%2)points.reverse()
+    if(reverse)points.reverse()
     runs.push({index:-1,dx:0,dy:0,matrix:[1,0,0,1],draw:{closed:false,points}})
    }
-   items.push(...(i%2?runs.reverse():runs))
+   items.push(...(reverse?runs.reverse():runs))
   }
   if(!items.length)break
   slices.push({level,items})
@@ -102,6 +116,8 @@ export function installRelief(add){
  <label>Depth slices<input type="number" id="depthLevels" value="8" min="1" max="48"></label>
  <label><input id="depthFlip" type="checkbox"> <span id="invertLabel">White removes more</span></label>
  <label><input id="depthCross" type="checkbox" checked> Alternate X and Y scans</label>
+ <label><input id="depthRotate" type="checkbox"> Rotate 45° per slice (overrides X/Y)</label>
+ <label><input id="depthInterlace" type="checkbox"> Interlace even and odd scan lines</label>
  <label>All slices · mm/min<input type="number" id="depthFeed" min=".01" max="100000" placeholder="Set later"></label>
  <label>All slices · power (%)<input type="number" id="depthPower" min="0" max="100" placeholder="Set later"></label>
  </div><div><div class="compact-row"><button id="viewSurface" aria-pressed="false">3D surface</button><button id="viewMap" aria-pressed="true">Slice viewer</button></div>
@@ -221,12 +237,15 @@ export function installRelief(add){
     depth=quantize(data,config,invert,mapper)
     $('surfaceSource').textContent='Black removes the most by default. Transparent pixels are skipped.'
    }
-   const {slices,count,length}=sliceMap(depth,config,$('depthCross').checked)
+   const rotate=$('depthRotate').checked,interlace=$('depthInterlace').checked
+   const {slices,count,length}=sliceMap(depth,config,$('depthCross').checked,{rotate,interlace})
    model={slices,config,depth,fraction,mapper,sourceId:revision,stacked:projection?.stacked,
     name:$('depthFile').files[0]?.name||(source.steps?'Calibration steps':'Dome'),invert}
    inspect(model)
    $('depthSlice').max=slices.length
    $('depthInfo').textContent=width+' × '+height.toFixed(2)+' mm · '+cols+' × '+rows+' samples · '+slices.length+' layers · '+count+' lines · '+length.toFixed(1)+' mm'
+   if(rotate)$('depthInfo').textContent+=' · 0° / 45° / 90° / 135°'
+   if(interlace)$('depthInfo').textContent+=' · interlaced'
    if(mapper){
     const {worst,spread}=mapper.summary()
     $('depthInfo').textContent+=' · '+config.coupon+' · worst quantization error '+worst.toFixed(2)+' µm · widest observed range '+spread.toFixed(2)+' µm. Verify material, optics, machine and focus independently.'
@@ -235,6 +254,7 @@ export function installRelief(add){
   }catch(e){clear(e.message)}
  }
  d.oninput=e=>{
+  $('depthCross').disabled=$('depthRotate').checked
   if(e.target===$('depthSlice'))view()
   else if(e.target!==$('depthFile'))update()
  }

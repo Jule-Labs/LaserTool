@@ -92,8 +92,11 @@ export function installDepthLibrary(dialog,update){
   const key='lasertool.coupons.v1',list=$('couponList'),use=$('couponUse'),status=$('couponStatus');
   const fields=['name','machine','material','optics','focus','readings'];
   const input=k=>$('coupon'+k[0].toUpperCase()+k.slice(1));
-  const setup=()=>({feed:$('depthFeed').valueAsNumber,power:$('depthPower').valueAsNumber,
-    pitch:$('depthPitch').valueAsNumber,cross:$('depthCross').checked,levels:$('depthLevels').valueAsNumber});
+  const setup=()=>{
+    if($('depthRotate').checked||$('depthInterlace').checked)
+      throw Error('Measured coupons support the original X or alternating XY scan order only.');
+    return {feed:$('depthFeed').valueAsNumber,power:$('depthPower').valueAsNumber,
+    pitch:$('depthPitch').valueAsNumber,cross:$('depthCross').checked,levels:$('depthLevels').valueAsNumber};};
   const read=()=>{
     const saved=JSON.parse(localStorage.getItem(key)||'[]');
     if(!Array.isArray(saved)||saved.length>100)throw Error('Invalid coupon library.');

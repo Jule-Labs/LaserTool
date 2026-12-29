@@ -46,3 +46,7 @@ In **Relief CAM → Inspect cross-section**, select the direction and move the s
 Save the PNG for a dimensioned workshop sheet or CSV for numerical comparisons. Each CSV row includes local X and Y in mm, target, plan, signed plan minus target, a multiple-surface flag, reference depth and sign. Blank depth fields indicate a missing sample. To recover depth below the top, multiply the signed value by down_sign and add the reference.
 
 Pink ticks flag STL cells where a vertical ray found at least three distinct heights. A solid slab normally has two. This sampling can miss narrow features, overhangs or open surfaces, and overlapping bodies can also trigger it. Inspect the original geometry. A measured mean is a planning estimate. Check an independent coupon before using it as a process prediction.
+
+### Scan order
+
+Relief CAM can rotate scans through 0°, 45°, 90° and 135° in successive depth slices. Diagonal sweeps are clipped at each mask boundary, including holes. Interlacing visits even scan lines first and odd scan lines second. Both options change the exposure sequence and may change total travel. The existing coupon format cannot represent these choices, so measured mapping and coupon saving require the original X-only or alternating XY order. Review paths in Preview and check the intended layer order. No depth is inferred from a scan angle.
