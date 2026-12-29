@@ -1,4 +1,4 @@
-import {defaults,settings,geometry,tones,planRaster,scanTest,correctionKey} from './raster.mjs'
+import {defaults,settings,geometry,tones,planRaster,scanTest,correctionKey,machineKey} from './raster.mjs'
 
 import {attachImage,imageJob} from './study-image.mjs'
 export function installRaster(profile,study){
@@ -9,7 +9,7 @@ export function installRaster(profile,study){
  document.getElementById('openRelief').after(trigger)
  const controls=(items)=>items.map(([id,label])=>'<label>'+label+'<input id="ras_'+id+'" type="number" step="any"></label>').join('')
  d.innerHTML=`<div class="dialog-heading"><h2>Raster engraving</h2><button id="rasClose">Close</button></div>
- <div class="compact-row"><button id="rasLoad">Open image or raster job…</button><button id="rasDemo">Test tones</button><button id="rasSave">Save raster job…</button><button id="rasReset">Reset settings</button></div>
+ <div class="compact-row"><button id="rasLoad">Open image or raster job…</button><button id="rasDemo">Test tones</button><button id="rasSave">Save raster job…</button><button id="rasReset">Reset settings</button><button id="rasRestore" disabled>Restore previous</button></div>
  <p id="rasName" class="muted"></p>
  <div class="rasGrid"><div>
  <div class="rasFields">
@@ -43,6 +43,33 @@ export function installRaster(profile,study){
  const $=id=>d.querySelector('#'+id),field=k=>$('ras_'+k),canvas=$('rasCanvas'),ctx=canvas.getContext('2d')
  let source,file,plan,view='fit',timer,busy=false
  const status=s=>$('rasStatus').textContent=s
+ let previous,binding,modified=false
+ function remember(){
+  if(!file)return
+  const config={}
+  for(const key of Object.keys(defaults))config[key]=typeof defaults[key]==='boolean'?field(key).checked:field(key).value
+  previous={...file,config,binding,modified}
+ }
+ function checkMachine(){
+  const key=machineKey(profile())
+  if(file&&binding!==key){
+   field('offset').value='0';field('power').value='0';field('air').checked=false
+   $('scanError').value=''
+   modified=true
+   status('Machine changed or unknown. Power and reverse shift reset to zero, air off. Review speed and placement.')
+  }
+  binding=key
+ }
+ function scaleView(){
+  for(const mode of ['Fit','Actual','Bed'])$('ras'+mode).setAttribute('aria-pressed',String(view===mode.toLowerCase()))
+  if(!plan)return
+  const box=$('rasViewport')
+  const ratio=view==='bed'?canvas.width/canvas.height:plan.config.width/plan.height
+  const w=Math.min(box.clientWidth,box.clientHeight*ratio)
+  canvas.style.width=(view==='actual'?plan.cols:w)+'px'
+  canvas.style.height=(view==='actual'?plan.rows:w/ratio)+'px'
+ }
+ new ResizeObserver(scaleView).observe($('rasViewport'))
  const read=()=>settings(Object.fromEntries(Object.keys(defaults).map(k=>[k,typeof defaults[k]==='boolean'?field(k).checked:k==='method'?field(k).value:field(k).value===''?NaN:Number(field(k).value)])))
  function write(c){
   $('scanError').value=''
@@ -52,7 +79,7 @@ export function installRaster(profile,study){
   }
  }
  function paint(){
-  if(!plan)return
+  if(!plan){scaleView();return}
   const {pixels,cols,rows,config:c,height}=plan
   const image=document.createElement('canvas');image.width=cols;image.height=rows
   const g=image.getContext('2d'),data=g.createImageData(cols,rows),peak=Math.round(c.power*10)
@@ -64,11 +91,11 @@ export function installRaster(profile,study){
   canvas.className=view
   if(view!=='bed'){
    canvas.width=cols;canvas.height=rows;ctx.drawImage(image,0,0)
-   canvas.style.aspectRatio=view==='fit'?c.width+'/'+height:'auto'
+   scaleView()
    return
   }
   const bed=profile().field,scale=800/Math.max(bed.width,bed.height)
-  canvas.width=Math.ceil(bed.width*scale);canvas.height=Math.ceil(bed.height*scale);canvas.style.aspectRatio='auto'
+  canvas.width=Math.ceil(bed.width*scale);canvas.height=Math.ceil(bed.height*scale);scaleView()
   ctx.fillStyle='#32443e';ctx.fillRect(0,0,canvas.width,canvas.height)
   const y=(bed.height-c.y-height)*scale,shift=c.bidirectional&&rows>1?c.offset:0
   ctx.drawImage(image,c.x*scale,y,c.width*scale,height*scale)
@@ -93,7 +120,7 @@ export function installRaster(profile,study){
   }catch(e){$('scanExtent').textContent=e.message}
  }
  $('scanExport').onclick=()=>action(async()=>{
-  const saved=await window.laserTool.study('raster-calibration',{profile:profile().id,config:read(),speeds:speeds()})
+  const saved=await window.laserTool.study('raster-calibration',{profile:profile().id,binding:machineKey(profile()),config:read(),speeds:speeds()})
   if(saved)status('Exported '+saved)
  })
  function correction(mode){
@@ -109,7 +136,7 @@ export function installRaster(profile,study){
     const value=localStorage.getItem(key)
     if(value===null)throw Error('No matching correction.')
     field('offset').value=value;field('bidirectional').checked=true
-    status('Shift applied to alternating rows.')
+    modified=true;status('Shift applied to alternating rows.')
    }else{
     localStorage.removeItem(key)
     status('Saved correction removed. Check the current job shift separately.')
@@ -121,11 +148,14 @@ export function installRaster(profile,study){
  $('scanApply').onclick=()=>correction('apply')
  $('scanDelete').onclick=()=>correction('delete')
  function render(){
+  checkMachine()
   testPanel()
+  $('rasRestore').disabled=!previous
   clearTimeout(timer);plan=null;$('rasExport').disabled=true;$('rasSave').disabled=!source
   $('rasSize').textContent='';canvas.width=1;canvas.height=1
   const p=profile()
-  $('rasName').textContent=(file?.name||'Choose a PNG or JPEG')+' · '+p.name+' · '+p.field.width+' × '+p.field.height+' mm'
+  $('rasName').textContent=(file?.name||'Choose a PNG or JPEG')+(modified?' · unsaved settings':'')+' · '+p.name+' · '+p.field.width+' × '+p.field.height+' mm'+(p.kind==='grbl'?'':' · Preview only. Select a GRBL machine in Setup to export.')
+  scaleView()
   field('threshold').disabled=field('method').value!=='threshold'
   field('offset').disabled=!field('bidirectional').checked
   $('rasInfo').textContent=''
@@ -139,9 +169,9 @@ export function installRaster(profile,study){
    g.imageSmoothingQuality='high';g.translate(cols/2,rows/2);g.rotate(config.rotation*Math.PI/180)
    g.drawImage(source,sx,sy,sw,sh,-w/2,-h/2,w,h)
    const pixels=tones(g.getImageData(0,0,cols,rows).data,cols,rows,config)
-   plan={config,cols,rows,height,pixels,profile:p.id}
+   plan={config,cols,rows,height,pixels,profile:p.id,binding:machineKey(p)}
    paint()
-   $('rasAttach').disabled=busy||!study.ready()
+   $('rasAttach').disabled=busy||!study.ready()||p.kind!=='grbl'
    $('rasSize').textContent=config.width+' × '+height.toFixed(3)+' mm · '+cols+' × '+rows+' cells · row interval '+(height/rows).toFixed(4)+' mm'
    const r=planRaster(plan,p.field)
    if(p.kind!=='grbl')throw Error('Choose a GRBL profile in Setup before exporting.')
@@ -158,6 +188,9 @@ export function installRaster(profile,study){
  async function load(next){
   const decoded=await createImageBitmap(new Blob([next.bytes]))
   try{if(decoded.width*decoded.height>25000000)throw Error("Use an image up to 25 megapixels.")}catch(e){decoded.close();throw e}
+  remember()
+  binding=next.binding===undefined?machineKey(profile()):next.binding
+  modified=!!next.modified
   source?.close();source=decoded;file=next;write(next.config)
  }
  $('rasLoad').onclick=()=>action(async()=>{
@@ -173,7 +206,7 @@ export function installRaster(profile,study){
   await load({name:'Test tones',bytes:new Uint8Array(await blob.arrayBuffer()),config:defaults})
  })
  $('rasSave').onclick=()=>action(async()=>{
-  if(await window.laserTool.study('raster-save',{bytes:file.bytes,config:read()}))status('Saved editable raster job with original image.')
+  if(await window.laserTool.study('raster-save',{bytes:file.bytes,config:read(),binding})){modified=false;status('Saved editable raster job with original image.')}
  })
  $('rasExport').onclick=()=>action(async()=>{
   if(!plan)return
@@ -183,11 +216,13 @@ export function installRaster(profile,study){
    status('Exported '+saved.name+' · verified '+scans+' scans and '+marked.toLocaleString()+' marked cells · densest row '+rate.toLocaleString()+' bytes/s at feed.'+(rate>11520?' Exceeds 115200 baud at 8N1. Streaming can stall.':''))
   }
  })
- $('rasReset').onclick=()=>{write(defaults);status('');render()}
+ $('rasReset').onclick=()=>{remember();modified=!!file;write(defaults);status('');render()}
+ $('rasRestore').onclick=()=>action(async()=>{if(previous)await load(previous)})
  for(const mode of ['Fit','Actual','Bed'])$('ras'+mode).onclick=()=>{view=mode.toLowerCase();paint()}
  d.oninput=e=>{
   if(e.target===field('speed')){field('offset').value='0';$('scanError').value=''}
   if(e.target.closest('#scanTest')){testPanel();return}
+  modified=!!file
   $('scanExport').disabled=true
   plan=null;$('rasAttach').disabled=$('rasExport').disabled=true;status('');clearTimeout(timer);timer=setTimeout(render,100)}
  d.oncancel=e=>{if(busy)e.preventDefault()}
@@ -229,8 +264,9 @@ export function installRaster(profile,study){
    study.edit(()=>{study.current().image=image})
    const error=document.getElementById('artworkError').textContent
    if(error)throw Error(error)
-   d.close();document.getElementById('layersTab').click()
+   modified=false;d.close();document.getElementById('layersTab').click()
    study.fit()
+   document.getElementById('placementStatus').textContent='Study image updated · Output off. Enable Output first in Layers to include it.'
   }catch(e){status(e.message)}
  }
  return {refresh}

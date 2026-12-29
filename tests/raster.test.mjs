@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {defaults,settings,geometry,tones,planRaster} from '../desktop/ui/raster.mjs'
+import {defaults,settings,machineKey,geometry,tones,planRaster} from '../desktop/ui/raster.mjs'
 const config={...defaults,width:4,pitch:1,power:10,offset:.3}
 const job={config,pixels:Uint8Array.of(255,255,0,128,255,0,0,64),cols:4,rows:2,height:2}
 const field={width:400,height:415}
@@ -72,7 +72,7 @@ test('Checkerboard and random row programs round trip with empty rows, both dire
 
 import {studyImage,prepareImage,combineProgram} from '../desktop/ui/study-image.mjs'
 test('Mixed file requires explicit image output, valid placement, profile and stock',()=>{
- const image={name:'test',profile:'a',config,source:'AAAA',height:2,rows:2,cols:4,cells:Buffer.from(job.pixels).toString('base64'),enabled:false}
+ const image={name:'test',profile:'a',binding:machineKey({kind:'grbl',id:'a',field}),config,source:'AAAA',height:2,rows:2,cols:4,cells:Buffer.from(job.pixels).toString('base64'),enabled:false}
  const layout={...studyImage(image),placement:{mode:'bed'},stock:{enabled:true,x:10,y:10,width:5,height:3}}
  const p={kind:'grbl',id:'a',field}
  assert.equal(prepareImage(layout,p),null)

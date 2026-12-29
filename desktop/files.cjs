@@ -118,7 +118,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         return true;
       }
       if(['raster-open','raster-save','raster-export','raster-calibration'].includes(action)){
-        const {settings,planRaster,scanTest}=await import('./ui/raster.mjs');
+        const {settings,planRaster,scanTest,machineKey}=await import('./ui/raster.mjs');
         const image=bytes=>{
           if(!(bytes instanceof Uint8Array)||bytes.length>16000000)throw Error('Use an image up to 16 MB.');
           const b=Buffer.from(bytes);
@@ -132,15 +132,15 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
           if(path.extname(file).toLowerCase()!=='.ltraster')return {name,bytes:image(await readBounded(file,16000000,true))};
           const job=JSON.parse(await readBounded(file,STUDY_LIMIT));
           if(job?.format!=='LaserTool-raster'||job.version!==1||typeof job.source!=='string')throw Error('Invalid raster job.');
-          return {name,bytes:image(Buffer.from(job.source,'base64')),config:settings(job.config)};
+          return {name,binding:typeof job.binding==='string'?job.binding:null,bytes:image(Buffer.from(job.source,'base64')),config:settings(job.config)};
         }
         let text,ext,audit;
         if(action==='raster-save'){
           ext='ltraster';
-          text=JSON.stringify({format:'LaserTool-raster',version:1,config:settings(payload.config),source:image(payload.bytes).toString('base64')});
+          text=JSON.stringify({format:'LaserTool-raster',version:1,binding:payload.binding,config:settings(payload.config),source:image(payload.bytes).toString('base64')});
         }else{
           const profiles=await readProfiles(),p=profiles.profiles.find(v=>v.id===profiles.active);
-          if(p.kind!=='grbl'||p.id!==payload.profile)throw Error('Select the same GRBL profile and reopen the editor.');
+          if(p.kind!=='grbl'||p.id!==payload.profile||payload.binding!==machineKey(p))throw Error('Select the same GRBL profile and reopen the editor.');
           ext=p.extension;
           const compiled=(action==='raster-calibration'?scanTest:planRaster)(payload,p.field,true);
           text=compiled.code;audit=compiled.audit;

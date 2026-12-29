@@ -19,7 +19,7 @@ The experimental export is independent of USB, DAT, the vector editor and its re
 
 **Scan calibration** produces an independent file. Enter one to six distinct speeds in mm/min. Test positions use the current X, Y, overscan, air and maximum power. The three bars span a 40 mm scan. Pairs start 8 mm apart, in the order entered from bottom to top. Each lower band uses eight forward rows. The upper band alternates, starting forward at the top. The test deliberately ignores compensation. The speed list is an example, not a material recommendation.
 
-At the corresponding editor speed, enter reverse edge X minus forward edge X in mm. A positive measured error stores a negative shift. Save, then explicitly apply. Corrections are local to the profile identity, name, bed size and exact speed. No interpolation is assumed. Editing speed clears the job shift. Saved jobs retain their numeric shift independently of the library, so verify it after a machine change.
+At the corresponding editor speed, enter reverse edge X minus forward edge X in mm. A positive measured error stores a negative shift. Save, then explicitly apply. Corrections are local to the profile identity, name, bed size and exact speed. No interpolation is assumed. Editing speed clears the job shift. Saved jobs include the machine profile identity. Switching profiles or opening an older unbound raster job resets power and reverse shift to zero and switches air off. Review speed and placement before exporting. Use **Restore previous** to undo the last image replacement or settings reset in the current session.
 
 ## Export verification
 

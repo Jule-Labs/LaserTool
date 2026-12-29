@@ -131,3 +131,7 @@ export function correctionKey(profile,speed){
  if(!profile?.id||profile.kind!=='grbl'||!Number.isFinite(speed)||speed<1||speed>100000)throw Error('Choose a GRBL machine and a valid speed.')
  return JSON.stringify(['scan-shift-v1',profile.id,profile.name,profile.field.width,profile.field.height,speed])
 }
+
+export function machineKey(p){
+ return JSON.stringify([p.kind,p.id,p.name,p.field.width,p.field.height])
+}
