@@ -47,17 +47,19 @@ const lens = dialog(
 <div class="studioTools"><button id="ctbImport">Import CTB + TXT…</button><select id="ctbList" aria-label="Local lens library"></select><button id="ctbRemove">Remove</button></div>
 <div class="lensPair">
  <section><canvas id="ctbGrid" width="640" height="640" aria-label="Correction grid in file order"></canvas>
- <div class="studioTools"><label><input id="ctbGain" type="checkbox"> Magnify displacement 3×</label><span id="ctbNode"></span></div></section>
+ <div class="studioTools"><label><input id="ctbGain" type="checkbox"> Magnify displacement 3×</label><span id="ctbNode"></span></div>
+ <p class="muted" id="lensHint"></p></section>
  <section><h3 id="lensName"></h3><div id="lensMeta"></div>
- <p class="muted" id="lensHint"></p>
+
  <h3 id="lensProfile"></h3>
+ <div class="datOptions">
  <label>Offline writer<select id="datSchema"><option value="managed">Managed schema · full profiles</option><option value="compact">Compact · reduced settings</option></select></label>
  <label>Workshop fill + line<select id="datFill"><option value="flat">Flatten into outline</option><option value="native">Separate native fill · managed only</option></select></label>
  <label>Stroke tolerance (mm)<input type="number" id="datFit" min="0" max="0.1" step="0.001" value="0"></label>
- <p class="muted">0 keeps all samples. Fitting removes points within the tolerance before coordinate rounding. Review small details in the red-dot preview.</p>
  <label>Stroke timing<select id="datStroke"><option value="lines">Mark delay per segment</option><option value="connected">Connected · polygon delay at joins</option></select></label>
  <label>Outline import and test export<select id="datUnits"><option value="world">Managed · 1,000 units/mm</option><option value="field">Experimental · lens bits/mm</option></select></label>
- <p class="muted">LEC-1 2.2.30.4 loads DAT coordinates unchanged. Check the lens KFactor against the controller before assuming a size. These settings affect offline files only. Marking flags stay disabled.</p>
+ </div>
+ <p class="muted">Zero tolerance keeps every sample. Review fitted paths in Miyachi red dot. Check KFactor against the controller before assuming a size. Offline only · marking disabled.</p>
  <button class="primary" id="ctbApply">Apply to DAT profile</button>
  </section>
 </div>`,

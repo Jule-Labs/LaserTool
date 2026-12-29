@@ -48,6 +48,8 @@ Choose **File → New Study**, drag a rectangle and select its layer in the side
 
 Use **Setup → Lens tables** to import matching CTB/TXT pairs. **Setup → DAT inspector** compares local files and preserves unknown records when saving an exact copy. Read the [offline workflow](docs/dat-workshop.md), [CTB map](docs/ctb.md), [managed record model](docs/managed-dat.md) and [vector interpretation](docs/dat-vectors.md) before using experimental data. No vendor tables are included.
 
+For the [Miyachi roadmap and evidence](ROADMAP.md#lt-19-progress-on-main), see the five offline firmware replay groups and remaining validation steps. Miyachi red dot includes timing and coverage studies. Search Tools offers [marking batches, contour fills and spirals](docs/drawing.md#marking-batch). Relief CAM supports [rotating and interlaced scans](docs/cooling-relief.md#scan-order).
+
 ## Development
 
 - [Build, test and contribute](CONTRIBUTING.md)
