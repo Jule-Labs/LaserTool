@@ -167,3 +167,12 @@ test('native combined fills preserve workshop ordering and never enable marking'
  l.layers[0].miyachi={'Object.MarkFillFirst':false};
  assert.throws(()=>encodeDAT(doc,l,make(['fill','line']),null,options),/conflicts/);
 });
+
+import {exchangePen} from '../desktop/ui/miyachi-fields.mjs';
+test('slot exchange is reversible without merging missing and explicit zero settings',()=>{
+ const original={'Profiles.MarkDelay.0':42,'Profiles.MarkSpeed.3':175,'Profiles.LaserPower.3':0,'Object.NumPasses':2};
+ const swapped=exchangePen(original,3);
+ assert.deepEqual(swapped,{'Profiles.MarkDelay.3':42,'Profiles.MarkSpeed.0':175,'Profiles.LaserPower.0':0,'Object.NumPasses':2});
+ assert.deepEqual(exchangePen(swapped,3),original);
+ assert.throws(()=>exchangePen(original,8));
+});

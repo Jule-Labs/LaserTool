@@ -31,6 +31,11 @@ try{
  assert.match(await p.innerText('#miTimes'),/pitch 15.00 µm/);
  await p.selectOption('#miMode',{label:'Red dot'});
  await p.selectOption('#miSlot','3');await p.fill('[data-field="Profiles.MarkSpeed.3"]','175');
+ await p.click('#miExchange');
+ await p.selectOption('#miSlot','0');
+ assert.equal(await p.inputValue('[data-field="Profiles.MarkSpeed.0"]'),'175');
+ await p.selectOption('#miSlot','3');
+ await p.click('#miExchange');
  await p.screenshot({path:'build/miyachi.png'});
  await p.selectOption('#miSection','Lens');await p.fill('[data-field="Lens.FocalLength"]','160');
  await p.click('#miApply');await save(dir+'/test.dat');await p.click('#miExport');

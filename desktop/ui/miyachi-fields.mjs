@@ -251,3 +251,16 @@ export function settings(input, global) {
   }
   return {miyachi:result};
 }
+
+// Exchange complete slots, including absent values. Never merge partial recipes.
+export function exchangePen(input,slot) {
+  if(!Number.isInteger(slot)||slot<1||slot>7)throw Error('Choose a pen from 1 to 7.');
+  const result=settings(input,false).miyachi??{};
+  for(const name of Object.keys(fields.Profiles)){
+    const a='Profiles.'+name+'.0',b='Profiles.'+name+'.'+slot;
+    const x=result[a],y=result[b];
+    if(y===undefined)delete result[a];else result[a]=y;
+    if(x===undefined)delete result[b];else result[b]=x;
+  }
+  return result;
+}

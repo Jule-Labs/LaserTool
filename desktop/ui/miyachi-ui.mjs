@@ -1,5 +1,5 @@
 import {study} from './galvo-study.mjs';
-import {fields,settings} from './miyachi-fields.mjs';
+import {fields,settings,exchangePen} from './miyachi-fields.mjs';
 import {trajectory} from './miyachi-plan.mjs';
 const $=id=>document.getElementById(id);
 const labels={Profiles:'Pen profiles',Object:'Object & fill',Job:'Job',MotorSettingsProfile:'Motion',Laser:'Laser driver',Lens:'Lens & correction'};
@@ -24,7 +24,8 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   <div class="mi-controls"><div class="mi-bar"><select id="miSection" aria-label="Settings section"></select><select id="miSlot" aria-label="Pen slot"></select></div>
    <select id="miLayer" aria-label="Miyachi layer"></select>
    <input type="search" id="miFilter" placeholder="Filter settings" aria-label="Filter settings">
-   <button id="miLens" hidden>Copy profile lens into study settings</button><div id="miFields"></div><p id="miHelp" class="muted"></p>
+   <button id="miExchange" hidden>Swap with Pen 0</button>
+   <button id="miLens"  hidden>Copy profile lens into study settings</button><div id="miFields"></div><p id="miHelp" class="muted"></p>
   </div></div>
   <div class="dialog-error error" role="alert"></div>
   <div id="miResult" role="status"></div>
@@ -41,6 +42,12 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
     const target=global?draft:draft.layers[Number($('miLayer').value)];
     $('miLens').hidden=section!=='Lens';$('miLayer').hidden=global;$('miSlot').hidden=section!=='Profiles';
     $('miHelp').textContent=['Laser','Lens'].includes(section)?'Study notes only. Raw driver fields vary by hardware. These values never configure a device or enter the DAT.':'Raw WinLase values · leave unknowns blank. Stored with the study and test DAT. They do not generate paths or control playback.';
+    $('miExchange').hidden=section!=='Profiles'||slot==='0';
+    if(section==='Profiles'){
+      $('miHelp').textContent=slot==='0'?'Pen 0 is the profile observed in offline replays. Raw fields are independent of simulation assumptions.':
+        'Stored profile only. Swapping exchanges all fields on this layer, including unset values. Swap again to reverse.';
+      $('miExchange').textContent='Swap Pen '+slot+' with Pen 0 on this layer';
+    }
     const list=$('miFields');list.replaceChildren();
     for(const [key,type] of Object.entries(fields[section])){
       const name=section+'.'+key+(section==='Profiles'?'.'+slot:'');
@@ -66,6 +73,15 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   }
   for(const id of ['miSection','miLayer','miSlot'])$(id).onchange=()=>{$('miFilter').value='';showFields()};
   $('miFilter').oninput=showFields;
+  $('miExchange').onclick=()=>{
+    if(busy)return;
+    try{
+      const layer=draft.layers[Number($('miLayer').value)],slot=Number($('miSlot').value);
+      layer.miyachi=exchangePen(layer.miyachi,slot);
+      dirty=true;showFields();
+      report('Swapped profiles on '+layer.name+'. Apply to keep the change.');
+    }catch(err){report(err.message,true)}
+  };
   $('miLens').onclick=async()=>{
     if(busy)return;
     lock(true);
@@ -156,7 +172,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   function lock(value){
     busy=value;
     for(const input of d.querySelectorAll('.mi-controls input,.mi-controls select'))input.disabled=value;
-    for(const id of ['miSource','miApply','miClose','miLens'])$(id).disabled=value;
+    for(const id of ['miSource','miApply','miClose','miLens','miExchange'])$(id).disabled=value;
     for(const id of ['miPlay','miSeek'])$(id).disabled=value||!track;
     for(const id of ['miMode','miExport'])$(id).disabled=value||!data;
     for(const el of d.querySelectorAll('[data-study]'))el.disabled=value;

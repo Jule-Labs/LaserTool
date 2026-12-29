@@ -105,3 +105,7 @@ The test compares compiled buffers. It cannot measure mirror settling or laser p
 ## Combined fill replay
 
 Run `python3 scripts/lec-replay/fills.py "$firmware"` with the same pinned environment. Eight zero-power fixtures pass through the application writer. A closed frame and two alternating hatch strokes compile to nine moves. Native fill and flattened records have identical packed motion for a given order. MarkFillFirst moves both hatch strokes before the frame. Changing NumPasses and MarkFillNumPasses together from 1 to 2 did not duplicate the prepared commands. Later execution and pass scheduling remain unverified. Only the emulator's transient memory copy has mark flags enabled.
+
+## Pen selection controls
+
+Run `python3 scripts/lec-replay/pens.py "$firmware"`. Each synthetic profile has its own mark and jump delays. With UsePens both false and true, opcode 7 with X from 0 through 7 immediately before or after a jump gave identical setup and motion buffers on 2.2.30.4. The observed jump and mark delays were 200 and 100 (slot zero). These 32 zero-power controls do not establish the behaviour of other sequences, firmware or later execution. Both application writers leave UsePens off. In the red-dot panel choose Pen 1–7 to exchange a complete stored profile with Pen 0 on one layer. This exchanges unset fields too. Swap again to reverse, or close and discard before applying.
