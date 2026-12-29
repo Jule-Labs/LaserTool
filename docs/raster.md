@@ -26,3 +26,11 @@ At the corresponding editor speed, enter reverse edge X minus forward edge X in 
 Before saving, a separate reader reconstructs every scan from the generated program. It checks row coordinates, direction, pixel power, feed, air, beam-off overscan and the final shutdown sequence. It checks each calibration band before assembly. These are digital checks against the processed grid. They cannot establish actual laser power, controller compatibility, timing or material response.
 
 The export message estimates the data rate for the densest row from its encoded feed moves at the selected speed. A 115200-baud serial line with 8N1 framing carries at most 11,520 bytes per second before overhead. Short bursts, buffer size, controller processing and acceleration can affect results even below this value.
+
+## Mixed studies in 0.28 alpha 2
+
+Set the GRBL machine first. Prepare the image, then use **Add to study**. One image up to 4 MiB can accompany the vector artwork. A version 13 study retains its original image bytes (including metadata) and the processed cells. The Layers panel shows an image entry above the vectors. **Edit image** restores the original and the recipe. X and Y in the raster editor position the image independently of vector selections and transforms. Replacement and removal support Undo. Adding or replacing starts with image output off.
+
+Enable **Output first**, choose absolute bed placement and build Preview. Keep program runs at one. Vector layers can have their own repeats. Review the image on the canvas and the vector stage in Preview. The image is a static overlay and has a separate nominal scan estimate. The vector timeline does not simulate the raster stage, initial positioning or inter-stage transfer. Image bounds and reverse correction must fit enabled stock. Overscan must fit the machine field. Inspect clearances separately.
+
+**Export G-code** or the GRBL post writes the audited image first, turns power and air off, then runs the vector program with a fresh absolute preamble. Mixed export requires eligible vector geometry. Use **Export image only** in the raster editor for image-only work. Mixed jobs cannot use USB, Run Lab, DAT, vector JSON or SVG export. Excluding the image allows vector-only work.

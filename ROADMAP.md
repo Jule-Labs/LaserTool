@@ -1,6 +1,6 @@
 # LaserTool roadmap
 
-**Decision for Jule Labs** · 0.28.0-alpha.1 · [Workshop guide](docs/workshop-review.md)
+**Decision for Jule Labs** · 0.28.0-alpha.2 · [Workshop guide](docs/workshop-review.md)
 
 Make it possible to open a real workshop job, see exactly what each machine will do, run the supported parts, and bring measurements back into the next job. Start with the Falcon 2 and keep the Miyachi work moving as evidence arrives.
 
@@ -90,7 +90,7 @@ Keep the sender, controller interrogation and live camera in LaserTool. CamCraft
 
 ### 0.30 · Photographs and accurate registration
 
-- [ ] **LT-13 · Image engraving.** 0.28 alpha 1 adds a standalone editable raster job and GRBL file export. A separate raster interpreter checks the emitted coordinates and per-cell power. Mixed image and vector studies remain open. Introduce a non-destructive image object with crop, rotation, tonal controls, physical size, line interval, threshold, grayscale and two error-diffusion modes. Preview the actual raster and account for overscan at bed edges.
+- [ ] **LT-13 · Image engraving.** 0.28 alpha 1 adds a standalone editable raster job and GRBL file export. A separate raster interpreter checks the emitted coordinates and per-cell power. Alpha 2 embeds one editable image per study and emits image-first mixed GRBL files. Multi-image composition and integrated raster playback remain open. Introduce a non-destructive image object with crop, rotation, tonal controls, physical size, line interval, threshold, grayscale and two error-diffusion modes. Preview the actual raster and account for overscan at bed edges.
 - [ ] **LT-14 · Scan calibration.** 0.28 alpha 1 exports paired uncorrected bands and stores signed reverse shifts per profile and exact speed. Physical validation remains open. Add a bidirectional offset test at multiple speeds and compare forward-only and alternating scans. Store corrections per machine and speed. Keep raster delivery separate from the current short vector trial.
 - [ ] **LT-15 · Workpiece registration.** Alpha 2 supports manual and snapshot picking, a two-mark fit, a separate check and reusable drawing marks. Validate with physical fixtures and add automatic recognition. Use two or more identified marks, reserve independent check points and show residuals in millimetres. Reject mirrored, ambiguous and stale captures. Provide a manual fallback and a way to save a fixture.
 

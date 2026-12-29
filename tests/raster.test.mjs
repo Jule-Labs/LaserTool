@@ -69,3 +69,21 @@ test('Checkerboard and random row programs round trip with empty rows, both dire
   assert.equal(r.audit.marked,r.marked)
  }
 })
+
+import {studyImage,prepareImage,combineProgram} from '../desktop/ui/study-image.mjs'
+test('Mixed file requires explicit image output, valid placement, profile and stock',()=>{
+ const image={name:'test',profile:'a',config,source:'AAAA',height:2,rows:2,cols:4,cells:Buffer.from(job.pixels).toString('base64'),enabled:false}
+ const layout={...studyImage(image),placement:{mode:'bed'},stock:{enabled:true,x:10,y:10,width:5,height:3}}
+ const p={kind:'grbl',id:'a',field}
+ assert.equal(prepareImage(layout,p),null)
+ layout.image.enabled=true
+ assert.throws(()=>prepareImage(layout,{...p,id:'b'}))
+ assert.throws(()=>prepareImage({...layout,placement:{mode:'relative'}},p))
+ assert.throws(()=>prepareImage({...layout,repeat:{count:2}},p))
+ assert.throws(()=>prepareImage({...layout,stock:{...layout.stock,width:4}},p))
+ const r=prepareImage(layout,p,true)
+ assert.equal(r.audit.scans,2)
+ const code=combineProgram(r,'M5 S0\nG21 G90 G94 G17\nM5 S0\n')
+ assert.equal(code.match(/^M2$/gm).length,1)
+ assert.throws(()=>combineProgram(r,'M5 S0\nG21 G90 G94 G17\nG91\nM5 S0\n'))
+})

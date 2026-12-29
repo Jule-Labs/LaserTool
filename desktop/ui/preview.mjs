@@ -1,4 +1,5 @@
 import {renderOrder} from './release-order.mjs';
+import {paintImage} from './study-image.mjs'
 import {timeline,timingView} from './timing.mjs';
 import {renderCapabilities} from './job-review.mjs';
 import {arcSummary} from './arc-export.mjs';
@@ -18,6 +19,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
     const screen=p=>({x:w/2+pan.x+(p.x-(bounds.minX+bounds.maxX)/2)*scale,y:h/2+pan.y-(p.y-(bounds.minY+bounds.maxY)/2)*scale});
     const corner=screen({x:0,y:bed.height});ctx.strokeStyle='#365044';ctx.lineWidth=1;ctx.strokeRect(corner.x,corner.y,bed.width*scale,bed.height*scale);
     if(result.stockOutline?.length){ctx.strokeStyle='#d8bd78';ctx.setLineDash([6,4]);ctx.beginPath();result.stockOutline.forEach((p,i)=>{const q=screen(p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});ctx.stroke();ctx.setLineDash([]);}
+    if(result.imageSummary)paintImage(ctx,screen,getLayout().image)
     const progress=Number($('previewProgress').value)/1000,target=total*progress;
     let position=null,active=null;
     for(const s of segments){
@@ -80,6 +82,10 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
       fitView(box)
     })
     timing.load(schedule,result.id,result.rehearsalAllowed);
+    if(result.imageSummary){
+      const {height,config:{x,y,width}}=getLayout().image
+      jobBounds={minX:x,minY:y,maxX:x+width,maxY:y+height}
+    }
     for(const path of result.paths)for(const point of path.points){
       for(const box of [jobBounds,bounds]){
         box.minX=Math.min(box.minX,point.x);box.minY=Math.min(box.minY,point.y);
@@ -103,6 +109,13 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
       $('previewDiagnostics').replaceChildren(...result.diagnostics.map(d=>{const li=document.createElement('li');li.className=d.level;li.dataset.code=d.code;li.textContent=d.message;diagnosticActions(li,d);return li;}));
       $('showPreview').disabled=false;$('exportPlan').disabled=false;$('exportGcode').disabled=!result.rehearsalAllowed;$('loadLab').disabled=!result.rehearsalAllowed;$('loadFrame').disabled=!result.rehearsalAllowed;$('playPreview').disabled=!result.rehearsalAllowed;$('previewProgress').value=1000;
       $('previewIdentity').textContent=`Snapshot ${result.id.slice(0,16)} · Hardware disabled · Animation speed is illustrative. Estimate excludes acceleration and controller limits. Dashed gray lines are transfers. ${result.placement.mode==='relative'?'Initial travel starts at the declared head position.':'Initial travel is unknown in bed-coordinate mode.'}`;
+      if(result.imageSummary){
+        const {scans,seconds}=result.imageSummary
+        $('loadLab').disabled=$('loadFrame').disabled=$('exportPlan').disabled=true
+        $('auditLinear').hidden=true
+        $('previewSummary').textContent='Image first · '+scans+' scans · '+seconds.toFixed(1)+' s at feed. Vectors next · '+$('previewSummary').textContent.replace('Rehearsal available.','GRBL file only.')
+        $('previewIdentity').textContent='Image first · static overlay. Playback and timing show the vector stage only. '+$('previewIdentity').textContent
+      }
     }catch(error){clearFocus();result=null;$('previewDiagnostics').replaceChildren();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent=error.message;}
     finally{clearInterval(timer);$('cancelPreview').hidden=true;setBusy(false);}
   };

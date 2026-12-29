@@ -1,6 +1,7 @@
 import {defaults,settings,geometry,tones,planRaster,scanTest,correctionKey} from './raster.mjs'
 
-export function installRaster(profile){
+import {attachImage,imageJob} from './study-image.mjs'
+export function installRaster(profile,study){
  const d=document.createElement('dialog')
  d.id='rasterEditor'
  const trigger=document.createElement('button')
@@ -35,8 +36,8 @@ export function installRaster(profile){
  <div class="compact-row"><button id="rasFit">Fit</button><button id="rasActual">1 pixel per cell</button><button id="rasBed">Bed & travel</button></div>
  <div id="rasViewport"><canvas id="rasCanvas" aria-label="Processed engraving pixels"></canvas></div>
  <p id="rasSize"></p><p id="rasInfo" role="status"></p>
- <p class="muted">Standalone job · absolute G54 coordinates · no study layers or stock limits. Check clamps, starting travel and overscan separately. Experimental GRBL M4 file only.</p>
- <button class="primary" id="rasExport" disabled>Export raster G-code…</button>
+ <p class="muted">Image-only export uses absolute G54 coordinates without vector layers or stock limits. Adding or replacing a study image turns its output off. Check clamps, starting travel and overscan separately. Experimental GRBL M4 file only.</p>
+ <button class="primary" id="rasExport" disabled>Export image only…</button> <button id="rasAttach" disabled>Add to study</button>
  <p id="rasStatus" role="status"></p></div></div>`
  document.body.append(d)
  const $=id=>d.querySelector('#'+id),field=k=>$('ras_'+k),canvas=$('rasCanvas'),ctx=canvas.getContext('2d')
@@ -128,6 +129,8 @@ export function installRaster(profile){
   field('threshold').disabled=field('method').value!=='threshold'
   field('offset').disabled=!field('bidirectional').checked
   $('rasInfo').textContent=''
+  $('rasAttach').disabled=true
+  $('rasAttach').textContent=study.current().image?'Replace study image':'Add to study'
   if(!source)return
   try{
    const config=read(),{sx,sy,sw,sh,height,cols,rows}=geometry(source.width,source.height,config)
@@ -138,6 +141,7 @@ export function installRaster(profile){
    const pixels=tones(g.getImageData(0,0,cols,rows).data,cols,rows,config)
    plan={config,cols,rows,height,pixels,profile:p.id}
    paint()
+   $('rasAttach').disabled=busy||!study.ready()
    $('rasSize').textContent=config.width+' × '+height.toFixed(3)+' mm · '+cols+' × '+rows+' cells · row interval '+(height/rows).toFixed(4)+' mm'
    const r=planRaster(plan,p.field)
    if(p.kind!=='grbl')throw Error('Choose a GRBL profile in Setup before exporting.')
@@ -185,10 +189,49 @@ export function installRaster(profile){
   if(e.target===field('speed')){field('offset').value='0';$('scanError').value=''}
   if(e.target.closest('#scanTest')){testPanel();return}
   $('scanExport').disabled=true
-  plan=null;$('rasExport').disabled=true;status('');clearTimeout(timer);timer=setTimeout(render,100)}
+  plan=null;$('rasAttach').disabled=$('rasExport').disabled=true;status('');clearTimeout(timer);timer=setTimeout(render,100)}
  d.oncancel=e=>{if(busy)e.preventDefault()}
  $('rasClose').onclick=()=>d.close()
  d.onclose=()=>{clearTimeout(timer);plan=null}
  trigger.onclick=()=>{status('');d.showModal();render()}
  write(defaults)
+ const panel=document.createElement('div')
+ panel.id='studyImage'
+ panel.innerHTML=`<strong id="imageTitle"></strong>
+ <div class="compact-row"><label><input type="checkbox" id="imageEnable"> Output first</label>
+ <button id="imageEdit">Edit image</button><button id="imageRemove">Remove</button></div>
+ <span id="imagePlacement"></span>`
+ document.getElementById('layerRows').before(panel)
+ const ui=id=>panel.querySelector('#'+id)
+ function refresh(){
+  const image=study.current().image
+  panel.hidden=!image
+  if(!image)return
+  ui('imageTitle').textContent=image.name
+  ui('imageEnable').checked=image.enabled
+  const {x,y,width}=image.config
+  ui('imagePlacement').textContent=width+' × '+image.height.toFixed(2)+' mm · X '+x+' Y '+y+(image.enabled?' · GRBL file only':' · output off')
+  for(const control of panel.querySelectorAll('input,button'))control.disabled=!study.ready()
+ }
+ ui('imageEnable').onchange=()=>{
+  const enabled=ui('imageEnable').checked
+  study.edit(()=>{study.current().image.enabled=enabled})
+ }
+ ui('imageRemove').onclick=()=>study.edit(()=>{delete study.current().image})
+ ui('imageEdit').onclick=()=>{
+  d.showModal()
+  action(()=>load(imageJob(study.current().image)))
+ }
+ $('rasAttach').onclick=()=>{
+  if(!plan||!study.ready())return
+  try{
+   const image=attachImage(file,plan)
+   study.edit(()=>{study.current().image=image})
+   const error=document.getElementById('artworkError').textContent
+   if(error)throw Error(error)
+   d.close();document.getElementById('layersTab').click()
+   study.fit()
+  }catch(e){status(e.message)}
+ }
+ return {refresh}
 }

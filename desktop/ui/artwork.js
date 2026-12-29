@@ -1,3 +1,4 @@
+import {paintImage} from './study-image.mjs'
 import {installVariants} from './variants.mjs'
 import {installLightBurn} from './lightburn.mjs'
 import {installRegistration} from './registration.mjs'
@@ -36,7 +37,7 @@ const visibleGroups = () => layout.groups.filter(g => !g.hidden&&layer(g).visibl
 const editableSelection = () => new Set(layout.groups.flatMap((g,i) => editable(g) ? [i] : []));
 let reviewedProfile;
 const preview = previewUI(() => layout, () => imported && !fileBusy && !labActive, value => { fileBusy=value; refresh(); }, navigateDiagnostic,bed,()=>reviewedProfile);
-let bedCamera;
+let bedCamera,raster;
 let diagnosticFocus=null,virtualHead=null;
 window.addEventListener('rehearsal-position',({detail})=>{
  if(!detail&&!virtualHead)return
@@ -59,7 +60,7 @@ function paths(g) { return g.items.map(item => ({ path: (item.draw||doc.paths[it
 function bounds(groups) { return groupBounds(doc, groups); }
 function selection() { return layout.groups.filter((_, i) => selected.has(i)); }
 function setDirty(value) { dirty = value;
- if(example)name=layout.groups.some(g=>g.items.some(i=>i.draw))?'Untitled study':'Example square';
+ if(example)name=layout.image||layout.groups.some(g=>g.items.some(i=>i.draw))?'Untitled study':'Example square';
  if (imported) window.laserTool.study('dirty', value).catch(showError); document.querySelector('.project').textContent = `${name}${dirty ? ' •' : ''}`;clearTimeout(recoveryTimer);if(value&&imported){$('recoveryStatus').textContent='Recovery pending';recoveryTimer=setTimeout(saveRecovery,600);}else $('recoveryStatus').textContent='Saved changes need no recovery snapshot'; }
 function showError(error) { $('artworkError').textContent = error.message || String(error); }
 function commit() {
@@ -82,9 +83,18 @@ function fitBounds(b) {
   offset = { x: w / 2 - (b.minX + b.maxX) / 2 * scale, y: h / 2 + (b.minY + b.maxY) / 2 * scale }; draw();
 }
 function fit() { view = 'bed'; fitBounds({ minX: 0, minY: 0, maxX: bed.width, maxY: bed.height }); }
-function fitArtwork() { view = 'artwork'; fitBounds(bounds(visibleGroups())); }
+function visualBounds(){
+ const b=bounds(visibleGroups()),i=layout.image
+ if(i){
+  const {x,y,width}=i.config
+  b.minX=Math.min(b.minX,x);b.minY=Math.min(b.minY,y)
+  b.maxX=Math.max(b.maxX,x+width);b.maxY=Math.max(b.maxY,y+i.height)
+ }
+ return b
+}
+function fitArtwork() { view = 'artwork'; fitBounds(visualBounds()); }
 function fitAll() {
-  view = 'all'; const b = bounds(visibleGroups());
+  view = 'all'; const b = visualBounds();
   fitBounds({ minX: Math.min(0, b.minX), minY: Math.min(0, b.minY), maxX: Math.max(bed.width, b.maxX), maxY: Math.max(bed.height, b.maxY) });
 }
 function clearDiagnosticFocus(){diagnosticFocus=null;$('diagnosticFocus').hidden=true;}
@@ -119,6 +129,7 @@ function draw() {
   ctx.strokeStyle = '#6b8975'; ctx.strokeRect(origin.x, origin.y, bed.width * scale, bed.height * scale);
   if(layout.stock?.enabled){ctx.beginPath();stockPoints(layout.stock).forEach((q,i)=>{const p=screen(q);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);});ctx.closePath();ctx.fillStyle='#d8bd7810';ctx.fill();ctx.strokeStyle='#d8bd78';ctx.setLineDash([6,4]);ctx.stroke();ctx.setLineDash([]);}
   ctx.fillStyle = '#8ca995'; ctx.font = '10px sans-serif'; for (let x = 0; x <= bed.width; x += 2*grid) { const a = screen({ x, y: 0 }); ctx.fillText(String(x), a.x, a.y + 15); } for (let y = 2*grid; y <= bed.height; y += 2*grid) { const a = screen({ x: 0, y }); ctx.fillText(String(y), a.x - 28, a.y); }
+  paintImage(ctx,screen,layout.image)
   layout.groups.forEach((g, i) => {
     if (g.hidden||!layer(g).visible) return;
     ctx.setLineDash(g.construction?[5,4]:[]);
@@ -154,6 +165,7 @@ function draw() {
 }
 function refresh() {
 
+  raster?.refresh();
   posts?.refresh(imported, fileBusy||labActive);
   materialTests?.refresh();
   nesting?.refresh();
@@ -247,12 +259,13 @@ installRelief((slices,config)=>{
  refresh();fitAll()
  $('placementStatus').textContent='Relief layers added at XY 0,0. Output is off. Position all selected slices together, then assign settings in Layers & repeats.'
 });
-installRaster(()=>reviewedProfile)
+raster=installRaster(()=>reviewedProfile,{current:()=>layout,edit,fit:fitAll,ready:()=>imported&&!labActive&&!fileBusy})
 installLightBurn(fileAction,bed)
 installVariants(()=>layout,edit,()=>imported&&!labActive&&!fileBusy)
 let usbMachine=false
 window.addEventListener('usb-artwork',event=>{
  const d=event.detail
+ if(layout.image?.enabled){d.error='Mixed jobs are GRBL file only. Turn off image output for vector-only USB.';return}
  if(!usbMachine){d.error='Select the GRBL post processor before reviewing a route.';return}
  if(!imported||fileBusy||labActive){d.error='Open a study and finish any active operation first.';return}
  if(d.mode==='dry'){

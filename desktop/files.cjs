@@ -11,6 +11,7 @@ const { connectionReport } = require('./connections.cjs');
 // Older applications discard unknown fields. Keep the Go layout version
 // unchanged but protect Miyachi metadata with a newer outer file version.
 function studyVersion(layout) {
+  if(layout.image)return 13;
   if(layout.variants?.length)return 12;
   if(layout.layers.some(l=>l.operation.tabs))return 11;
   if(layout.layers.some(l=>l.operation.kerfSide||l.operation.reverseCut))return 10;
@@ -56,13 +57,29 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
     const {response}=await dialog.showMessageBox(getWindow(),{type:'question',message:'Discard unsaved artwork changes?',buttons:['Keep editing','Discard changes'],defaultId:0,cancelId:0});
     return response===1;
   }
-  const compiler=createArtworkWorker(binary),worker=(mode,request)=>compiler.request(mode,request.layout?require('./drawing.cjs').prepare(request,active.doc):request);
+  const compiler=createArtworkWorker(binary),worker=(mode,request)=>{
+    if(!request.layout)return compiler.request(mode,request);
+    const {image,variants,...layout}=request.layout;
+    return compiler.request(mode,require('./drawing.cjs').prepare({...request,layout},active.doc));
+  };
   const parse=sources=>Array.isArray(sources)&&!sources.length?{paths:[],warnings:[]}:worker('--import-artwork',sources);
   const key='post-processors.json';
   async function readProfiles(){
     const {normalize,defaults}=await import('./ui/post-model.mjs');
     try{return normalize(await store.read(key,32768))}
     catch(err){if(err.code!=='ENOENT')throw err;return defaults()}
+  }
+  async function mixed(layout,emit=false){
+    if(!layout.image?.enabled)return null;
+    const c=await readProfiles();
+    const p=c.profiles.find(v=>v.id===c.active);
+    const {prepareImage}=await import('./ui/study-image.mjs');
+    return prepareImage(layout,p,emit);
+  }
+  async function assemble(layout,vector){
+    if(!layout.image?.enabled)return vector;
+    const {combineProgram}=await import('./ui/study-image.mjs');
+    return combineProgram(await mixed(layout,true),vector);
   }
   async function machine(dat=false){
     const c=await readProfiles();
@@ -180,6 +197,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         if(post.id!==payload.id)throw Error('Post selection changed. Reopen setup.');
         if(!active)throw Error('Open a study or artwork first');
         const layout=validateProject(payload.layout,active.doc);
+        if(layout.image?.enabled&&post.kind!=='grbl')throw Error('Image output requires the GRBL file post. Turn off image output to export vectors alone.');
         const request={sources:active.sources,layout,field:post.field};
         let data,arcReport;
         if(post.kind==='dat'){
@@ -187,7 +205,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
           data=encodeDAT(active.doc,layout,post.planned?await worker('--preview',request):null,post.field,await (await optics).options());
         }else if(post.kind==='grbl'){
           const encoded=await worker(payload.arcs===true?'--export-arcs':'--export-gcode',request);
-          data=encoded.gcode;arcReport=encoded.arcReport;
+          data=await assemble(layout,encoded.gcode);arcReport=encoded.arcReport;
         }else data=JSON.stringify(await worker('--preview',request),null,2)+'\n';
         const defaultPath=post.stem+(arcReport?'-arcs':'')+(post.kind==='dat'?'-OFFLINE-TEST':'')+'.'+post.extension;
         const result=await dialog.showSaveDialog(getWindow(),{title:'Post process · '+post.name,defaultPath,filters:[{name:post.name,extensions:[post.extension]}]});
@@ -274,6 +292,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         if(!active)throw Error('Import a drawing first');
         const {encodeDAT,decodeDAT}=await import('./miyachi.mjs');
         const layout=validateProject(payload.layout,active.doc);
+        if(layout.image?.enabled)throw Error('DAT does not support image output.');
         const field=await machine(true);
         const compiled=payload.planned===true?await worker('--preview',{sources:active.sources,layout,field}):null;
         const units=await (await optics).options();
@@ -374,7 +393,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
       if(action==='recover'){
         if(!await discard())return null;
         const saved=await store.restore(payload);
-        if(saved.format!=='LaserTool-offline-study'||![3,4,5,6,7,8,9,10,11,12].includes(saved.version)||saved.units!=='mm')throw new Error('Unsupported recovery file');
+        if(saved.format!=='LaserTool-offline-study'||![3,4,5,6,7,8,9,10,11,12,13].includes(saved.version)||saved.units!=='mm')throw new Error('Unsupported recovery file');
         const doc=await parse(saved.sources),layout=validateProject(saved.layout,doc);
         await store.clearRecovery();active={sources:saved.sources,doc,name:saved.recovery?.name||'Recovered study'};dirty=true;recoveredFrom=payload===store.recoveryId?null:payload;
         return {doc,layout,name:saved.recovery?.name||'Recovered study',dirty:true};
@@ -396,11 +415,11 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const file=filePaths[0];let sources,layout,version=1,name=path.basename(file);
         if(action==='open'){
           const saved=JSON.parse(await readBounded(file,STUDY_LIMIT));
-          if(saved.format!=='LaserTool-offline-study'||![1,2,3,4,5,6,7,8,9,10,11,12].includes(saved.version)||saved.units!=='mm')throw new Error('Unsupported study format/version');
+          if(saved.format!=='LaserTool-offline-study'||![1,2,3,4,5,6,7,8,9,10,11,12,13].includes(saved.version)||saved.units!=='mm')throw new Error('Unsupported study format/version');
           sources=saved.version>=3?saved.sources:[{name:saved.source?.name,format:'dxf',text:saved.source?.text}];layout=saved.layout;version=saved.version;
           if(!layout)throw new Error('Missing study layout');
         }else if(action==='place-import'){sources=[pendingImport];pendingImport=null}else sources=[await sourceFile(file)];
-        const replaceExample=active?.example&&!payload?.groups?.some(g=>g.items.some(i=>i.draw))&&['import','import-svg','place-import'].includes(action);
+        const replaceExample=active?.example&&!payload?.image&&!payload?.groups?.some(g=>g.items.some(i=>i.draw))&&['import','import-svg','place-import'].includes(action);
         if(replaceExample&&!await discard())return null;
         if(action!=='open'&&active&&!replaceExample&&(active.sources.length||payload?.groups?.length||dirty)){
           const before=validateProject(payload,active.doc);const addedDoc=await parse(sources);const added=newProject(addedDoc,initialLayout(addedDoc));const offset=active.doc.paths.length;
@@ -424,6 +443,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
       if(action==='lab-load'||action==='lab-frame'){
         if(!active)throw new Error('Import artwork first');
         const layout=validateProject(payload,active.doc);
+        if(layout.image?.enabled)throw Error('Mixed jobs are GRBL file only.');
         const plan=await worker('--preview',{sources:active.sources,layout,field:await machine()});lab.checkPlan(plan);
         const result=await worker(action==='lab-frame'?'--frame-lab':'--export-gcode',{sources:active.sources,layout,field:await machine()});
         const jobId=result.planId+(action==='lab-frame'?'-frame':'');
@@ -433,7 +453,9 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
       if(action==='export-plan' ||action==='export-gcode'||action==='export-arcs'){
         if(!active)throw new Error('Import artwork first');
         const layout=validateProject(payload,active.doc);
+        if(layout.image?.enabled&&action==='export-plan')throw Error('Mixed jobs require G-code export.');
         const result=await worker(action==='export-plan'?'--preview':action==='export-arcs'?'--export-arcs':'--export-gcode',{sources:active.sources,layout,field:await machine()});
+        if(action!=='export-plan')result.gcode=await assemble(layout,result.gcode);
         const extension=action==='export-plan'?'json':'nc';
         const {canceled,filePath}=await dialog.showSaveDialog(getWindow(),{defaultPath:`LaserTool-offline-plan${result.arcReport?'-arcs':''}.${extension}`,filters:[{name:action==='export-plan'?'Offline plan':'Experimental GRBL G-code',extensions:[extension]}]});
         if(canceled||!filePath)return null;
@@ -443,11 +465,19 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
       if(action==='preview'||action==='audit-linear'){
         if(!active)throw new Error('Import artwork first');
         const layout=validateProject(payload,active.doc);
-        return await worker(action==='audit-linear'?'--audit-linear':'--preview',{sources:active.sources,layout,field:await machine()});
+        if(action==='audit-linear'&&layout.image?.enabled)throw Error('Mixed jobs use the raster check at export. Linear comparison is vector only.');
+        const image=await mixed(layout);
+        const result=await worker(action==='audit-linear'?'--audit-linear':'--preview',{sources:active.sources,layout,field:await machine()});
+        if(image){
+          result.imageSummary={scans:image.scans,seconds:image.seconds,marked:image.marked};
+          result.id=require('node:crypto').createHash('sha256').update(result.id).update(JSON.stringify(layout.image)).digest('hex');
+        }
+        return result;
       }
       if(action==='export-artwork'){
         if(!active)throw Error('Create artwork first.');
         const layout=validateProject(payload,active.doc);
+        if(layout.image?.enabled)throw Error('SVG output is vector only. Turn off image output first.');
         const text=await require('./drawing.cjs').artwork(active.doc,layout,await machine());
         const result=await dialog.showSaveDialog(getWindow(),{title:'Export visible artwork',defaultPath:'Drawing.svg',filters:[{name:'SVG artwork',extensions:['svg']}]});
         if(result.canceled||!result.filePath)return null;

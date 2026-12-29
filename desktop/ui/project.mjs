@@ -1,3 +1,4 @@
+import {studyImage} from './study-image.mjs'
 import { cutOptions } from './kerf.mjs';
 import {settings} from './miyachi-fields.mjs';
 import {validateExperiment} from './experiment-data.mjs';
@@ -74,7 +75,7 @@ export function validateProject(project, doc) {
       variants.push({name:entry.name.trim(),...repeats(checked.repeat),layers:checked.layers.map(l=>({id:l.id,name:l.name,operation:l.operation,...repeats(l.repeat,true)}))})
     }
   }
-  return { ...(variants.length?{variants}:{}), ...repeats(project.repeat), ...settings(project.miyachi,true), version: experiment?6:5, ...(experiment?{experiment}:{}), layers, groups, placement:{...placement},stock:validateStock(stock) };
+  return { ...studyImage(project.image), ...(variants.length?{variants}:{}), ...repeats(project.repeat), ...settings(project.miyachi,true), version: experiment?6:5, ...(experiment?{experiment}:{}), layers, groups, placement:{...placement},stock:validateStock(stock) };
 }
 export function upgradeV1(layout, doc) {
   // Caller first validates v1's complete, unique source-index coverage.

@@ -1,6 +1,6 @@
 # LaserTool
 
-**Jule Labs · 0.28.0-alpha.1 · Alpha · GPL-3.0-only**
+**Jule Labs · 0.28.0-alpha.2 · Alpha · GPL-3.0-only**
 
 [LightBurn import](docs/lightburn-import.md) · [Raster engraving](docs/raster.md) · [Workshop review, tabs and measured relief](docs/workshop-review.md) · [Roadmap](ROADMAP.md) · [Kerf and travel](docs/kerf.md) · [Cooling and relief](docs/cooling-relief.md)
 

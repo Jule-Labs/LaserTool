@@ -29,7 +29,7 @@ export function capabilityReport(plan, layout, profile) {
       planned:work.some(p=>p.kind!=='travel'),included:layer.include};
   });
   const blocked = layout.layers.some(l=>l.include && !l.visible);
-  const usb = profile?.kind!=='grbl' ? 'Select a GRBL profile for the Falcon USB trial.' :
+  const usb = layout.image?.enabled?'Mixed jobs require GRBL file export.':profile?.kind!=='grbl' ? 'Select a GRBL profile for the Falcon USB trial.' :
     blocked ? 'Show or exclude hidden layers.' : trialReason(plan);
   return {usb,layers};
 }

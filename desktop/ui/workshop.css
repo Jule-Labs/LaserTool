@@ -139,3 +139,6 @@ header{height:50px;min-height:50px;padding:0 16px;gap:14px;flex-wrap:nowrap}
 #variantsDialog .compact-row{margin:12px 0}
 #varList,#varName{width:min(300px,100%);min-width:0}
 #varChanges{max-height:34vh;overflow:auto;line-height:1.75;overflow-wrap:anywhere}
+#studyImage{border-left:3px solid #68caaa;padding:8px 10px;margin-bottom:8px;background:#1f352e;font-size:12px;overflow-wrap:anywhere}
+#studyImage .compact-row{margin:6px 0}
+#imageEnable{width:auto}
