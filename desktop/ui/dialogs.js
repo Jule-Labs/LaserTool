@@ -45,5 +45,5 @@
   document.querySelector('.toolbar > div:last-child').prepend($('fitArtwork'));
   document.querySelector('.canvas-footer > span').textContent='Drag to select · Shift-drag to pan · arrows to nudge';
   // Errors remain visible even while the corresponding modal obscures the inspector.
-  new MutationObserver(()=>{for(const d of document.querySelectorAll('.tool-dialog[open]'))d.querySelector('.dialog-error').textContent=$('artworkError').textContent;}).observe($('artworkError'),{childList:true,characterData:true,subtree:true});
+  new MutationObserver(()=>{for(const box of document.querySelectorAll('.tool-dialog[open] .dialog-error'))box.textContent=$('artworkError').textContent;}).observe($('artworkError'),{childList:true,characterData:true,subtree:true});
 })();

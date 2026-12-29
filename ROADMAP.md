@@ -1,6 +1,6 @@
 # LaserTool roadmap
 
-**Decision for Jule Labs** · 0.29.0-alpha.1 · [Workshop guide](docs/workshop-review.md)
+**Decision for Jule Labs** · 0.29.0-alpha.2 · [Workshop guide](docs/workshop-review.md)
 
 Make it possible to open a real workshop job, see exactly what each machine will do, run the supported parts, and bring measurements back into the next job. Start with the Falcon 2 and keep the Miyachi work moving as evidence arrives.
 
@@ -122,6 +122,11 @@ Keep the sender, controller interrogation and live camera in LaserTool. CamCraft
 - [x] Opt-in desktop session with separate read and edit access, visible feedback, conflict checks and ordinary Undo.
 - [x] Reposition embedded images and compare named vector recipes without changing the open job.
 - [ ] Expand CAM coverage with contour nesting and new image import. Evaluate user-selected calibration snapshots separately. Keep camera access, controller commands and live execution outside this interface.
+
+### LT-29 · [Workshop handoff](docs/handoff.md)
+
+- [x] Publish editable snapshots to a shared folder. Verify file integrity, compare profiles and local plans, disable output on mismatch and support optional pickup receipts.
+- [ ] Qualify a Mac-to-Windows SMB transfer on separate hosts including offline shares and reconnects. Keep local job review and execution separate from delivery.
 
 ## 4. How to decide what ships
 

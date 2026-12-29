@@ -52,7 +52,7 @@ The separate LaserTool-MCP archive contains this server, drawing dependencies an
 ```toml
 [mcp_servers.lasertool]
 command = "node"
-args = ["/absolute/path/to/LaserTool-MCP-0.29.0-alpha.1/desktop/mcp.mjs", "--desktop"]
+args = ["/absolute/path/to/LaserTool-MCP-0.29.0-alpha.2/desktop/mcp.mjs", "--desktop"]
 ```
 
 To rebuild the companion from a clean source checkout, build drawing dependencies, run `node scripts/build.mjs` and then `node scripts/package-mcp.mjs`. Package output must be a new directory.

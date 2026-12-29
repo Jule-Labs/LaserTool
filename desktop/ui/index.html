@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>LaserTool 0.29.0-alpha.1 · Workshop</title>
+  <title>LaserTool 0.29.0-alpha.2 · Workshop</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="miyachi.css">
   <link rel="stylesheet" href="posts.css"><link rel="stylesheet" href="draw.css"><link rel="stylesheet" href="workshop.css"><link rel="stylesheet" href="dat-studio.css">
@@ -45,7 +45,7 @@
     </section>
     <aside>
       <div class="machine-card">
-        <label for="machineChoice">Active machine</label><span>0.29.0-alpha.1</span>
+        <label for="machineChoice">Active machine</label><span>0.29.0-alpha.2</span>
         <select id="machineChoice" disabled></select><button id="machineEdit">Setup…</button>
         <strong id="machineField"></strong>
       </div>
@@ -148,7 +148,7 @@
     <p>Connect with the LaserTool MCP client using <code>--desktop</code>. Reconnect after changing access. File actions, camera and machine control are unavailable. Disconnect USB before using this session.</p>
     <p id="mcpLast" role="status">Access off.</p><button class="primary" id="mcpApply">Apply access</button>
   </dialog>
-  <footer><button id="mcpBadge" hidden>Local MCP</button><span>Local workspace · millimetres</span><span>Workshop / 0.29.0-alpha.1</span></footer>
+  <footer><button id="mcpBadge" hidden>Local MCP</button><span>Local workspace · millimetres</span><span>Workshop / 0.29.0-alpha.2</span></footer>
   <dialog class="tool-dialog" id="usbDialog" aria-labelledby="usbTitle">
 <div class="dialog-heading"><h2 id="usbTitle">Falcon 2 · USB</h2><button id="usbDone">Done</button></div>
 <div class="compact-row"><select id="usbPorts" aria-label="Serial port"></select><button id="usbRefresh">Refresh</button><button id="usbConnect" class="primary">Connect</button><button id="usbInspect">Inspect</button><button id="usbPause" hidden>Pause</button><button id="usbStop">Cancel jog &amp; disconnect</button></div>

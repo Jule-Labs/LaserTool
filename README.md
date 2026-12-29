@@ -1,6 +1,6 @@
 # LaserTool
 
-**Jule Labs · 0.29.0-alpha.1 · Alpha · GPL-3.0-only**
+**Jule Labs · 0.29.0-alpha.2 · Alpha · GPL-3.0-only**
 
 [LightBurn import](docs/lightburn-import.md) · [Raster engraving](docs/raster.md) · [Workshop review, tabs and measured relief](docs/workshop-review.md) · [Roadmap](ROADMAP.md) · [Kerf and travel](docs/kerf.md) · [Cooling and relief](docs/cooling-relief.md)
 
@@ -9,6 +9,8 @@ Draw a part, assign operations to layers and inspect the resulting laser paths l
 ![LaserTool workspace showing the drawing ribbon, study bed and layer controls](docs/workspace.png)
 
 ## What works
+
+- [Send an editable study to a workshop PC](docs/handoff.md) with a shared folder, pickup receipt and local plan comparison.
 
 - Use the [MCP server](docs/mcp.md) to create and inspect offline studies, plan jobs and export to a dedicated workspace.
 

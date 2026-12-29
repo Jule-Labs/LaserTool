@@ -1,3 +1,4 @@
+import {installHandoff} from './handoff.mjs'
 import {installMCP} from './mcp-editor.mjs'
 import {paintImage} from './study-image.mjs'
 import {installVariants} from './variants.mjs'
@@ -210,7 +211,7 @@ async function fileAction(action,payload) {
   try {
     studio?.cancel();
     const previous=snapshot(copy(layout));
-    const result = await window.laserTool.study(action, ['generate-tests','lightburn'].includes(action)?payload:action==='paste'&&payload?{...layout,pasteMode:true}:['save','append','import','import-svg','paste','place-import'].includes(action) ? layout : action==='recover'?$('recoveryList').value:undefined);
+    const result = await window.laserTool.study(action, ['generate-tests','lightburn','handoff-open'].includes(action)?payload:action==='paste'&&payload?{...layout,pasteMode:true}:['save','append','import','import-svg','paste','place-import'].includes(action) ? layout : action==='recover'?$('recoveryList').value:undefined);
     if (!result) return;
     example=action==="example";
     const added=Number.isInteger(result.addedFrom);
@@ -606,6 +607,10 @@ const openRegistration=installRegistration({
  }
 })
 registerButton.onclick=()=>{try{openRegistration()}catch(e){showError(e);$('placementStatus').textContent=e.message}}
+installHandoff(()=>{
+ if(fileBusy||labActive||drag||studio?.busy()||!$('usbStop').disabled)throw Error('Finish editing and disconnect USB first.')
+ return {layout,name,profile:reviewedProfile,imported}
+},data=>fileAction('handoff-open',data))
 tree=workshop({...drawingAPI,choose(i,additive){
   if(!editable(layout.groups[i])||drawingAPI.blocked())return;
   if(!additive)selected.clear();

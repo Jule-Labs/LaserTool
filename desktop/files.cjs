@@ -82,6 +82,13 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
     Object.assign(layout.stock,{width,height:Math.min(height,400)});
   }
   async function sourceFile(file){const format=path.extname(file).slice(1).toLowerCase();if(!['dxf','svg'].includes(format))throw new Error('Choose a DXF or SVG file');return {name:path.basename(file),format,text:await readBounded(file,4*1024*1024)};}
+  const {createHandoff,acknowledge}=require('./handoff.cjs')
+  const handoff=createHandoff({store,compiler,parse,version:app.getVersion(),
+    profile:async()=>{const c=await readProfiles();return c.profiles.find(p=>p.id===c.active)},
+    choose:async()=>{
+      const result=await dialog.showOpenDialog(getWindow(),{title:'Select the shared LaserTool workshop folder',properties:['openDirectory','createDirectory']})
+      return result.canceled?null:result.filePaths[0]
+    }})
   ipcMain.handle('study',async(event,action,payload)=>{
     trusted(event);
     if(action==='cancel-preview')return {cancelled:compiler.cancelPreview()};
@@ -96,6 +103,19 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
     try{
       const {validateProject,upgradeV1,upgradeV2,validatePreset,newProject,newLayer}=await model;
       if(typeof action==='string'&&action.startsWith('optics-'))return await (await optics).run(action,payload);
+      if(typeof action==='string'&&action.startsWith('handoff-')){
+        const result=await handoff.run(action.slice(8),payload,active)
+        if(action!=='handoff-open')return result
+        if(!await discard())return null
+        const {doc,layout,sources,name,match,folder,file}=result
+        await store.clearRecovery()
+        active={doc,sources,name};dirty=true;recoveredFrom=null
+        let notice=match?'Workshop copy · review placement and rebuild Preview.':'Workshop copy · output disabled. Check machine and layer settings.'
+        if(payload.receipt===true){
+          try{await acknowledge(folder,file)}catch{notice+=' Could not write pickup receipt.'}
+        }
+        return {doc,layout,name,dirty:true,notice}
+      }
       if(action==='save-run-evidence'){
         const {sanitizeRun}=await import('./ui/run-report.mjs');
         const summary=sanitizeRun(payload);

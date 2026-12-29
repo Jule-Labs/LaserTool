@@ -165,3 +165,17 @@ header{height:50px;min-height:50px;padding:0 16px;gap:14px;flex-wrap:nowrap}
 #fontCoverage button{margin:4px;padding:4px 8px}
 #mcpDialog{width:min(480px,95vw)}
 #mcpBadge{font-size:11px;line-height:1.2;padding:2px 8px;color:#ffe09e;border-color:#967344}
+#handoffDialog{width:min(840px,95vw);max-height:92vh;overflow:auto;overflow-wrap:anywhere}
+.hoGrid{display:grid;grid-template-columns:2fr 3fr;gap:22px}
+.hoGrid section{min-width:0}
+.hoGrid label{display:block;margin:10px 0}
+#hoJobs,#hoName,#hoNote{display:block;width:100%;margin:5px 0 10px}
+#hoJobs{height:116px}
+#hoJobs option{padding:3px}
+#hoCheck,#hoMessage{white-space:pre-wrap;line-height:1.55}
+#hoCheck{color:#ffce87}
+#hoCheck[data-match=true]{color:#98e3be}
+#hoStatus{border-top:1px solid #415650;padding-top:10px}
+@media(max-width:680px){.hoGrid{grid-template-columns:1fr}}
+#hoNote{font:inherit;background:#101918;color:#e3ede8;border:1px solid #415650;border-radius:4px;padding:8px;resize:vertical}
+#hoNote::placeholder{color:#9eafa5}
