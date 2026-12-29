@@ -133,3 +133,20 @@ Keep the sender, controller interrogation and live camera in LaserTool. CamCraft
 Track progress by completed workflows, not the number of supported models. For each profile record **planned**, **exported**, **simulated**, **motion-tested** and **process-tested** independently. Record version and evidence at every step. Keep hardware test reports separate from CI. A contributor should be able to reproduce every offline failure without a laser.
 
 The first three technical issues after baseline recovery are LT-04, LT-05 and LT-06. A contributor without hardware can begin LT-11's fixture reader or LT-16's measurement format in parallel. Defer a general plugin marketplace, simultaneous powered jobs and broad device discovery until the core workflow can explain every supported operation and failure.
+
+## LT-19 · ML-7320D implementation track
+
+These work items can proceed offline alongside the reference-job work above. Keep the sender separate from reusable CAM code. Preserve disabled DAT output and distinguish simulated command preparation from measured machine behaviour.
+
+| Order | Work | Acceptance evidence |
+| --- | --- | --- |
+| 19.1 | Expand paired compact and managed regression replays | Compare jump defaults, stroke boundaries, coordinate conversions, profiles and negative controls across writers on pinned firmware. |
+| 19.2 | Curve processing | Bound simplification error, preserve corners, closures and jumps, preview the exact result. Investigate adaptive source sampling and corner timing separately. |
+| 19.3 | Fills, pens and passes | Compare native and flattened hatch paths, check pen selection and pass order. Explore parallel, alternating, crossed, rotating, contour, spiral, island and interlaced fills with edge offsets. |
+| 19.4 | Machine evidence | Show origin and confidence for firmware, active files, optical calibration, timing, power routing, orientation and scale. Never substitute assumed settings for measurements. |
+| 19.5 | Galvo simulation | Show jumps, marks, join delays, pulse spacing, overlap, relative exposure and a time breakdown with explicit assumptions. |
+| 19.6 | Industrial batches | Variable text, serials, dates, CSV, QR and Data Matrix, registered fixture arrays and PLC-friendly manifests. Check duplicates and field limits. |
+| 19.7 | Relief | Slice depth maps into ordered passes, vary hatch angle and evaluate exposure. Require measured removal data for depth predictions. |
+| 19.8 | Independent validation | Preserve original circle and second job, compare geometry, scale, orientation and driver evidence. Physical validation requires an attended separate review. |
+
+Open firmware questions include circular interpolation, variable jumps, transforms, correction order, delay support, ignored properties and configuration backup. Record evidence and firmware version for each conclusion.
