@@ -49,3 +49,52 @@ test('structural validation rejects overlapping tables, invalid magic and traili
   }
   assert.throws(() => readContainer(Buffer.concat([example, Buffer.alloc(1)])));
 });
+test('FEED job padding survives exact copy and stays inspection only', () => {
+  const packed = writeContainer(fromRecords([['LECJob', [['PortNum', Buffer.alloc(4)]]]]));
+  for (const gap of [0, 8]) {
+    const table = 16 + 206, first = table + 8 + gap;
+    const job = Buffer.concat([packed.subarray(0, table + 8), Buffer.alloc(gap), packed.subarray(table + 8), Buffer.alloc(first)]);
+    job.writeUInt16LE(0xfeed, 0);
+    job.writeInt32LE(job.length - 16, 12);
+    job.writeInt32LE(first, table);
+    job.writeInt32LE(first + 110, first + 104);
+    const lab = inspector();
+    lab.load('a', 'sample.job', job);
+    assert.equal(lab.run({mode:'extension'}), 'job');
+    assert.deepEqual(lab.run({mode:'copy'}), job);
+    assert.throws(() => writeContainer(readContainer(job)));
+    job[job.length - 1] = 1;
+    assert.throws(() => readContainer(job));
+  }
+});
+
+test('exact copies preserve the extension used for scaling, independently of magic', () => {
+  const lab = inspector();
+  lab.load('a', 'compare.JOB', example);
+  assert.equal(lab.run({mode:'extension'}), 'job');
+  assert.deepEqual(lab.run({mode:'copy'}), example);
+  lab.load('a', 'compare.job.dat', example);
+  assert.equal(lab.run({mode:'extension'}), 'dat');
+});
+
+test('inspector measures paths across pages and excludes jumps, bounds and control data', () => {
+  function measure(triples) {
+    const bytes = Buffer.alloc(triples.length * 12);
+    triples.flat().forEach((v, i) => bytes.writeFloatLE(v, 4*i));
+    const lab = inspector();
+    lab.load('a', 'circle.dat', writeContainer(fromRecords([
+      ['LECJob', [['PortNum', Buffer.alloc(4)]]],
+      ['LECVector', [['NativeOutlineList', bytes]]],
+    ])));
+    return lab.run({mode:'detail', index:1, prop:0}).span;
+  }
+  const bounds = [[32,-500,-500],[33,-500,500],[34,500,500],[35,500,-500]];
+  assert.deepEqual(measure([...bounds,[0,100,100],[0,0,0],...Array(70).fill([3,5,0]),[3,20,10]]),
+    {width:20,height:10});
+  assert.deepEqual(measure([[27,4,0],[28,5900,91],[8,0,0]]), {width:11800,height:11800});
+  assert.deepEqual(measure([[0,1,1],[3,1,5]]),{width:0,height:4});
+  for (const extra of [[32,0,0],[2,50,5],[3,Infinity,0],[27,10,0]]) {
+    assert.equal(measure([[0,0,0],[3,10,0],extra]),undefined);
+  }
+  assert.equal(measure([[0,5,8]]), undefined);
+});

@@ -31,6 +31,20 @@ The inspector matches records by index and properties by group, slot, name and o
 
 ## Output
 
-The default writer creates managed-style synthetic polyline records with a job, layer settings, identity transforms, motor properties and eight profiles. Unknown defaults are placeholders. Compact mode retains the earlier reduced schema. Both modes keep the marking flags off, but those flags are not safety interlocks. Neither firmware compatibility nor equivalence to native GUI output is established.
+The default writer creates managed-style synthetic LECVector records with a job, layer settings, identity transforms, motor properties and eight profiles. Unknown defaults are placeholders. Compact mode shares the vector header, bounds and identity transform and omits most default properties. Both modes keep the marking flags off, but those flags are not safety interlocks. Neither firmware compatibility nor equivalence to native GUI output is established.
 
 Use a genuine reference of known size to check object order, profiles, scaling and coordinate origin. A matching read-back verifies the local codec only.
+
+## ML-7320D with LEC-1
+
+Use **Setup → Controller files → Internal flash → Check firmware & jobs** to read the application version and job names. Record all three version strings. For the 8-79-xLx-xxx family AMADA lists 2.2.30.4 (4-66397-01). The [machine manual, 4-14](https://amadaweldtech.com/wp-content/uploads/2019/03/990-561J.pdf#page=115) specifies MFG-364 and warns that updates erase local files. The [posted MFG-372 procedure](https://amadaweldtech.com/wp-content/uploads/2019/02/MFG-372A.pdf) excludes LEC-1.
+
+**Save active job to controller USB** is separate from inspection. It currently requires application 2.2.30.4, which includes a fix for missing vectors in subsequent RemoteAPI saves. Choose the active DAT by name, insert a blank compatible USB drive into the controller and review the local confirmation. The load checkbox applies only to inspection. Command 220 saves the current in-memory job under a generated name in `\LEC\Jobs`. A directory listing confirms only the filename. Check the file contents and keep the original flash job intact. If a reply is lost, check local control and the drive before retrying. Tested on a simulated endpoint only.
+
+**Setup → DAT inspector** also accepts WinLase 6 FEED .job files for comparison and exact copying. The three examples from 6.1.1.65 use a packed property directory with extra zero padding. Their suitability for LEC-1 execution is unknown. Keep these files offline. The unrelated TruView text JOB format is unsupported.
+
+## Checking a known circle
+
+In DAT inspector open the original file, select the vector record and click the value of NativeOutlineList. For supported line paths or a circle pair, the inspector shows the raw width and height across the entire list. Enter the known design width in mm (the diameter for a circle) to estimate stored units/mm. A width of 11,800 for a 20 mm circle suggests 590 units/mm. Use the width of the whole outline if it has several strokes. The estimate ignores placement transforms and never changes the profile. Unsupported commands suppress the estimate.
+
+Keep the filename extension intact. The tested LEC-1 loader uses different coordinate conversions for .job and .dat even with identical bytes. Exact copies retain the original extension type. The default 1,000 units/mm remains an offline model convention. Verify the actual scale independently before interpreting a physical size.

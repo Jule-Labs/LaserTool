@@ -2,7 +2,7 @@
 import { settings, fields, fieldType } from './ui/miyachi-fields.mjs';
 import { plan, extent, fromWorkshop } from './ui/miyachi-plan.mjs';
 import { readContainer, writeContainer, fromRecords } from './dat-container.mjs';
-import { managedRecords } from './managed-dat.mjs';
+import { managedRecords, isProfileFlag, wireScalar, vectorHeader } from './managed-dat.mjs';
 import { decodeVectors, vectorPaths, encodeVectors } from './dat-vectors.mjs';
 const types = {
   int32: 'Int32LE',
@@ -16,22 +16,18 @@ const requireOK = (x, msg = 'Malformed DAT directory') => {
   if (!x) throw Error(msg);
 };
 
-function scalar(t, v) {
-  if (t === 'utf16le') return Buffer.from(v, 'utf16le');
-  const data = Buffer.alloc(width(t));
-  data['write' + types[t]](Number(v), 0);
-  return data;
-}
 function properties(values, global) {
   const out = [];
   for (const [key, value] of Object.entries(settings(values, global).miyachi || {})) {
     const [section, name, slot] = key.split('.');
     if (['Laser', 'Lens'].includes(section)) continue;
     const group = ['Profiles', 'MotorSettingsProfile'].includes(section) ? section : '';
-    out.push([name, scalar(fieldType(key, global), value), group, Number(slot || 0)]);
+    out.push([name, wireScalar(section, name, fieldType(key, global), value), group, Number(slot || 0)]);
   }
   return out;
 }
+const zeroPower = Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['Profiles.LaserPower.' + i, 0]));
+
 export function encodeDAT(doc, layout, compiled, field, options = {}) {
   const { scale = 1000, fieldUnits = false, managed = false } = options;
   const { objects, bounds } = compiled ? fromWorkshop(compiled, layout) : plan(doc, layout);
@@ -39,24 +35,25 @@ export function encodeDAT(doc, layout, compiled, field, options = {}) {
     throw Error(
       'Centred DAT geometry exceeds the ' + field.width + ' × ' + field.height + ' mm machine field.',
     );
-  for (const o of objects) o.vectors = encodeVectors(o.lines, scale, fieldUnits, managed);
+  for (const o of objects) o.vectors = encodeVectors(o.lines, scale, fieldUnits, 'lec1');
   const records = managed
     ? managedRecords(layout, objects)
     : [
         [
-          'LanmarkControls.LECJob',
+          'LECJob',
           properties({ 'Job.GUIMessage': 'LaserTool offline test only', ...layout.miyachi }, true),
         ],
       ];
   if (!managed)
     for (const { name, values, vectors } of objects) {
       records.push([
-        'LanmarkControls.MarkerLib.NET.LECPolyline',
+        'LECVector',
         [
           ['ObjectName', Buffer.from(name, 'utf16le')],
           ...['InternalEnable', 'ExternalEnable', 'MarkOutline', 'MarkFill'].map((n) => [n, Buffer.alloc(1)]),
-          ['NativeOutlineList', vectors],
-          ...properties(values, false),
+          ...vectorHeader(vectors),
+          // An omitted power inherits a nonzero value from the CE constructor.
+          ...properties({ ...zeroPower, ...values }, false),
         ],
       ]);
     }
@@ -86,7 +83,8 @@ export function decodeDAT(data, { scale = 1000, fieldUnits = false } = {}) {
     magic === 0xf00d && records.length >= 2 && records.length <= 65,
     'Expected F00D with 1–64 entities. Use DAT inspector for other variants.',
   );
-  requireOK(records[0].type === 'LanmarkControls.LECJob', 'Missing job descriptor');
+  const legacy = records[0].type === 'LanmarkControls.LECJob';
+  requireOK(legacy || records[0].type === 'LECJob', 'Missing job descriptor');
   let points = 0,
     paths = 0,
     ignored = 0;
@@ -105,7 +103,7 @@ export function decodeDAT(data, { scale = 1000, fieldUnits = false } = {}) {
       }
       if (i && !group && key === 'NativeOutlineList') {
         requireOK(len / 12 <= 300000, 'Too many vector points');
-        const result = vectorPaths(decodeVectors(bytes), scale, fieldUnits);
+        const result = vectorPaths(decodeVectors(bytes, record.type.split('.').at(-1) === 'LECVector'), scale, fieldUnits);
         requireOK(
           (points += result.lines.reduce((n, l) => n + l.length, 0)) <= 250000,
           'Too many expanded points',
@@ -126,6 +124,16 @@ export function decodeDAT(data, { scale = 1000, fieldUnits = false } = {}) {
       }
       const field = section + '.' + key + (section === 'Profiles' ? '.' + slot : ''),
         kind = fields[section][key];
+      if (!legacy && field === 'Job.BackgroundColor' && len === 4) {
+        values[field] = '#' + bytes.readUInt32LE().toString(16).padStart(8, '0').slice(2).toUpperCase();
+        continue;
+      }
+      if (isProfileFlag(group, key) && len === 4) {
+        const flag = bytes.readUInt32LE();
+        requireOK(flag <= 1, 'Invalid boolean');
+        values[field] = Boolean(flag);
+        continue;
+      }
       requireOK(
         kind === 'utf16le' ? len % 2 === 0 && len <= 4096 : len === width(kind),
         'Unexpected width for ' + field,

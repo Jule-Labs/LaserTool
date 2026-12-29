@@ -200,14 +200,14 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const {mode,side}=payload;
         if(mode==='close'){datLab.clear();return null}
         if(mode==='open'){
-          const pick=await dialog.showOpenDialog(getWindow(),{title:side==='b'?'Compare with DAT':'Inspect DAT',properties:['openFile'],filters:[{name:'LEC jobs',extensions:['dat']}]});
+          const pick=await dialog.showOpenDialog(getWindow(),{title:side==='b'?'Compare with DAT':'Inspect DAT',properties:['openFile'],filters:[{name:'LEC jobs',extensions:['dat','job']}]});
           if(pick.canceled||!pick.filePaths.length)return null;
           const file=pick.filePaths[0];
           return datLab.load(side,path.basename(file),await readBounded(file,10*1024*1024,true));
         }
         if(['copy','report'].includes(mode)){
-          const ext=mode==='copy'?'dat':'json';
-          const out=await dialog.showSaveDialog(getWindow(),{defaultPath:mode==='copy'?'preserved-copy.dat':'DAT-comparison.json',filters:[{name:ext.toUpperCase(),extensions:[ext]}]});
+          const ext=mode==='copy'?datLab.run({mode:'extension'}):'json';
+          const out=await dialog.showSaveDialog(getWindow(),{defaultPath:mode==='copy'?'preserved-copy.'+ext:'DAT-comparison.json',filters:[{name:ext.toUpperCase(),extensions:[ext]}]});
           if(out.canceled||!out.filePath)return null;
           if(path.extname(out.filePath).toLowerCase()!=='.'+ext)throw Error('Choose a new .'+ext+' file');
           await fs.writeFile(out.filePath,datLab.run(payload),{flag:'wx',mode:0o600});
@@ -251,6 +251,23 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         inventorySnapshot={host:payload.host,folder:payload.folder,...result};
         const saved=await accounts.checked(payload.host,result.versions[1]).catch(()=>false);
         return {...result,saved};
+      }
+      if(action==='backup-controller-usb'){
+        const snapshot=inventorySnapshot;
+        const {jobName}=await import('./lec-transfer.mjs');
+        const name=jobName(payload.name);
+        if(!snapshot||snapshot.error||snapshot.host!==payload.host||snapshot.folder!=='flash'||!snapshot.names.includes(name))
+          throw Error('Check firmware & jobs on internal flash again.');
+        if(snapshot.versions[2]!=='2.2.30.4')throw Error('USB backup currently supports application 2.2.30.4 only.');
+        const target='LT'+require('node:crypto').randomBytes(3).toString('hex').toUpperCase()+'.dat';
+        const choice=await dialog.showMessageBox(getWindow(),{
+          type:'warning',title:'Save active job to controller USB',message:'Save active '+name+' on '+snapshot.host+' as '+target+'?',
+          detail:'Use a blank USB stick in the controller. Confirm SYSTEM ENABLE is OFF, external starts are inhibited, the machine is idle and nobody else is using it. LaserTool requests exclusive control, checks the active name, writes the in-memory job to USB and requests release to LANStream. This cannot verify file contents or unsaved edits. No load or start command.',
+          buttons:['Cancel','Save to controller USB'],defaultId:0,cancelId:0});
+        if(choice.response!==1)return null;
+        const {backupUSB}=await import('./lec-inspect.mjs');
+        const r=await backupUSB({...snapshot,name},target);
+        return {target,state:r.backup.state,error:r.error,control:r.control};
       }
       if(action==='inspect-controller-job'){
         const snapshot=inventorySnapshot;

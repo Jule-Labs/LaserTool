@@ -79,10 +79,12 @@ try {
   await p.click('#datB');
   await p.waitForFunction(() => document.querySelector('#datFiles').textContent.includes('miyachi-offline'));
   await p.selectOption('#datRecords', '1');
-  await p.waitForFunction(() => document.querySelector('#datBody').rows.length === 272);
+  await p.waitForFunction(() => document.querySelector('#datBody').rows.length === 273);
   await p.fill('#datFind', 'NativeOutline');
   await p.locator('#datBody button').first().click();
   await p.waitForFunction(() => document.querySelector('#datBytes').textContent.includes('BR_Left_Bottom'));
+  await p.fill('#datWidth', '30');
+  assert.match(await p.innerText('#datEstimate'), /590 units\/mm/);
   await p.screenshot({ path: 'build/compare.png' });
   await save('copy.dat');
   await p.click('#datCopy');
@@ -95,7 +97,7 @@ try {
   await p.waitForFunction(() =>
     document.querySelector('#archiveDialog .feedback').textContent.includes('compare.json'),
   );
-  assert.equal(JSON.parse(readFileSync(dir + '/compare.json')).properties[1].length, 272);
+  assert.equal(JSON.parse(readFileSync(dir + '/compare.json')).properties[1].length, 273);
   assert.deepEqual(errors, []);
   console.log('Lens import, field scaling, managed output, comparison and preservation passed');
 } finally {

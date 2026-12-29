@@ -5,6 +5,8 @@ import {decodeDAT,encodeDAT,asSVG} from '../desktop/miyachi.mjs';
 import {newProject,validateProject} from '../desktop/ui/project.mjs';
 import {fields,settings} from '../desktop/ui/miyachi-fields.mjs';
 import {trajectory,plan,fromWorkshop} from '../desktop/ui/miyachi-plan.mjs';
+import {readContainer,writeContainer} from '../desktop/dat-container.mjs';
+import {inspectDAT} from '../desktop/dat-report.mjs';
 const sample=readFileSync(new URL('./fixtures/miyachi-offline.dat',import.meta.url));
 const doc={paths:[0,1].map(i=>({layer:'Layer '+i,closed:i===0,points:[{x:0,y:i},{x:1,y:i},{x:1,y:i+2}]}))};
 const project=()=>newProject(doc,{groups:[{dx:2,dy:3,items:[0,1].map(index=>({index,dx:0,dy:0}))}]});
@@ -30,7 +32,7 @@ test('all supported scalar fields and eight pens survive study reload, settings 
   const target=['Job','Lens','Laser'].includes(section)?l:l.layers[0];
   for(let i=0;i<(section==='Profiles'?8:1);i++){
    const k=section+'.'+name+(section==='Profiles'?'.'+i:'');
-   target.miyachi[k]=type==='bool'?false:type==='utf16le'?'Text Ω':type.startsWith('float')?i+.25:i;
+   target.miyachi[k]=k==='Job.BackgroundColor'?'#123ABC':type==='bool'?false:type==='utf16le'?'Text Ω':type.startsWith('float')?i+.25:i;
   }
  }
  const saved=validateProject(JSON.parse(JSON.stringify(l)),doc);
@@ -57,4 +59,66 @@ test('DAT checks centred geometry against selected field',()=>{
  const l=project();
  assert.throws(()=>encodeDAT(doc,l,null,{width:5,height:1}),/machine field/);
  assert.ok(encodeDAT(doc,l,null,{width:1,height:3}).length);
+});
+
+test('LEC-1 vector exports use the observed scalar widths in both modes',()=>{
+ for(const managed of [false,true]){
+  const l=project();
+  l.miyachi={'Job.BackgroundColor':'invalid'};
+  assert.throws(()=>encodeDAT(doc,l,null,null,{managed}),/#RRGGBB/);
+  l.miyachi={'Job.BackgroundColor':'#123ABC'};
+  l.layers[0].miyachi={'Profiles.PowerReset.0':true,'Profiles.UseVariablePolydelay.7':false};
+  const data=encodeDAT(doc,l,null,null,{managed});
+  const container=readContainer(data);
+  const [job,...entities]=container.records;
+  assert.equal(job.type,'LECJob');
+  assert.equal(job.properties.find(p=>p.key==='BackgroundColor').bytes.length,4);
+  for(const record of entities){
+   assert.equal(record.type,'LECVector');
+   const field=k=>record.properties.find(p=>p.key===k).bytes;
+   for(const k of ['UsePens','MarkOutline','MarkFill','InternalEnable','ExternalEnable'])
+    assert.deepEqual(field(k),Buffer.of(0));
+   assert.equal(field('AffineTransformArray').length,48);
+   const coords=field('NativeOutlineList');
+   assert.deepEqual([0,1,2,3,4].map(i=>coords.readFloatLE(i*12)),[32,33,34,35,0]);
+  }
+  const flags=entities[0].properties.filter(p=>['PowerReset','UseVariablePolydelay'].includes(p.key));
+  assert.equal(flags.length,managed?16:2);
+  for(const p of flags)assert.equal(p.bytes.readUInt32LE(),Number(p.key==='PowerReset'&&p.slot===0));
+  assert.equal(decodeDAT(data).objects[0].values['Profiles.PowerReset.0'],true);
+  assert.equal(decodeDAT(data).job['Job.BackgroundColor'],'#123ABC');
+  flags[0].bytes.writeUInt32LE(256);
+  assert.throws(()=>decodeDAT(writeContainer(container)),/Invalid boolean/);
+ }
+});
+test('legacy polyline preview stays readable and inspection explains the skipped type',()=>{
+ assert.match(inspectDAT(sample,'old.dat').warnings.join(' '),/LECPolyline/);
+ const l=project();
+ l.layers[0].miyachi={'Profiles.PowerReset.0':true};
+ const model=readContainer(encodeDAT(doc,l));
+ model.records[0].type='LanmarkControls.LECJob';
+ model.records[1].properties.find(p=>p.key==='PowerReset').bytes=Buffer.of(1);
+ assert.equal(decodeDAT(writeContainer(model)).objects[0].values['Profiles.PowerReset.0'],true);
+});
+
+test('DAT profile defaults keep power at zero and reject nonpositive speed overrides',()=>{
+ for(const managed of [false,true]){
+  const l=project();
+  l.layers[0].miyachi={'Profiles.MarkSpeed.1':12,'Profiles.JumpSpeed.0':36,'Profiles.LaserPower.6':4};
+  const data=encodeDAT(doc,l,null,null,{managed});
+  const [a,b]=decodeDAT(data).objects;
+  for(let i=0;i<8;i++){
+   assert.equal(a.values['Profiles.LaserPower.'+i],i===6?4:0);
+   assert.equal(b.values['Profiles.LaserPower.'+i],0);
+  }
+  assert.equal(a.values['Profiles.MarkSpeed.1'],12);
+  assert.equal(a.values['Profiles.JumpSpeed.0'],36);
+  assert.equal(b.values['Profiles.MarkSpeed.0'],managed?150:undefined);
+  assert.equal(b.values['Profiles.JumpSpeed.0'],managed?500:undefined);
+  assert.equal(Object.keys(l.layers[0].miyachi).length,3);
+  for(const key of ['MarkSpeed','JumpSpeed'])for(const v of [0,-1]){
+   l.layers[0].miyachi={['Profiles.'+key+'.0']:v};
+   assert.throws(()=>encodeDAT(doc,l,null,null,{managed}),/must be positive/);
+  }
+ }
 });

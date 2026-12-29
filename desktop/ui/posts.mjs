@@ -24,7 +24,7 @@ async function run(d,fn){
 }
 function installFiles(){
  const d=modal('lecBrowser','Controller files',`
-  <div class="post-row"><button id="lecInspect">Inspect local DAT…</button><button id="lecReport" disabled>Save report…</button></div>
+  <div class="post-row"><button id="lecInspect">Inspect local DAT or JOB…</button><button id="lecReport" disabled>Save report…</button></div>
   <div id="lecSummary" hidden></div>
   <div class="post-grid">
    <label>LEC IPv4 address<input id="lecHost" placeholder="192.168.1.100" autocomplete="off"></label>
@@ -37,6 +37,11 @@ function installFiles(){
     <label id="allowLoadRow"><input id="allowLoad" type="checkbox"> If no job is active, allow loading this original from flash</label>
     <p class="muted">Checks the active job by name. Requires temporary exclusive control. No start, motion or save commands.</p>
     <button id="inspectActive" class="primary">Inspect job…</button>
+    <div id="backupRow" hidden>
+      <p class="muted" id="backupHint"></p>
+      <button id="backupUSB" hidden>Save active job to controller USB…</button>
+      <div id="backupState" role="status"></div>
+    </div>
   </section>
   <section id="jobResult" hidden>
     <div id="jobDetails" role="status"></div>
@@ -111,7 +116,19 @@ function installFiles(){
    $('jobDetails').classList.toggle('error',!r.complete);
    $('jobResult').scrollIntoView({block:'nearest'});
  }
- $('inspectChoice').onchange=()=>{$('allowLoad').checked=false};
+ $('inspectChoice').onchange=()=>{$('allowLoad').checked=false;$('backupState').textContent=''};
+ $('backupUSB').onclick=()=>run(d,async()=>{
+   const {host}=options();
+   $('backupState').textContent='';
+   const r=await invoke('backup-controller-usb',{host,name:$('inspectChoice').value});
+   if(!r)return status(d,'Cancelled.');
+   const warning=r.control==='unconfirmed'?' Control release unconfirmed. Verify locally before further use.':'';
+   const message=r.state==='listed'?'Listed on USB. Inspect the file on your computer before relying on it.':
+     r.state==='not sent'?'No save sent.':'Check the stick before retrying. Save status: '+r.state+'.';
+   $('backupState').textContent=[r.target,message,r.error,warning].filter(Boolean).join(' ');
+   $('backupState').classList.toggle('error',!!r.error);
+   status(d,'');
+ });
  $('inspectActive').onclick=()=>run(d,async()=>{
    const {host,folder}=options();
    const allowLoad=$('allowLoad').checked;
@@ -138,6 +155,12 @@ function installFiles(){
    const names=result.names.filter(n=>/\.dat$/i.test(n));
    $('inspectChoice').replaceChildren(...names.map(n=>new Option(n,n)));
    $('allowLoadRow').hidden=folder!=='flash';
+   $('backupRow').hidden=folder!=='flash';
+   $('backupState').textContent='';
+   $('backupUSB').hidden=result.versions[2]!=='2.2.30.4';
+   $('backupHint').textContent=$('backupUSB').hidden?
+     'USB save is limited to application 2.2.30.4. Older firmware may lose vectors on subsequent saves. Preserve original jobs before any update.':
+     'Separate action · saves the active job to a blank stick in the controller under a new name. Never loads a job. No FTP required.';
    $('jobReview').hidden=!names.length||!!result.error;
    status(d,$('jobReview').hidden?'No DAT jobs listed. Check storage.':'Select the original job to inspect it without FTP.');
    if(!$('jobReview').hidden)$('jobReview').scrollIntoView({block:'nearest'});

@@ -50,13 +50,26 @@ function numbers(reply,length){
 function active(reply,name){
   return /^0,-?\d+,/.test(reply)&&reply.split(',').slice(2).join(',')===name;
 }
-export async function inspectJob({host,folder,name,versions,allowLoad=false},port=12500){
+export function inspectJob(options,port=12500){
+  return visitJob(options,port);
+}
+
+// 990-561J D-42. Separate entry point so inspection can never request a write.
+export function backupUSB(options,target,port=12500){
+  ensure(/^LT[A-F0-9]{6}\.dat$/.test(target)&&typeof target==='string','Invalid backup filename.');
+  ensure(options.folder==='flash'&&!options.allowLoad,'Only an already active flash selection can be backed up.');
+  ensure(options.versions?.[2]==='2.2.30.4','USB backup requires verified application version 2.2.30.4. Earlier firmware has a reported save defect.');
+  return visitJob({...options,allowLoad:false},port,target);
+}
+
+async function visitJob({host,folder,name,versions,allowLoad=false},port,target){
   jobName(name);
   ensure(Array.isArray(versions)&&versions.length===3,'Check firmware & jobs first.');
   ensure(!allowLoad||folder==='flash','Only existing internal jobs may be loaded.');
   const report={format:'LaserTool LEC inspection',schema:1,created:new Date().toISOString(),
     folder,name,versions,units:'Controller field bits. Profile values are raw controller units.',
     control:'not requested',load:'not requested',objects:[],warnings:[],queries:[]};
+  if(target)report.backup={target,state:'not sent'};
   try{
     await session({host,folder},port,async ask=>{
       async function query(code){
@@ -100,6 +113,23 @@ export async function inspectJob({host,folder,name,versions,allowLoad=false},por
         }
         ensure(active(reply,name),'Active job could not be matched. Verify the selected job locally.');
         report.activeIndex=Number(reply.split(',')[1]);
+        if(target){
+          const list=async()=>{
+            const response=await ask(204);
+            ensure(response.startsWith('0,'),'Cannot verify USB job directory. Check the drive at the controller.');
+            return response.slice(2).split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+          };
+          ensure(!(await list()).includes(target.toLowerCase()),'USB filename already listed. No write requested.');
+          await idle();
+          ensure(await query(218)===reply,'Active job changed before backup.');
+          report.backup.state='unknown';
+          const result=await query('220,'+target);
+          ensure(result==='0','Controller did not acknowledge the save. Check the USB drive.');
+          report.backup.state='acknowledged';
+          ensure((await list()).includes(target.toLowerCase()),'Save acknowledged but file not listed. Check the drive.');
+          report.backup.state='listed';
+          return;
+        }
         // This is historical and can predate our session (manual D, GetLastError).
         report.lastServerError=await query(210);
         const count=await query(211);

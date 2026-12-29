@@ -12,7 +12,8 @@ export function inspectDAT(data,name){
  const u=p=>data.readUInt16LE(p),g=p=>data.readInt32LE(p);
  const label=(p,n)=>data.toString('latin1',p,p+n).replace(/\0+$/,'').replace(/[^ -~]/g,'?');
  try{
-   verify(data.length>=8&&['F00D','C0DE'].includes(report.signature),'Unknown header. Keep the original file for comparison.');
+   verify(data.length>=8&&['F00D','C0DE','FEED'].includes(report.signature),'Unknown header. Keep the original file for comparison.');
+   if(report.signature==='FEED')report.warnings.push('WinLase JOB container. Structural inspection only. LEC-1 compatibility unknown.');
    if(report.signature==='C0DE')report.warnings.push('C0DE variant. Structural inspection only.');
    const count=u(2),table=g(4);
    report.directory={count,table};
@@ -43,6 +44,8 @@ export function inspectDAT(data,name){
          item.doubles=Array.from({length:len/8},(_,k)=>data.readDoubleLE(b+k*8));
      }
    }
+   if(report.records.some(r=>r.type.split('.').at(-1)==='LECPolyline'))
+     report.warnings.push('LEC-1 2.2.30.4 skips LECPolyline records. Local preview can show geometry that the controller would omit.');
    report.trailingBytes=data.length-last;
  }catch(e){report.warnings.push(e.message)}
  try{

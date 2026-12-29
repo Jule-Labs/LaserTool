@@ -51,9 +51,9 @@ const lens = dialog(
  <section><h3 id="lensName"></h3><div id="lensMeta"></div>
  <p class="muted" id="lensHint"></p>
  <h3 id="lensProfile"></h3>
- <label>Offline writer<select id="datSchema"><option value="managed">Managed schema · full profiles</option><option value="compact">Compact · LaserTool 0.18</option></select></label>
+ <label>Offline writer<select id="datSchema"><option value="managed">Managed schema · full profiles</option><option value="compact">Compact · reduced settings</option></select></label>
  <label>Outline import and test export<select id="datUnits"><option value="world">Managed · 1,000 units/mm</option><option value="field">Experimental · lens bits/mm</option></select></label>
- <p class="muted">Calibration changes the experimental scale only. No optical warp, machine configuration or field resize. Managed exports contain synthetic defaults and disabled marking flags.</p>
+ <p class="muted">LEC-1 2.2.30.4 loads DAT coordinates unchanged. Check the lens KFactor against the controller before assuming a size. These settings affect offline files only. Marking flags stay disabled.</p>
  <button class="primary" id="ctbApply">Apply to DAT profile</button>
  </section>
 </div>`,
@@ -116,7 +116,7 @@ async function selectLens() {
     for (const [key, value] of [
       ['Table', grid.stem + ' · ' + grid.byteLength.toLocaleString() + ' bytes'],
       ['Aperture / focal length', grid.aperture + ' / ' + grid.focallength + ' mm'],
-      ['Calibration', grid.calfactor + ' bits/mm'],
+      ['Lens KFactor', grid.calfactor + ' bits/mm'],
       ['Nominal span', grid.nominalSpanMm.toFixed(2) + ' mm'],
       ['Peak grid displacement', grid.maxDeviationBits.toFixed(1) + ' bits'],
       ['SHA-256', grid.sha.slice(0, 16) + '…'],
@@ -201,12 +201,14 @@ const lab = dialog(
   'archiveDialog',
   'DAT inspector',
   `
-<div class="studioTools"><button id="datA" class="primary">Open DAT…</button><button id="datB" disabled>Compare with…</button><button id="datCopy" disabled>Save exact copy of A…</button><button id="datJson" disabled>Save report…</button></div>
+<div class="studioTools"><button id="datA" class="primary">Open DAT or JOB…</button><button id="datB" disabled>Compare with…</button><button id="datCopy" disabled>Save exact copy of A…</button><button id="datJson" disabled>Save report…</button></div>
 <div id="datFiles">Inspect local files without changing your study. Unknown properties remain intact in an exact copy.</div>
 <div class="studioTools" id="datFilters" hidden><select id="datRecords" aria-label="Object record"></select><input id="datFind" type="search" aria-label="Filter properties" placeholder="Find property or group"><label><input type="checkbox" id="diffOnly"> Differences</label></div>
 <div id="datRows" hidden><table><thead><tr><th>Property</th><th>A</th><th>B</th><th>Change</th></tr></thead><tbody id="datBody"></tbody></table></div>
-<div id="datPayload" hidden><div class="studioTools"><strong id="datKey"></strong><button id="datPrev">Previous</button><button id="datNext">Next</button></div><pre id="datBytes"></pre></div>
-<p class="muted">Objects match by position. Properties match by group, slot, name and occurrence. Select a value to inspect vector instructions or bytes. Reports can include job names and text.</p>`,
+<div id="datPayload" hidden><div class="studioTools"><strong id="datKey"></strong><button id="datPrev">Previous</button><button id="datNext">Next</button></div><div class="studioTools" id="datMeasure" hidden><span id="datSpan"></span>
+<label>Known width (mm) <input type="number" step="any" min="0" id="datWidth" style="width:7em"></label>
+<output for="datWidth" id="datEstimate"></output></div><pre id="datBytes"></pre></div>
+<p class="muted">Keep the original extension. LEC-1 2.2.30.4 can scale JOB and DAT differently. Objects match by position. Properties match by group, slot, name and occurrence. Select a value to inspect vector instructions or bytes. Reports can include job names and text.</p>`,
 );
 const inspect = (mode, args = {}) => call('dat-lab', { mode, ...args });
 let summary,
@@ -216,6 +218,7 @@ function render() {
   const term = $('datFind').value.toLowerCase(),
     body = $('datBody');
   body.replaceChildren();
+  payload = null;
   $('datPayload').hidden = true;
   for (const row of rows) {
     const key =
@@ -256,9 +259,29 @@ function render() {
   }
   $('datRows').scrollTop = 0;
 }
+function showSpan(span) {
+  $('datMeasure').hidden = !span;
+  if (!span) return;
+  const fmt = (n) => Number(n.toPrecision(7)).toString();
+  $('datSpan').textContent = 'Raw outline · ' + fmt(span.width) + ' × ' + fmt(span.height) + ' units';
+  const input = $('datWidth'), estimate = $('datEstimate');
+  input.value = '';
+  input.disabled = span.width === 0;
+  input.oninput = () => {
+    const mm = input.valueAsNumber, scale = span.width / mm;
+    estimate.textContent = input.disabled ? 'Vertical line only' :
+      mm > 0 && scale > 0 && Number.isFinite(scale)
+        ? 'Estimated ' + fmt(scale) + ' units/mm'
+        : 'Enter design width or circle diameter';
+  };
+  input.oninput();
+}
 async function details(delta) {
   const start = payload.start + delta;
-  const v = await inspect('detail', { ...payload, start });
+  const current = payload;
+  const v = await inspect('detail', { ...current, start });
+  if (payload !== current) return;
+  if (!delta) showSpan(v.span);
   payload.start = start;
   $('datKey').textContent =
     payload.side.toUpperCase() +
@@ -295,6 +318,7 @@ async function openFile(side) {
       f.name +
       ' · ' +
       f.magic +
+      (f.magic === 'FEED' ? ' (WinLase JOB · inspection only)' : '') +
       (f.magic === 'C0DE' ? ' (unconfirmed variant)' : '') +
       ' · ' +
       f.size.toLocaleString() +

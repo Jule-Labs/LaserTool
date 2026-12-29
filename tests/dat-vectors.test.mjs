@@ -47,6 +47,18 @@ test('Scaled Jump and Mark millimetres and Y-up bounds survive packed little-end
   assert.equal(encodeVectors(paths).length, 48);
 });
 
+test('LEC-1 corner codes are contextual, including horizontal and vertical paths', () => {
+  for (const lines of [[[[0,0],[1,1]]], [[[0,0],[0,2]]], [[[2,0],[0,0]]]]) {
+    const b = encodeVectors(lines, 1, true, 'lec1');
+    assert.equal(decodeVectors(b)[0].name, 'Set_Laser_Power');
+    const decoded = decodeVectors(b, true);
+    assert.deepEqual(decoded.slice(0,4).map(r=>r.name), ['BR_Left_Bottom','BR_Left_Top','BR_Right_Top','BR_Right_Bottom']);
+    assert.deepEqual(vectorPaths(decoded, 1, true), {lines, ignored:0});
+    b.writeFloatLE(5, 16);
+    assert.equal(decodeVectors(b, true)[0].name, 'Set_Laser_Power');
+  }
+});
+
 test('Field-bit scaling is explicit, finite and bounded on both write and import', () => {
   const paths = [
     [

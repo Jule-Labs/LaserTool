@@ -57,13 +57,20 @@ function check(condition, message) {
   if (!condition) throw Error(message);
 }
 
-export function decodeVectors(buffer) {
+export function decodeVectors(buffer, lecVector = false) {
   check(Buffer.isBuffer(buffer) && buffer.length % 12 === 0, 'Incomplete outline vector');
   check(buffer.length <= 10 * 1024 * 1024, 'Vector list exceeds DAT size limit');
   const records = [];
   for (let i = 0; i < buffer.length; i += 12) {
     const op = buffer.readFloatLE(i);
     records.push({ op, name: opcodeName(op), x: buffer.readFloatLE(i + 4), y: buffer.readFloatLE(i + 8) });
+  }
+  // Legacy LEC-1 vector bounds share opcode numbers with unrelated commands.
+  // Only identify the complete leading rectangle in a vector outline.
+  if (lecVector && records.length >= 4 && corners.every((_, i) => records[i].op === 32 + i)) {
+    const [a, b, c, d] = records;
+    if (a.x === b.x && b.y === c.y && c.x === d.x && d.y === a.y && a.x <= c.x && a.y <= c.y)
+      corners.forEach((name, i) => Object.assign(records[i], { name, bounds: true }));
   }
   return records;
 }
@@ -100,9 +107,9 @@ export function vectorPaths(vectors, scale = 1000, fieldUnits = false) {
     line = null;
   }
 
-  for (const { op, x, y } of vectors) {
+  for (const { op, x, y, bounds } of vectors) {
     check(Number.isInteger(op) && Number.isFinite(x) && Number.isFinite(y), 'Invalid vector triple');
-    if (op >= 1000 && op <= 1003) continue; // object bounds
+    if (bounds || (op >= 1000 && op <= 1003)) continue; // object bounds
     check(!ended || op === 9, 'Unexpected data after End_List');
     if (controls.has(op)) {
       ignored++;
@@ -184,10 +191,11 @@ export function encodeVectors(lines, scale = 1000, fieldUnits = false, withBound
   }
   if (withBounds) {
     offset = 0;
-    emit(1000, left, bottom);
-    emit(1001, left, top);
-    emit(1002, right, top);
-    emit(1003, right, bottom);
+    const first = withBounds === 'lec1' ? 32 : 1000;
+    emit(first, left, bottom);
+    emit(first + 1, left, top);
+    emit(first + 2, right, top);
+    emit(first + 3, right, bottom);
   }
   return bytes;
 }

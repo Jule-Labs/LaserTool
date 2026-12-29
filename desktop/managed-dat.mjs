@@ -39,6 +39,32 @@ function data(type, value) {
   return bytes;
 }
 
+// CE 2.2.30.4 silently ignores mismatched scalar widths. Studio values keep
+// their original types. The display colour byte order is an offline convention.
+export function isProfileFlag(group, name) {
+  return group === 'Profiles' && (name === 'PowerReset' || name === 'UseVariablePolydelay');
+}
+export function wireScalar(section, name, type, value) {
+  if (section === 'Profiles' && (name === 'MarkSpeed' || name === 'JumpSpeed') && !(value > 0))
+    throw Error('DAT ' + name + ' must be positive. Clear the override to use the offline default.');
+  if (isProfileFlag(section, name)) return data('uint32', value);
+  if (section === 'Job' && name === 'BackgroundColor') {
+    if (!/^#[a-f0-9]{6}$/i.test(value)) throw Error('Use #RRGGBB for the DAT job background colour');
+    return data('uint32', 0xff000000 + Number.parseInt(value.slice(1), 16));
+  }
+  return data(type, value);
+}
+
+export function vectorHeader(outline, fill) {
+  const props = [['UsePens', Buffer.of(0), '', 0], ['NativeOutlineList', vectors(outline), '', 0]];
+  if (fill != null) props.push(['NativeFillList', vectors(fill), '', 0]);
+  const identity = Buffer.alloc(48);
+  identity.writeDoubleLE(1, 0);
+  identity.writeDoubleLE(1, 24);
+  props.push(['AffineTransformArray', identity, '', 0]);
+  return props;
+}
+
 // Schema order in miyachi-fields is significant. Never serialize user key order.
 function scalarRow(section, values, slot = 0, names = Object.keys(fields[section])) {
   const group = section === 'Profiles' || section === 'MotorSettingsProfile' ? section : '';
@@ -46,7 +72,7 @@ function scalarRow(section, values, slot = 0, names = Object.keys(fields[section
     const key = section + '.' + name + (section === 'Profiles' ? '.' + slot : '');
     const type = fields[section][name];
     const value = values[key] ?? (type === 'utf16le' ? '' : 0);
-    return [name, data(type, value), group, slot];
+    return [name, wireScalar(section, name, type, value), group, slot];
   });
 }
 
@@ -70,7 +96,7 @@ function jobRecord(layout) {
     add('Locked', 'bool', layer.locked === true);
     for (const name of layerColors) add(name, 'utf16le', layer.color ?? '#000000');
   });
-  return ['LanmarkControls.LECJob', props];
+  return ['LECJob', props];
 }
 
 function vectors(bytes) {
@@ -80,19 +106,18 @@ function vectors(bytes) {
   return bytes;
 }
 
-function polylineRecord(object) {
+function vectorRecord(object) {
   const values = settings(object.values, false).miyachi ?? {};
   // The managed writer uses the regular reset delay for both properties.
   // Keep a separately supplied character delay when replaying study metadata.
   values['Object.MOTFCharResetJumpDelay'] ??= values['Object.MOTFResetJumpDelay'] ?? 0;
-  const props = [['NativeOutlineList', vectors(object.vectors), '', 0]];
-  if (object.fillVectors != null) props.push(['NativeFillList', vectors(object.fillVectors), '', 0]);
-
-  // A, B, C, D, Xo, Yo. Our coordinates already include layout transforms.
-  const identity = Buffer.alloc(48);
-  identity.writeDoubleLE(1, 0);
-  identity.writeDoubleLE(1, 24);
-  props.push(['AffineTransformArray', identity, '', 0]);
+  // The LEC-1 profile constructor supplies these speeds. Serializing missing
+  // speeds as zero instead leads to 0/0 during outline preparation.
+  for (let rank = 0; rank < 8; rank++) {
+    values['Profiles.MarkSpeed.' + rank] ??= 150;
+    values['Profiles.JumpSpeed.' + rank] ??= 500;
+  }
+  const props = vectorHeader(object.vectors, object.fillVectors);
 
   const mark = Object.keys(fields.Object).filter((k) => !['Notes', 'NumPasses', 'MarkPassMode'].includes(k));
   for (const row of scalarRow('Object', values, 0, mark)) {
@@ -116,7 +141,7 @@ function polylineRecord(object) {
   base('SkipCyclesOffset', 'int32', 0);
   base('Notes', 'utf16le', values['Object.Notes'] ?? '');
   base('Selected', 'bool', false);
-  return ['LanmarkControls.MarkerLib.NET.LECPolyline', props];
+  return ['LECVector', props];
 }
 
 export function managedRecords(layout, objects) {
@@ -129,5 +154,5 @@ export function managedRecords(layout, objects) {
   ) {
     throw Error('Expected at most 64 layers and 1–64 DAT polylines');
   }
-  return [jobRecord(layout), ...objects.map(polylineRecord)];
+  return [jobRecord(layout), ...objects.map(vectorRecord)];
 }

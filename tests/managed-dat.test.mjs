@@ -16,7 +16,7 @@ const get = (rows, key, slot = 0) => rows.find(([name, , , index]) => name === k
 
 test('Managed job scalars precede ranked, non-markable layers, without excluded layer names', () => {
   const [[type, props]] = managedRecords(layout, [outline]);
-  assert.equal(type, 'LanmarkControls.LECJob');
+  assert.equal(type, 'LECJob');
   assert.equal(props.length, 17 + 2 * 19);
   assert.deepEqual(names(props.slice(0, 17)), [
     'PortNum',
@@ -61,9 +61,10 @@ test('Geometry, motor record, eight pens, pass settings and disabled base fields
     'Object.MOTFResetJumpDelay': 23,
   };
   const [, [type, props]] = managedRecords(layout, [{ ...outline, values }]);
-  assert.equal(type, 'LanmarkControls.MarkerLib.NET.LECPolyline');
-  assert.equal(props.length, 272);
-  assert.deepEqual(names(props.slice(0, 6)), [
+  assert.equal(type, 'LECVector');
+  assert.equal(props.length, 273);
+  assert.deepEqual(names(props.slice(0, 7)), [
+    'UsePens',
     'NativeOutlineList',
     'AffineTransformArray',
     'Rotation',
@@ -79,14 +80,15 @@ test('Geometry, motor record, eight pens, pass settings and disabled base fields
   );
   assert.equal(get(props, 'MOTFCharResetJumpDelay').readInt32LE(), 23);
   assert.equal(get(props, 'AssignedAxis').toString('utf16le'), 'Z');
-  assert.ok(props.slice(43, 61).every(([, , group, rank]) => group === 'MotorSettingsProfile' && !rank));
+  assert.ok(props.slice(44, 62).every(([, , group, rank]) => group === 'MotorSettingsProfile' && !rank));
   for (let i = 0; i < 8; i++) {
-    const pens = props.slice(61 + 25 * i, 86 + 25 * i);
+    const pens = props.slice(62 + 25 * i, 87 + 25 * i);
     assert.ok(pens.every(([, , group, rank]) => group === 'Profiles' && rank === i));
     assert.equal(pens[0][0], 'MarkSpeed');
     assert.equal(pens.at(-1)[0], 'UseVariablePolydelay');
     assert.equal(get(props, 'LaserPower', i).readFloatLE(), i === 6 ? 4.5 : 0);
-    assert.equal(get(props, 'MarkSpeed', i).readDoubleLE(), i === 7 ? 7.25 : 0);
+    assert.equal(get(props, 'MarkSpeed', i).readDoubleLE(), i === 7 ? 7.25 : 150);
+    assert.equal(get(props, 'JumpSpeed', i).readDoubleLE(), 500);
   }
   assert.deepEqual(names(props.slice(-11)), [
     'NumPasses',
@@ -110,9 +112,9 @@ test('Geometry, motor record, eight pens, pass settings and disabled base fields
 test('Native fill is conditional, select flags cannot be supplied, and malformed inputs are rejected', () => {
   const fillVectors = Buffer.alloc(36);
   const [, [, props]] = managedRecords(layout, [{ ...outline, fillVectors }]);
-  assert.equal(props.length, 273);
-  assert.equal(props[1][0], 'NativeFillList');
-  assert.deepEqual(props[1][1], fillVectors);
+  assert.equal(props.length, 274);
+  assert.equal(props[2][0], 'NativeFillList');
+  assert.deepEqual(props[2][1], fillVectors);
   assert.deepEqual(get(props, 'MarkFill'), Buffer.of(0));
   for (const bad of [
     { vectors: Buffer.alloc(10) },
@@ -150,12 +152,12 @@ test('A managed polyline round-trips through the generic container and scaled ge
   const container = readContainer(bytes);
   assert.deepEqual(
     container.records.map((r) => r.properties.length),
-    [36, 272],
+    [36, 273],
   );
   assert.deepEqual(writeContainer(container), bytes);
-  const coords = container.records[1].properties[0].bytes;
+  const coords = container.records[1].properties.find(p => p.key === 'NativeOutlineList').bytes;
   assert.equal(coords.readFloatLE(4), -5900);
-  assert.equal(coords.readFloatLE(0), 1000);
+  assert.equal(coords.readFloatLE(0), 32);
   assert.equal(coords.readFloatLE(48), 0);
   assert.equal(coords.readFloatLE(64), 5900);
   const result = decodeDAT(bytes, options);

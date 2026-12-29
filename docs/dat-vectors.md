@@ -13,7 +13,8 @@ To distinguish the hypotheses, compare an unchanged reference job with a known p
 ## Geometry preview
 
 - 0 begins a new unmarked jump. 3–6 continue an absolute polyline. A jump with no subsequent segment adds no geometry.
-- 1000–1003 describe object bounds in left-bottom, left-top, right-top, right-bottom order with Y increasing upwards. The bounds are metadata. They add no marked segments.
+- In LECVector NativeOutlineList, LaserTool writes a leading rectangle with codes 32–35. Only the complete ordered rectangle at the beginning is treated as bounds. The LEC-1 2.2.30.4 bounds routine recovered these coordinates as integers. A control using 1000–1003 returned zero bounds in the same routine.
+- In legacy outlines, 1000–1003 describe object bounds in left-bottom, left-top, right-top, right-bottom order with Y increasing upwards. The bounds are metadata. They add no marked segments.
 - A 27 center followed by 28 (radius, side count) produces a closed regular polygon. A 27 center followed by 31 (turns, radial growth per radian) produces a sampled spiral with ten angular samples per turn. Both preview approximations are subject to point budgets.
 - Pen changes, timing and other supported controls contribute to the ignored count. A change to a control cannot move a vertex. End_List terminates geometry.
 - Unknown or ambiguous geometry, pixels, isolated firing spots, motor moves, malformed triples and incomplete shape pairs are unavailable in strict line import. Raw inspection remains independent.

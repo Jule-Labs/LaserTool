@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readContainer, writeContainer } from './dat-container.mjs';
 import { decodeVectors } from './dat-vectors.mjs';
+import { isProfileFlag } from './managed-dat.mjs';
 import { fields } from './ui/miyachi-fields.mjs';
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 const vector = (p) => ['NativeOutlineList', 'NativeFillList'].includes(p.key) && p.bytes.length % 12 === 0;
 const extra = {
   ObjectName: 'utf16le',
+  UsePens: 'bool',
   InternalEnable: 'bool',
   ExternalEnable: 'bool',
   MarkOutline: 'bool',
@@ -31,6 +33,9 @@ function display(p, index) {
   if (vector(p)) return b.length / 12 + ' vector triples';
   if (k === 'AffineTransformArray' && b.length === 48)
     return Array.from({ length: 6 }, (_, i) => b.readDoubleLE(i * 8)).join(', ');
+  if (isProfileFlag(p.group, k) && b.length === 4 && b.readUInt32LE() <= 1) return String(!!b.readUInt32LE());
+  if (!index && k === 'BackgroundColor' && b.length === 4 && b[3] === 255)
+    return '#' + b.readUInt32LE().toString(16).slice(2).toUpperCase();
   if (type === 'utf16le' && b.length % 2 === 0)
     return JSON.stringify(b.toString('utf16le', 0, 200)) + (b.length > 200 ? '…' : '');
   if (type === 'bool' && b.length === 1 && b[0] < 2) return String(!!b[0]);
@@ -56,6 +61,8 @@ function describe(p, i, index) {
 }
 export function archive(name, bytes) {
   const model = readContainer(bytes);
+  if (model.magic === 0xfeed)
+    return { name, model, sha: hash(bytes), size: bytes.length, original: Buffer.from(bytes) };
   if (!writeContainer(model).equals(bytes)) throw Error('DAT byte-preservation check failed');
   return { name, model, sha: hash(bytes), size: bytes.length };
 }
@@ -115,6 +122,46 @@ export function compare(a, b) {
     f && { name: f.name, size: f.size, sha: f.sha, magic: f.model.magic.toString(16).toUpperCase() };
   return { summary: { a: summary(a), b: summary(b), records }, rows };
 }
+// Limit work to the selected outline. Measure only explicit linear paths or
+// a single circle. Never interpret control operands or travel as coordinates.
+function outlineSpan(p, record) {
+  const b = p.bytes;
+  if (p.key !== 'NativeOutlineList' || !vector(p) || !b.length) return;
+  const native = record.type.split('.').at(-1) === 'LECVector';
+  const prefix = decodeVectors(b.subarray(0, 48), native);
+  let i = prefix[0]?.bounds ? 48 : 0;
+  let left = Infinity, bottom = Infinity, right = -Infinity, top = -Infinity;
+  let jump, marked = false, ended = false;
+  function include(x, y) {
+    left = Math.min(left, x);
+    bottom = Math.min(bottom, y);
+    right = Math.max(right, x);
+    top = Math.max(top, y);
+  }
+  for (; i < b.length; i += 12) {
+    const op = b.readFloatLE(i), x = b.readFloatLE(i + 4), y = b.readFloatLE(i + 8);
+    if (!Number.isFinite(x + y)) return;
+    if (op === 9) continue;
+    if (ended) return;
+    if (op === 8) ended = true;
+    else if (op === 0) jump = [x, y];
+    else if (op === 3 && jump) {
+      include(...jump);
+      include(x, y);
+      marked = true;
+    } else if (op === 27 && !marked && i + 24 <= b.length && b.readFloatLE(i + 12) === 28) {
+      const radius = b.readFloatLE(i + 16), steps = b.readFloatLE(i + 20);
+      if (!Number.isFinite(radius) || radius <= 0 || !Number.isInteger(steps) || steps < 3) return;
+      include(x - radius, y - radius);
+      include(x + radius, y + radius);
+      marked = true;
+      jump = null;
+      i += 12;
+    } else if (!(op >= 1000 && op <= 1003 && Number.isInteger(op))) return;
+  }
+  if (marked && (right > left || top > bottom)) return { width: right - left, height: top - bottom };
+}
+
 export function inspector() {
   let a, b, diff;
   return {
@@ -137,8 +184,14 @@ export function inspector() {
       if (!a) throw Error('Open a DAT first');
       if (mode === 'rows' && Number.isInteger(index)) return diff.rows[index];
       if (mode === 'report') return JSON.stringify({ ...diff.summary, properties: diff.rows }, null, 2);
-      if (mode === 'copy') return writeContainer(a.model);
-      const p = (side === 'b' ? b : a)?.model.records[index]?.properties[prop];
+      if (mode === 'extension') {
+        // The CE loader chooses scaling by extension, independent of the magic.
+        const suffix = /\.(job|dat)$/i.exec(a.name);
+        return suffix ? suffix[1].toLowerCase() : a.model.magic === 0xfeed ? 'job' : 'dat';
+      }
+      if (mode === 'copy') return a.original ? Buffer.from(a.original) : writeContainer(a.model);
+      const record = (side === 'b' ? b : a)?.model.records[index];
+      const p = record?.properties[prop];
       if (
         !p ||
         !Number.isInteger(index) ||
@@ -151,7 +204,7 @@ export function inspector() {
         step = vectors ? 12 : 16;
       const bytes = p.bytes.subarray(start * step, (start + 64) * step);
       const lines = vectors
-        ? decodeVectors(bytes).map(({ op, name, x, y }, i) => [start + i, op, name, x, y].join('   '))
+        ? decodeVectors(bytes, start === 0 && record.type.split('.').at(-1) === 'LECVector' && p.key === 'NativeOutlineList').map(({ op, name, x, y }, i) => [start + i, op, name, x, y].join('   '))
         : Array.from(
             { length: Math.ceil(bytes.length / 16) },
             (_, i) =>
@@ -162,7 +215,7 @@ export function inspector() {
                 .match(/../g)
                 .join(' '),
           );
-      return { lines, vector: vectors, total: Math.ceil(p.bytes.length / step) };
+      return { lines, span: start === 0 ? outlineSpan(p, record) : undefined, vector: vectors, total: Math.ceil(p.bytes.length / step) };
     },
   };
 }

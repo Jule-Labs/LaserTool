@@ -5,7 +5,7 @@ async function controllerFiles({action,payload,dialog,win,readBounded}){
   const {transfer,endpoint,jobName,maxJob}=await import('./lec-transfer.mjs');
   const {inspectDAT}=await import('./dat-report.mjs');
   if(action==='inspect-dat'){
-    const pick=await dialog.showOpenDialog(win,{title:'Inspect a DAT without importing',properties:['openFile'],filters:[{name:'LEC jobs',extensions:['dat']}]});
+    const pick=await dialog.showOpenDialog(win,{title:'Inspect DAT or JOB without importing',properties:['openFile'],filters:[{name:'LEC jobs',extensions:['dat','job']}]});
     if(pick.canceled||!pick.filePaths.length)return null;
     const file=pick.filePaths[0];
     return {report:inspectDAT(await readBounded(file,maxJob,true),path.basename(file))};

@@ -10,7 +10,7 @@ export function readContainer(data) {
     i = (p) => data.readInt32LE(p);
   const magic = u(0),
     count = u(2);
-  check([0xf00d, 0xc0de].includes(magic), 'Unrecognized DAT signature. Expected F00D or C0DE.');
+  check([0xf00d, 0xc0de, 0xfeed].includes(magic), 'Unrecognized DAT signature. Expected F00D, C0DE or FEED.');
   check(count >= 1 && count <= 512 && i(4) === 8);
   let cursor = 8 + 8 * count,
     budget = 65536;
@@ -28,6 +28,13 @@ export function readContainer(data) {
     check(table === start + 206 && (budget -= n) >= 0 && n <= 4096);
     cursor = table + n * 8;
     check(cursor <= end);
+    // WinLase 6 FEED samples reserve zero padding around the first record's properties.
+    const job = magic === 0xfeed && a === 0;
+    if (job) {
+      check(text(raw) === 'LECJob' && n > 0 && cursor < end);
+      if (i(table) === cursor + 8 && data.subarray(cursor, cursor + 8).every(v => !v)) cursor += 8;
+    }
+    const first = cursor;
     const properties = [];
     for (let j = 0; j < n; j++) {
       const header = i(table + j * 8),
@@ -50,6 +57,7 @@ export function readContainer(data) {
         bytes: data.subarray(offset, cursor),
       });
     }
+    if (job && end - cursor === first && data.subarray(cursor, end).every(v => !v)) cursor = end;
     check(cursor === end);
     records.push({ type: text(raw), raw, start, size, properties });
   }

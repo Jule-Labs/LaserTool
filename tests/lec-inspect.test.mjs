@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import {once} from 'node:events';
-import {inspectJob,inventory} from '../desktop/lec-inspect.mjs';
+import {backupUSB,inspectJob,inventory} from '../desktop/lec-inspect.mjs';
 const request={host:'127.0.0.1',folder:'flash',name:'Circle.dat',versions:['fpga','os','2.1']};
 async function fixture(patches={},options={}){
   const seen=[];
@@ -20,6 +20,7 @@ async function fixture(patches={},options={}){
   try{
     const port=server.address().port;
     if(options.inventory)return await inventory(request,port);
+    if(options.backup)return {seen,report:await backupUSB({...request,versions:['fpga','os','2.2.30.4']},'LT8F42D1.dat',port)};
     const report=await inspectJob({...request,...options},port);
     assert.ok(seen.every(c=>/^(43|203|204|209|214|5|2|4|3|218|210|211|105,0|103,0|104,0|116,0,0,[0-7]|205,Circle\.dat)$/.test(c)));
     return {seen,report};
@@ -62,4 +63,33 @@ test('retain raw unknown profiles and geometry without fabricating units',async(
   assert.equal(report.complete,false);assert.equal(report.objects[0].rect,null);
   assert.equal(report.objects[0].profiles[0].values,null);
   assert.equal(report.control,'released');
+});
+const backup=(patch={})=>fixture({43:'fpga,os,2.2.30.4',204:['0,','0,lt8f42d1.DAT'],'220,LT8F42D1.dat':'0',...patch},{backup:true});
+test('USB save scopes command 220 to active job, checks directory and releases',async()=>{
+  const {seen,report}=await backup();
+  assert.equal(report.backup.state,'listed');
+  assert.equal(report.control,'released');
+  assert.deepEqual(seen,['43','203','209','214','5','2','4','209','214','218','204','209','214','218','220,LT8F42D1.dat','204','3']);
+  assert.throws(()=>backupUSB(request,'LT8F42D1.dat'),/version/);
+  assert.throws(()=>backupUSB(request,'../x.dat'),/filename/);
+  assert.throws(()=>backupUSB({...request,allowLoad:true},'LT8F42D1.dat'),/active/);
+});
+test('no USB write for collisions, missing drive, inactive, changed or busy jobs',async()=>{
+  for(const p of [{204:'0,lt8f42d1.DAT'},{204:'NoDrive'},{204:'0'},{218:'109'},
+    {218:['0,1,Circle.dat','0,2,Circle.dat']},{209:['1','1','Busy']}]){
+    const {seen,report}=await backup(p);
+    assert.ok(report.error);
+    assert.equal(report.backup.state,'not sent');
+    assert.ok(!seen.some(c=>/^(205|220)/.test(c)));
+    assert.equal(seen.at(-1),'3');
+  }
+});
+test('lost reply, absent output and release errors never retry a USB save',async()=>{
+  for(const [patch,state] of [[{'220,LT8F42D1.dat':'drop'},'unknown'],[{204:'0,'},'acknowledged'],[{3:'1'},'listed']]){
+    const {seen,report}=await backup(patch);
+    assert.ok(report.error);
+    assert.equal(report.backup.state,state);
+    assert.equal(seen.filter(c=>c.startsWith('220')).length,1);
+    if(state!=='acknowledged')assert.equal(report.control,'unconfirmed');
+  }
 });
