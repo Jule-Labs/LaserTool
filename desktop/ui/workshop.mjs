@@ -115,7 +115,7 @@ export function workshop(actions){
    groups.push({primary,names})
    ribbon.append(split)
  }
- popup('Modify',[['Transform…','openTransformDialog'],['Arrange and nest…','openArrangeDialog'],['Group','group'],['Ungroup','ungroup'],['Copy','copyParts'],['Paste','pasteParts'],['Duplicate','duplicate'],['Delete','deleteParts'],['Select all','selectAll'],['Clear selection','clearSelection'],['More tools…','drawMenu']],ribbon)
+ popup('Modify',[['Transform…','openTransformDialog'],['Register selection…','registerSelection'],['Arrange and nest…','openArrangeDialog'],['Group','group'],['Ungroup','ungroup'],['Copy','copyParts'],['Paste','pasteParts'],['Duplicate','duplicate'],['Delete','deleteParts'],['Select all','selectAll'],['Clear selection','clearSelection'],['More tools…','drawMenu']],ribbon)
  ribbon.append($('drawMenu'))
  $('drawMenu').textContent='⌕'
  $('drawMenu').title='Search tools (⌘K)'

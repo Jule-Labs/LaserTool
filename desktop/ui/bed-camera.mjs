@@ -26,7 +26,7 @@ function showMarkers(image,tags){
  overlay.hidden=false
 }
 export function installBedCamera({fit,draw,canvas,ready,absolute,setAbsolute,place}){
- let key='',model=null,photo=null,placing=false,timeout
+ let key='',model=null,photo=null,captured=0,placing=false,timeout
  const note=(s,bad=false)=>{result.textContent=s;result.dataset.error=String(bad)}
  const report=()=>model.count+'/16 tags · Check RMS '+model.rms.toFixed(2)+' mm · Worst '+model.max.toFixed(2)+' mm'
  function hideMarkers(){clearTimeout(timeout);overlay.hidden=true}
@@ -100,7 +100,7 @@ export function installBedCamera({fit,draw,canvas,ready,absolute,setAbsolute,pla
    rectify(image,model,out);g.putImageData(out,0,0)
    if(!absolute())setAbsolute()
    if(!absolute())throw Error('Unable to apply absolute bed placement.')
-   photo=c
+   photo=c;captured=Date.now()
    $('photoTime').textContent='Snapshot '+new Date().toLocaleTimeString()
    tools.hidden=false
    check.checked=false
@@ -129,7 +129,7 @@ export function installBedCamera({fit,draw,canvas,ready,absolute,setAbsolute,pla
   try{place(e)}catch(error){$('photoTime').textContent=error.message}
  },true)
  dialog.addEventListener('close',()=>{hideMarkers();check.checked=false})
- return {clear,paint(ctx,origin,scale,placement){
+ return {clear,snapshot:()=>({photo,captured}),paint(ctx,origin,scale,placement){
   if(!photo)return
   tools.hidden=placement!=='bed'
   if(tools.hidden){mode(false);return}

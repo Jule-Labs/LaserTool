@@ -1,3 +1,4 @@
+import {installRegistration} from './registration.mjs'
 import {installBedCamera} from './bed-camera.mjs'
 import {workshop} from './workshop.mjs';
 import {drawing} from './drawing.mjs';
@@ -524,6 +525,33 @@ const drawingAPI={canvas,ctx,draw,refresh,edit,selection,paths,bounds,bed,zoom,p
  exportSVG:async()=>{try{const file=await window.laserTool.study('export-artwork',layout);if(file)$('placementStatus').textContent='Exported '+file}catch(e){showError(e)}}
 };
 studio=drawing(drawingAPI);
+const registerButton=document.createElement('button')
+registerButton.id='registerSelection';registerButton.hidden=true
+document.body.append(registerButton)
+const openRegistration=installRegistration({
+ context(){
+  const groups=selection()
+  if(!imported||fileBusy||labActive||!$('usbStop').disabled)throw Error('Finish the current task and disconnect USB before alignment.')
+  if(!groups.length||!groups.every(editable))throw Error('Select unlocked artwork to register.')
+  const lines=groups.flatMap(g=>paths(g).map(({points,path})=>path.closed?[...points,points[0]]:points))
+  return {lines,groups,layout,doc,bounds:bounds(groups),...bed,...bedCamera.snapshot(),machine:$('machineChoice').value,relative:layout.placement.mode!=='bed'}
+ },
+ apply(s,t){
+  const current=selection()
+  if(s.layout!==layout||s.doc!==doc||s.photo!==bedCamera.snapshot().photo||s.machine!==$('machineChoice').value||
+    s.width!==bed.width||s.height!==bed.height||!imported||fileBusy||labActive||!$('usbStop').disabled||
+    current.length!==s.groups.length||current.some((g,i)=>g!==s.groups[i]||!editable(g)))throw Error('Setup changed. Reopen registration.')
+  edit(()=>{
+   rotateGroups(current,t.degrees,{x:0,y:0})
+   translate(current,t.dx,t.dy)
+   if(outsideBed(bounds(current),bed))throw Error('Registration exceeds bed bounds.')
+   layout.placement.mode='bed'
+  })
+  if($('artworkError').textContent)throw Error($('artworkError').textContent)
+  fit()
+ }
+})
+registerButton.onclick=()=>{try{openRegistration()}catch(e){showError(e);$('placementStatus').textContent=e.message}}
 tree=workshop({...drawingAPI,choose(i,additive){
   if(!editable(layout.groups[i])||drawingAPI.blocked())return;
   if(!additive)selected.clear();

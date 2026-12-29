@@ -41,3 +41,13 @@ Use **Preview → Compare linear G-code with Preview** to generate the current l
 ## Inspect a relief before slicing
 
 Open **Relief CAM → Inspect cross-section** and choose X or Y. Slide across the perpendicular axis to compare the requested profile with each planned step. Coordinates refer to the unplaced relief, measured from its lower left. The zero line represents unremoved stock. For a measured recipe the teal line uses the observed means in µm. Otherwise the vertical axis counts passes. Gray gaps indicate transparent pixels or missing top samples. A continuous profile cannot rule out hidden cavities. The plot predicts neither optical spot size nor actual cut depth.
+
+## Align a workpiece in 0.27 alpha 2
+
+Select the artwork and open **Modify → Register selection** while disconnected. A, B and C initially correspond to the lower left, lower right and upper left corners of the selection bounds. Replace these with actual drawing coordinates for three identifiable marks. Use a long baseline and keep C well away from line AB.
+
+Enter the corresponding bed measurements or click A, B and C on a calibrated snapshot taken at workpiece height. Focus a bed coordinate to pick that mark again. The snapshot expires for registration after five minutes. Recapture immediately if anything moves. The app cannot detect physical movement. For manual entry without a snapshot, clear the photo first.
+
+LaserTool aligns the midpoints and direction of AB without resizing. C checks the result independently. All three residuals must meet the chosen tolerance. The tolerance does not measure camera accuracy. Confirm the whole-study switch to absolute placement if prompted. Apply moves only the selection and supports Undo. Review the entire job, including stock and kerf, before output.
+
+Named fixtures are stored locally by machine choice and bed dimensions. Loading one restores drawing coordinates only. Always remeasure the workpiece.

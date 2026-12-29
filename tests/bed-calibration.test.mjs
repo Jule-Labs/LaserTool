@@ -51,3 +51,17 @@ test('vector outputs',()=>{
  assert.match(svg(),/400mm.*415mm/)
  assert.equal(tiles().match(/\/Type \/Page /g).length,4)
 })
+
+import {register} from '../desktop/ui/registration.mjs'
+test('Registration preserves size and holds C out of the fit',()=>{
+ const marks=[[10,10,90,20],[40,10,90,50],[10,40,60.1,20]]
+ const r=register(marks,.2)
+ assert.equal(r.degrees,90)
+ assert.deepEqual(r.map(10,40),[60,20])
+ assert.ok(r.ok)
+ assert.ok(!register(marks,.05).ok)
+ assert.throws(()=>register([...marks.slice(0,2),[10,40,120,20]],.2),/orientation/)
+ assert.throws(()=>register([...marks.slice(0,2),[20,10,90,30]],.2),/Spread/)
+ assert.throws(()=>register([marks[0],marks[0],marks[2]],.2),/Spread/)
+ assert.ok(!register([marks[0],[40,10,90,55],marks[2]],.2).ok)
+})
