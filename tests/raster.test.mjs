@@ -87,3 +87,31 @@ test('Mixed file requires explicit image output, valid placement, profile and st
  assert.equal(code.match(/^M2$/gm).length,1)
  assert.throws(()=>combineProgram(r,'M5 S0\nG21 G90 G94 G17\nG91\nM5 S0\n'))
 })
+
+import {scanTimeline,scanAt} from '../desktop/ui/scan-playback.mjs'
+test('Mixed playback follows audited scan endpoints, shifts, links and reverse power',()=>{
+ const {scanRows,seconds}=planRaster(job,field,true)
+ const track=scanTimeline(job,scanRows,{x:20,y:12})
+ const at=t=>scanAt(track,t,job,job.pixels)
+ assert.equal(track.moves.length,4)
+ assert.ok(track.total>seconds)
+ assert.equal(at(0).x,8)
+ assert.equal(at(0).overscan,true)
+ assert.equal(at(.125).power,100)
+ assert.equal(at(.225).power,0)
+ assert.equal(at(.4).travel,true)
+ const back=track.moves[2].start
+ assert.equal(at(back).x,16.3)
+ assert.equal(at(back+.125).power,25)
+ assert.equal(at(back+.275).power,100)
+ assert.equal(at(track.total-.01).travel,true)
+ assert.equal(at(track.total),null)
+})
+test('Skipped rows preserve physical direction and exact nominal scan duration',()=>{
+ const blank={...job,pixels:Uint8Array.of(0,0,0,0,255,255,255,255)}
+ const plan=planRaster(blank,field,true)
+ assert.deepEqual(plan.scanRows,[1])
+ const track=scanTimeline(blank,plan.scanRows)
+ assert.equal(track.total,plan.seconds)
+ assert.deepEqual(track.moves[0].a,{x:16.3,y:10.5})
+})

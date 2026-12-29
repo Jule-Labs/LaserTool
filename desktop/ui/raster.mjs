@@ -73,6 +73,7 @@ export function planRaster(input,field,emit=false){
  const code=['(LaserTool raster - experimental file only)','(GRBL 1.1 M4 laser mode $32=1 $30=1000 $31=0)','(Absolute G54 mm - clears G92 and tool offset - verify starting travel)','M5 S0','M9','G21 G90 G94 G17','G54','G92.1','G49']
  if(c.air)code.push('M8')
  const fmt=x=>String(+x.toFixed(6))
+ const scanRows=[]
  let scans=0,blocks=0,marked=0
  for(let row=0;row<rows;row++){
   const reverse=c.bidirectional&&row%2===1,sign=reverse?-1:1
@@ -81,6 +82,7 @@ export function planRaster(input,field,emit=false){
   let first=0
   while(first<cols&&!value(first))first++
   if(first===cols)continue
+  scanRows.push(row)
   scans++
   if(emit){
    code.push('M5 S0','G0 X'+fmt(origin-sign*c.overscan)+' Y'+fmt(y),'M4 S0','F'+fmt(c.speed))
@@ -99,7 +101,7 @@ export function planRaster(input,field,emit=false){
  code.push('M5 S0','M9','M2','')
  const output=emit?code.join('\n'):null
  const audit=emit?auditRaster(input,output):null
- return {scans,blocks,marked,left,right,seconds:60*scans*(c.width+2*c.overscan)/c.speed,code:output,audit}
+ return {scanRows,scans,blocks,marked,left,right,seconds:60*scans*(c.width+2*c.overscan)/c.speed,code:output,audit}
 }
 
 // For each speed, draw a forward-only group and a second alternating group.

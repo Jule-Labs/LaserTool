@@ -1,5 +1,5 @@
 import {renderOrder} from './release-order.mjs';
-import {paintImage} from './study-image.mjs'
+import {scanPlayback} from './scan-playback.mjs'
 import {timeline,timingView} from './timing.mjs';
 import {renderCapabilities} from './job-review.mjs';
 import {arcSummary} from './arc-export.mjs';
@@ -8,7 +8,7 @@ import {diagnosticView,drawDiagnostic,hasDiagnosticLocation} from './diagnostics
 export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile) {
   const $=id=>document.getElementById(id), canvas=$('previewCanvas'),ctx=canvas.getContext('2d');
   const timing=timingView(draw);
-  let focus=null;
+  let focus=null,scan=null;
   let result=null,revision=0,frame=null,segments=[],total=0,bounds=null,allBounds=null,jobBounds=null,zoom=1,pan={x:0,y:0},drag=null;
   function stop(){if(frame!==null)cancelAnimationFrame(frame);frame=null;$('playPreview').textContent='Play';}
   function explainBlocker(d){
@@ -33,7 +33,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
       box.append(button)
     }
   }
-  function invalidate(){explainBlocker(null);$('releaseOrder').hidden=true;$('releaseOrder').replaceChildren();$('auditLinear').hidden=true;$('auditResult').textContent='';timing.reset();$('capabilityReport').hidden=true;$('capabilityReport').replaceChildren();$('previewArcs').checked=false;clearFocus();revision++;stop();result=null;segments=[];$('previewDialog').close();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent='Preview needs rebuilding after edits.';$('previewDiagnostics').replaceChildren();}
+  function invalidate(){scan=null;explainBlocker(null);$('releaseOrder').hidden=true;$('releaseOrder').replaceChildren();$('auditLinear').hidden=true;$('auditResult').textContent='';timing.reset();$('capabilityReport').hidden=true;$('capabilityReport').replaceChildren();$('previewArcs').checked=false;clearFocus();revision++;stop();result=null;segments=[];$('previewDialog').close();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent='Preview needs rebuilding after edits.';$('previewDiagnostics').replaceChildren();}
   function draw(){
     if(!result||!bounds||!$('previewDialog').open)return;
     const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -41,9 +41,10 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
     const screen=p=>({x:w/2+pan.x+(p.x-(bounds.minX+bounds.maxX)/2)*scale,y:h/2+pan.y-(p.y-(bounds.minY+bounds.maxY)/2)*scale});
     const corner=screen({x:0,y:bed.height});ctx.strokeStyle='#365044';ctx.lineWidth=1;ctx.strokeRect(corner.x,corner.y,bed.width*scale,bed.height*scale);
     if(result.stockOutline?.length){ctx.strokeStyle='#d8bd78';ctx.setLineDash([6,4]);ctx.beginPath();result.stockOutline.forEach((p,i)=>{const q=screen(p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});ctx.stroke();ctx.setLineDash([]);}
-    if(result.imageSummary)paintImage(ctx,screen,getLayout().image)
-    const progress=Number($('previewProgress').value)/1000,target=total*progress;
-    let position=null,active=null;
+
+    const progress=Number($('previewProgress').value)/1000,elapsed=total*progress,target=elapsed-(scan?.total||0)
+    const head=$('showPlanned').checked&&scan?.paint(ctx,screen,elapsed,$('showTravel').checked)
+    let position=head?screen(head):null,active=null;
     for(const s of segments){
       const a=screen(s.a),b=screen(s.b);const done=target>=s.end;const partial=!done&&target>s.start;
       const visible=$('showPlanned').checked&&(s.tab||!s.travel||$('showTravel').checked);
@@ -80,7 +81,10 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
       ctx.restore();
     }
     if(focus)drawDiagnostic(ctx,screen,focus);
-    $('previewPosition').textContent=`${Math.round(progress*100)}%${active?` · ${active.cooling?'Cooling '+Math.ceil(active.end-target)+' s'+(active.cooling.air?' · air on':''):active.tab?'Holding tab · beam off':active.sweep?'Air sweep':active.travel?'transfer':active.name+' · pass '+active.pass}${active.run?' · program '+active.run+' · layer run '+active.cycle:''}`:''}`;
+    if(head){
+      const what=head.travel?'Transfer':('Row '+(head.row+1)+(head.reverse?' ←':' →')+(head.overscan?' overscan':''))
+      $('previewPosition').textContent=what+' · '+(head.power?'S'+head.power:'beam off')+' · '+elapsed.toFixed(2)+' s'
+    }else $('previewPosition').textContent=`${Math.round(progress*100)}%${active?` · ${active.cooling?'Cooling '+Math.ceil(active.end-target)+' s'+(active.cooling.air?' · air on':''):active.tab?'Holding tab · beam off':active.sweep?'Air sweep':active.travel?'transfer':active.name+' · pass '+active.pass}${active.run?' · program '+active.run+' · layer run '+active.cycle:''}`:''}`;
   }
   function prepare(){
     segments=[];total=0;bounds={minX:0,minY:0,maxX:bed.width,maxY:bed.height};jobBounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};zoom=1;pan={x:0,y:0};
@@ -94,7 +98,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
       $('previewFocus').hidden=false
       $('previewFocusText').textContent=label+' · Gold outlines, pink starts. Timeline near cut completion.'
       const end=segments.find(s=>s.id===index+'.'+(lines[0].length-1))?.end
-      $('previewProgress').value=total&&end?Math.ceil(1000*end/total):1000
+      $('previewProgress').value=total&&end?1000*(end+(scan?.total||0))/total:1000
       $('previewDialog').showModal()
       const box={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity}
       for(const line of lines)for(const {x,y} of line){
@@ -104,9 +108,27 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
       fitView(box)
     })
     timing.load(schedule,result.id,result.rehearsalAllowed);
+    $('scanSeek').hidden=$('vectorJump').hidden=!result.imageSummary
     if(result.imageSummary){
-      const {height,config:{x,y,width}}=getLayout().image
-      jobBounds={minX:x,minY:y,maxX:x+width,maxY:y+height}
+      const image=getLayout().image
+      const {height,config:{y}}=image
+      const {rows,left,right}=result.imageSummary
+      scan=scanPlayback(image,rows,result.paths[0]?.points[0],result.paths[0]?.travelFeed||3000)
+      total+=scan.total
+      jobBounds={minX:left,minY:y,maxX:right,maxY:y+height}
+      const seek=$('scanNumber')
+      seek.value='';seek.max=rows.length;seek.placeholder='1–'+rows.length
+      seek.onchange=()=>{
+        if(!seek.value||!seek.checkValidity()){seek.reportValidity();return}
+        stop()
+        $('previewProgress').value=1000*scan.starts[seek.valueAsNumber-1]/total+1e-10
+        draw()
+      }
+      $('vectorJump').onclick=()=>{
+        stop()
+        $('previewProgress').value=Math.min(1000,1000*scan.total/total+1e-8)
+        draw()
+      }
     }
     for(const path of result.paths)for(const point of path.points){
       for(const box of [jobBounds,bounds]){
@@ -139,7 +161,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
         $('loadLab').disabled=$('loadFrame').disabled=$('exportPlan').disabled=true
         $('auditLinear').hidden=true
         $('previewSummary').textContent='Image first · '+scans+' scans · '+seconds.toFixed(1)+' s at feed. Vectors next · '+$('previewSummary').textContent.replace('Rehearsal available.','GRBL file only.')
-        $('previewIdentity').textContent='Image first · static overlay. Playback and timing show the vector stage only. '+$('previewIdentity').textContent
+        $('previewIdentity').textContent='Image first · '+total.toFixed(1)+' s combined nominal, including estimated links. Bounds table, frame and revisit analysis cover vectors only. '+$('previewIdentity').textContent
       }
     }catch(error){clearFocus();result=null;$('previewDiagnostics').replaceChildren();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent=error.message;}
     finally{clearInterval(timer);$('cancelPreview').hidden=true;setBusy(false);}

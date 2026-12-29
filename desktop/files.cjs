@@ -470,7 +470,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const image=await mixed(layout);
         const result=await worker(action==='audit-linear'?'--audit-linear':'--preview',{sources:active.sources,layout,field:await machine()});
         if(image){
-          result.imageSummary={scans:image.scans,seconds:image.seconds,marked:image.marked};
+          result.imageSummary={rows:image.scanRows,left:image.left,right:image.right,scans:image.scans,seconds:image.seconds,marked:image.marked};
           result.id=require('node:crypto').createHash('sha256').update(result.id).update(JSON.stringify(layout.image)).digest('hex');
         }
         return result;
