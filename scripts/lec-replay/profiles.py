@@ -44,7 +44,7 @@ rows = subprocess.check_output(
 ).splitlines()
 digest = hashlib.sha256(b"\n".join(rows)).hexdigest()
 check(
-    digest == "95f919d38f513e1ac561f1ea549bf1efd46d535165238a9754842f6bb548df82",
+    digest == "9424d8f02dcdf75c5e75b19ba8bc0d1bfac20ad6c128aa1b3a7b646e7bc42d5d",
     "unexpected profile inputs",
 )
 

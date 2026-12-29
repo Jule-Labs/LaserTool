@@ -53,7 +53,8 @@ export function encodeDAT(doc, layout, compiled, field, options = {}) {
           ...['InternalEnable', 'ExternalEnable', 'MarkOutline', 'MarkFill'].map((n) => [n, Buffer.alloc(1)]),
           ...vectorHeader(vectors),
           // An omitted power inherits a nonzero value from the CE constructor.
-          ...properties({ ...zeroPower, ...values }, false),
+          // Match the managed zero threshold instead of inheriting the CE short-jump default.
+          ...properties({ ...zeroPower, ...values, 'Profiles.VariJumpLength.0': values['Profiles.VariJumpLength.0'] ?? 0 }, false),
         ],
       ]);
     }
