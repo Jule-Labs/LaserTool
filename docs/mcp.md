@@ -29,3 +29,12 @@ Omit both workspace arguments for an isolated in-memory session. Each process st
 6. In workspace mode, **save_study** writes a new .ltstudy and **open_study** accepts v3–14 studies or SVG/DXF files. **export_job** writes SVG artwork, linear JSON plans or experimental GRBL .nc files. G-code requires the current planId from preview_job and a passing plan. Optional arcs change the emitted geometry and are outside the linear audit. Existing compatible mixed studies use the raster check at export. Review all output independently.
 
 The server accepts requests up to 1 MiB, serializes operations and never replays requests. It implements initialize, ping, tools/list and tools/call. No dependency installation is needed beyond the normal LaserTool build.
+
+### Connect to a running desktop window
+
+1. Open a study in the new version of LaserTool. Choose **Setup → Local MCP access**. Select **Read only** or **Read and edit**, then **Apply access**. A footer badge shows the active mode.
+2. Start the server from your MCP client using the same command as above with args `["/path/to/LaserTool/desktop/mcp.mjs", "--desktop"]`. Start it after granting access. Desktop and headless are separate sessions. Reconnect after changing the mode or restarting LaserTool.
+3. Inspect the active study. Changes made through the edit tools are visible on the canvas, invalidate previous plans and participate in Undo and recovery. If your client gets a conflict, inspect again. Close dialogs, finish drawing and disconnect USB before making changes.
+4. Click the footer badge and choose **Off → Apply access** when finished. Quitting or reloading the window also disables access. Previously connected clients cannot reuse a revoked session.
+
+Desktop mode exposes no file actions. Use the normal Save command to retain changes. Access applies to every study opened in this window while enabled. The local client uses a Unix socket or Windows named pipe and a temporary session record in the user's home folder. Any process with access to that account can use the enabled mode. Only enable it for a trusted local environment. The client never connects to a controller. Review edits before using any normal desktop output controls.

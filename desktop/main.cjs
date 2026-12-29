@@ -106,6 +106,7 @@ app.whenReady().then(() => {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
   require('./usb.cjs')(ipcMain,window,page,backendPath(),powerMonitor);
+  require('./mcp-pipe.cjs').install(ipcMain,window,page);
   require('./menu.cjs')(window);
   const fileHooks=installFiles(ipcMain, () => window, page, backendPath(), lab);fileHooks();
   window.on('close',()=>lifecycle.event('window'));

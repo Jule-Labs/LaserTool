@@ -6,6 +6,11 @@ contextBridge.exposeInMainWorld('laserTool', {
   onUSB:callback=>ipcRenderer.on('usb-line',(_event,line)=>callback(line)),
   lab:(action,payload)=>invoke('lab',action,payload),
   onCommand:callback=>{ipcRenderer.on('workshop-command',(_event,id)=>callback(id))},
+  mcpAccess:mode=>invoke('mcp-access',mode),
+  onMCP:callback=>{ipcRenderer.on('mcp-tool',async(_e,msg)=>{
+    try{ipcRenderer.send('mcp-result',{key:msg.key,value:await callback(msg)})}
+    catch(e){ipcRenderer.send('mcp-result',{key:msg.key,error:String(e.message||e).slice(0,2000)})}
+  })},
   heartbeat:()=>ipcRenderer.send('ui-heartbeat'),
   host:()=>invoke('host'),
   onHostLifecycle:callback=>ipcRenderer.on('host-lifecycle',(_event,value)=>callback(value)),

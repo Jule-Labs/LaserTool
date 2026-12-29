@@ -1085,5 +1085,5 @@ export function drawing(api) {
   );
   status();
   hint(tools.Select[2]);
-  return { paint, status, reset: () => activate('Select'), cancel };
+  return { paint, status, busy:()=>!!(gesture||draft.length||ghost.length), reset: () => activate('Select'), cancel };
 }

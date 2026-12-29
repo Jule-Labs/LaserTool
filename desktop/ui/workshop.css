@@ -163,3 +163,5 @@ header{height:50px;min-height:50px;padding:0 16px;gap:14px;flex-wrap:nowrap}
 #sectionCursor{width:95%}
 #fontCoverage{font-size:12px;overflow-wrap:anywhere}
 #fontCoverage button{margin:4px;padding:4px 8px}
+#mcpDialog{width:min(480px,95vw)}
+#mcpBadge{font-size:11px;line-height:1.2;padding:2px 8px;color:#ffe09e;border-color:#967344}

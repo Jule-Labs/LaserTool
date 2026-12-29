@@ -1,5 +1,6 @@
 // Local stdio server. No serial, network controller, arbitrary process or auto-run tools.
 import {createHash,randomUUID} from 'node:crypto'
+import {client} from './mcp-pipe.cjs'
 import {once} from 'node:events'
 import {constants} from 'node:fs'
 import {open,realpath,stat,lstat} from 'node:fs/promises'
@@ -169,6 +170,11 @@ export async function serve(session,input=process.stdin,output=process.stdout){
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const args=process.argv.slice(2)
- if(args.length&&!(args.length===2&&args[0]==='--workspace'))throw Error('Usage: node desktop/mcp.mjs [--workspace DIR]')
- await serve(await headless(args[1]))
+ if(args.length===1&&args[0]==='--desktop'){
+  const session=client()
+  await serve({call:session.call,list:()=>tools(session.mode)})
+ }else{
+  if(args.length&&!(args.length===2&&args[0]==='--workspace'))throw Error('Usage: node desktop/mcp.mjs [--desktop | --workspace DIR]')
+  await serve(await headless(args[1]))
+ }
 }

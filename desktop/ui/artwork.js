@@ -1,3 +1,4 @@
+import {installMCP} from './mcp-editor.mjs'
 import {paintImage} from './study-image.mjs'
 import {installVariants} from './variants.mjs'
 import {installLightBurn} from './lightburn.mjs'
@@ -624,5 +625,22 @@ bedCamera=installBedCamera({fit,draw,canvas,ready:()=>usbMachine&&bed.width===40
   if(b.minX+dx<0||b.minY+dy<0||b.maxX+dx>bed.width||b.maxY+dy>bed.height)throw Error('Choose a position inside the bed.')
   edit(()=>translate(groups,dx,dy))
  }})
+installMCP(()=>{
+ if(!imported||!reviewedProfile||fileBusy||labActive||drag||!$('usbStop').disabled||document.querySelector('dialog[open]'))
+  throw Error('Finish the current task, close dialogs and disconnect USB first.')
+ return {doc,layout,profile:reviewedProfile}
+},(next,action,args)=>{
+ if(studio?.busy()||document.activeElement?.matches('input,textarea,select,[contenteditable=true]'))
+  throw Error('Finish editing on the canvas first.')
+ edit(()=>{
+  layout=next.layout
+  if(action==='add_layer')activeLayerId=next.ids[0]
+  else if(args.layer)activeLayerId=args.layer
+  selected=new Set(layout.groups.flatMap((g,i)=>next.ids.includes(g.id)?[i]:[]))
+ })
+ if($('artworkError').textContent)throw Error($('artworkError').textContent)
+ if(next.ids.length&&action!=='add_layer')fitAll()
+ $('placementStatus').textContent='MCP · '+action+' · Undo available'
+})
 refresh(); fit();
 })();

@@ -119,7 +119,7 @@ Keep the sender, controller interrogation and live camera in LaserTool. CamCraft
 
 - [x] Read project, machine field, layer settings, geometry and plan diagnostics. Use revision checks and bounded results.
 - [x] Headless stdio session with editable vector drawing, typography, transforms, shelf packing, operations, tabs, kerf, cooling, offline planning, linear audit and non-overwriting study and job exports.
-- [ ] Opt-in desktop session with separate read and edit access, visible feedback, conflict checks and ordinary Undo.
+- [x] Opt-in desktop session with separate read and edit access, visible feedback, conflict checks and ordinary Undo.
 - [ ] Expand CAM coverage with image placement, contour nesting and recipe comparisons. Evaluate user-selected calibration snapshots separately. Keep camera access, controller commands and live execution outside this interface.
 
 ## 4. How to decide what ships
