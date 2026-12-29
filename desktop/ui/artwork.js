@@ -224,11 +224,12 @@ async function fileAction(action,payload) {
 const layerTable=installLayers(()=>layout,edit);
 installRelief((slices,config)=>{
  if(!imported||fileBusy||labActive)throw Error('Open an editable study first.')
+ if(config.coupon&&layout.repeat?.count>1)throw Error('Set program runs to one before adding measured relief layers.')
  if(layout.layers.length+slices.length>64)throw Error('Too many layers. Reduce the slice count.')
  edit(()=>{
   selected=new Set()
   for(const {level,items} of slices){
-   const layer=newLayer('Relief '+level+' / '+config.levels,layout.layers.length)
+   const layer=newLayer('Relief '+level+' / '+config.levels+(config.coupon?' · '+config.coupon.slice(0,55):''),layout.layers.length)
    layer.operation.kind='score';layer.operation.speed=config.feed;layer.operation.power=config.power
    layer.include=false
    layout.layers.push(layer)

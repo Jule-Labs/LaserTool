@@ -77,8 +77,12 @@ export function projectMesh({vertices},{rows,cols}){
  if(!(high-low>1e-10*Math.max(1,Math.abs(high),Math.abs(low))))throw Error('No visible height variation. Check orientation and sample spacing.')
  return {z,low,high}
 }
-export function meshDepth({z,low,high},levels,invert){
- return Uint8Array.from(z,value=>Number.isFinite(value)?Math.round(levels*(invert?value-low:high-value)/(high-low)):0)
+export function meshDepth({z,low,high},levels,invert,mapper){
+ return Uint8Array.from(z,value=>{
+  if(!Number.isFinite(value))return 0
+  const fraction=(invert?value-low:high-value)/(high-low)
+  return mapper?mapper.map(fraction):Math.round(levels*fraction)
+ })
 }
 
 export function staircase({cols,rows,levels}){

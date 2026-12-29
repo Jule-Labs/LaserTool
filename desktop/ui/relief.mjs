@@ -1,3 +1,4 @@
+import {installDepthLibrary} from './depth-library.mjs'
 import {parseSTL,projectMesh,meshDepth,staircase,surface} from './surface.mjs'
 // Grayscale is a count of removals, never an inferred laser power.
 export function grid(w,h,width,pitch,levels){
@@ -8,12 +9,13 @@ export function grid(w,h,width,pitch,levels){
  return {width,height,cols,rows,levels}
 }
 
-export function quantize(data,{cols,rows,levels},invert){
+export function quantize(data,{cols,rows,levels},invert,mapper){
  if(data.length!==4*cols*rows)throw Error('Invalid depth map.')
  const depth=new Uint8Array(cols*rows)
  for(let i=0;i<depth.length;i++){
   const j=4*i,light=(.2126*data[j]+.7152*data[j+1]+.0722*data[j+2])/255
-  depth[i]=Math.round(levels*(invert?light:1-light)*data[j+3]/255)
+  const fraction=Math.min(1,Math.max(0,(invert?light:1-light)*data[j+3]/255))
+  depth[i]=mapper?mapper.map(fraction):Math.round(levels*fraction)
  }
  return depth
 }
@@ -88,6 +90,7 @@ export function installRelief(add){
  open.onclick=()=>d.showModal()
  $('cancelRelief').onclick=()=>d.close()
  let source,model,revision=0,projection,orbit=false,yaw=.65,tilt=.57,drag
+ const library=installDepthLibrary(d,update)
  const canvas=$('depthView')
  function selectView(value){
   orbit=value
@@ -146,11 +149,12 @@ export function installRelief(add){
    config.power=$('depthPower').value===''?null:$('depthPower').valueAsNumber
    if(config.feed!==null&&!(config.feed>0&&config.feed<=100000)||config.power!==null&&!(config.power>=0&&config.power<=100))throw Error('Check speed and power.')
    const {cols,rows,width,height}=config
+   const mapper=library.mapper(config,source.steps)
    let depth
    if(source.vertices){
     if(!projection||projection.rows!==rows||projection.cols!==cols)
      projection={...projectMesh(source,config),rows,cols}
-    depth=meshDepth(projection,config.levels,$('depthFlip').checked)
+    depth=meshDepth(projection,config.levels,$('depthFlip').checked,mapper)
     $('surfaceSource').textContent=(source.vertices.length/9).toLocaleString()+' triangles · Top surface only. Hidden faces and undercuts are omitted. Visible height range maps to the slice count.'
    }else if(source.steps){
     depth=staircase(config)
@@ -158,13 +162,17 @@ export function installRelief(add){
    }else{
     const c=document.createElement('canvas');c.width=cols;c.height=rows
     const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,cols,rows)
-    depth=quantize(ctx.getImageData(0,0,cols,rows).data,config,$('depthFlip').checked)
+    depth=quantize(ctx.getImageData(0,0,cols,rows).data,config,$('depthFlip').checked,mapper)
     $('surfaceSource').textContent='Black removes the most by default. Transparent pixels are skipped.'
    }
    const {slices,count,length}=sliceMap(depth,config,$('depthCross').checked)
    model={slices,config,depth}
    $('depthSlice').max=slices.length
    $('depthInfo').textContent=width+' × '+height.toFixed(2)+' mm · '+cols+' × '+rows+' samples · '+slices.length+' layers · '+count+' lines · '+length.toFixed(1)+' mm'
+   if(mapper){
+    const {worst,spread}=mapper.summary()
+    $('depthInfo').textContent+=' · '+config.coupon+' · worst quantization error '+worst.toFixed(2)+' µm · widest observed range '+spread.toFixed(2)+' µm. Verify material, optics, machine and focus independently.'
+   }
    view();$('depthAdd').disabled=false
   }catch(e){clear(e.message)}
  }
@@ -204,6 +212,6 @@ export function installRelief(add){
   if(!model)return
   try{add(model.slices,model.config);d.close()}catch(e){$('depthInfo').textContent=e.message}
  }
- d.onclose=()=>{revision++;source?.close?.();source=null;projection=null;$('depthFile').value='';clear('Choose a map or try the demo.')}
+ d.onclose=()=>{library.clear();$('depthPower').value='';$('depthFeed').value='';revision++;source?.close?.();source=null;projection=null;$('depthFile').value='';clear('Choose a map or try the demo.')}
  update()
 }

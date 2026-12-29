@@ -103,3 +103,9 @@ header{height:50px;min-height:50px;padding:0 16px;gap:14px;flex-wrap:nowrap}
 #timingLegend .longGap {color:#67dfbd}
 #timingSummary,#timingBaseline {font-variant-numeric:tabular-nums;line-height:1.55}
 #timingBaseline {color:#bdd4f7}
+#depthLibrary {margin:10px 0;padding:12px;border:1px solid #456259;border-radius:6px}
+#depthLibrary summary {cursor:pointer;font-weight:600}
+#depthLibrary .couponFields {display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0}
+#depthLibrary input:not([type=checkbox]),#depthLibrary textarea,#depthLibrary select {display:block;width:100%}
+#couponChart {width:min(500px,100%);background:#10211d}
+#couponReadings {background:#152720;color:#ebf9f0;padding:6px}

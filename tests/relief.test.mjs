@@ -68,3 +68,20 @@ test('Calibration sample has a known pass count per band',()=>{
  assert.deepEqual(sliceMap(d,g,false).slices.map(s=>s.items[0].draw.points[0].x),[0,3,6,9])
  assert.throws(()=>staircase({...g,levels:20}))
 })
+
+import {bands,depthMapper} from '../desktop/ui/depth-library.mjs';
+test('measured bands map normalized depth to the nearest observed mean only',()=>{
+ const rows=bands('1 1.2\n3 3.2\n5 5.2');
+ assert.throws(()=>depthMapper(rows,6),/measured/);
+ const m=depthMapper(rows,4.9);
+ assert.deepEqual([0,.2,.6,1].map(m.map),[0,1,2,3]);
+ assert.ok(m.summary().worst<.21);
+ assert.ok(Math.abs(m.summary().spread-.2)<1e-10);
+ assert.deepEqual([...quantize([0,0,0,255,255,255,255,255,0,0,0,0],{cols:3,rows:1,levels:3},false,m)],[3,0,0]);
+});
+test('reject ambiguous depth data and extrapolation',()=>{
+ for(const bad of ['','1\n2','1 1\n1 1','1 3\n2 4','1 1\nNaN 2','0 0\n1 2','1 2\n-3 5'])assert.throws(()=>bands(bad));
+ const rows=bands('1 1\n3 3');
+ assert.throws(()=>depthMapper(rows,-1));
+ assert.equal(depthMapper(rows,2).map(1),1);
+});

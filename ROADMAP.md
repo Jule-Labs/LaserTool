@@ -96,8 +96,8 @@ Keep the sender, controller interrogation and live camera in LaserTool. CamCraft
 
 ### 0.31 · Calibrated relief for graphite
 
-- [ ] **LT-16 · Measured depth library.** Record band depths, repeated measurements, material lot, optics, focus reference, scan recipe and machine identity. Plot depth versus passes. Flag non-monotonic or noisy samples. Never extrapolate beyond measured depths.
-- [ ] **LT-17 · Depth-driven CAM.** Convert a requested depth into a pass count using a selected measured curve. Preview quantization error and uncertainty. Keep mesh orientation, source identity and slicing settings editable. Add periodic cleanup masks, separate from beam-off cooling.
+- [x] **LT-16 · Measured depth library.** Record band depths, repeated measurements, material lot, optics, focus reference, scan recipe and machine identity. Plot depth versus passes. Flag non-monotonic or noisy samples. Never extrapolate beyond measured depths.
+- [ ] **LT-17 · Depth-driven CAM.** Alpha 1 maps requested depths to measured pass counts for STL and images and reports maximum quantization error and observed reading spread. Independent coupon validation remains open. Keep mesh orientation, source identity and slicing settings editable. Add periodic cleanup masks, separate from beam-off cooling.
 - [ ] **LT-18 · Electrode inspection.** Add sections, reference planes, positive/negative comparison, a dimensioned inspection sheet and optional 16-bit maps. Show where a top projection loses geometry. Investigate STEP through a tessellation adapter after STL validation.
 
 **Exit test** — Use the [rotor](examples/Spiral-rotor.stl) for geometry regression. Reserve an independent coupon for validation. Compare requested and measured depths against a declared tolerance. Only describe a recipe as calibrated within the measured range and matching setup. No automatic focus or Z claims.
