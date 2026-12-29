@@ -9,7 +9,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
   let focus=null;
   let result=null,revision=0,frame=null,segments=[],total=0,bounds=null,allBounds=null,jobBounds=null,zoom=1,pan={x:0,y:0},drag=null;
   function stop(){if(frame!==null)cancelAnimationFrame(frame);frame=null;$('playPreview').textContent='Play';}
-  function invalidate(){timing.reset();$('capabilityReport').hidden=true;$('capabilityReport').replaceChildren();$('previewArcs').checked=false;clearFocus();revision++;stop();result=null;segments=[];$('previewDialog').close();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent='Preview needs rebuilding after edits.';$('previewDiagnostics').replaceChildren();}
+  function invalidate(){$('auditLinear').hidden=true;$('auditResult').textContent='';timing.reset();$('capabilityReport').hidden=true;$('capabilityReport').replaceChildren();$('previewArcs').checked=false;clearFocus();revision++;stop();result=null;segments=[];$('previewDialog').close();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent='Preview needs rebuilding after edits.';$('previewDiagnostics').replaceChildren();}
   function draw(){
     if(!result||!bounds||!$('previewDialog').open)return;
     const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -78,7 +78,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
     if(!canBuild())return;invalidate();const token=revision;setBusy(true);stop();$('previewSummary').textContent='Building from embedded artwork…';const started=performance.now();$('cancelPreview').hidden=false;$('cancelPreview').disabled=false;const timer=setInterval(()=>{$('previewSummary').textContent=`Building from embedded artwork… ${((performance.now()-started)/1000).toFixed(1)} s`;},500);
     try{
       const next=await window.laserTool.study('preview',getLayout());if(token!==revision)return;
-      clearFocus();result=next;prepare();renderCapabilities(result,getLayout(),getProfile(),navigate);const s=result.stats;
+      clearFocus();result=next;prepare();renderCapabilities(result,getLayout(),getProfile(),navigate);$('auditLinear').hidden=!result.rehearsalAllowed;const s=result.stats;
       $('previewSummary').textContent=`${s.layers} included layers · ${s.outlines} outlines · ${s.traversals} traversals. ${s.contours} contours. Line length ${s.lengthMm.toFixed(1)} mm; transfers ${s.travelMm.toFixed(1)} mm ${result.placement.mode==='relative'?'(from declared current position)':'(starting position unknown)'}. ${s.coolingSeconds?Number(s.coolingSeconds.toFixed(3))+" s cooling included. ":""}${s.sweepSeconds?s.sweepSeconds.toFixed(1)+" s air sweeps. ":""}Nominal estimate ${s.estimatedMinutes.toFixed(2)} min, excludes acceleration. ${result.rehearsalAllowed?'Rehearsal available.':'Resolve errors to animate; static review available.'}`;
       const gaps=result.paths.filter(p=>p.tab).length;
       if(gaps)$('previewSummary').textContent+=' '+gaps+' tab crossings · gold gaps · tabs retained on every pass.';
@@ -87,6 +87,20 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
       $('previewIdentity').textContent=`Snapshot ${result.id.slice(0,16)} · Hardware disabled · Animation speed is illustrative. Estimate excludes acceleration and controller limits. Dashed gray lines are transfers. ${result.placement.mode==='relative'?'Initial travel starts at the declared head position.':'Initial travel is unknown in bed-coordinate mode.'}`;
     }catch(error){clearFocus();result=null;$('previewDiagnostics').replaceChildren();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent=error.message;}
     finally{clearInterval(timer);$('cancelPreview').hidden=true;setBusy(false);}
+  };
+  $('auditLinear').onclick=async()=>{
+    if(!result?.rehearsalAllowed||!canBuild())return;
+    const token=revision;
+    const label=$('auditResult');
+    label.textContent='Checking the linear export with the simulator…';
+    setBusy(true);
+    try{
+      const a=await window.laserTool.study('audit-linear',getLayout());
+      if(token!==revision)return;
+      if(a.planId!==result.id)throw Error('Study changed. Rebuild the preview.');
+      label.textContent='Linear export matched · '+a.moves+' moves · '+a.tabs+' tab gaps · '+a.waits+' waits · '+a.sweeps+' sweep paths · '+a.seconds.toFixed(3)+' s nominal. Excludes unknown initial travel and experimental arcs.';
+    }catch(error){if(token===revision)label.textContent='Comparison failed · '+error.message;}
+    finally{setBusy(false);}
   };
   $('cancelPreview').onclick=async()=>{$('cancelPreview').disabled=true;try{await window.laserTool.study('cancel-preview');}catch(e){$('previewSummary').textContent=e.message;}};
   for(const [id,action] of [['exportPlan','export-plan'],['exportGcode','export-gcode']])$(id).onclick=async()=>{if(!result||!canBuild())return;setBusy(true);try{const mode=action==='export-gcode'&&$('previewArcs').checked?'export-arcs':action;

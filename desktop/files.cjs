@@ -391,10 +391,10 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         await atomicWrite(filePath,action==='export-plan'?JSON.stringify(result,null,2)+'\n':result.gcode);
         return {name:path.basename(filePath),arcReport:result.arcReport};
       }
-      if(action==='preview'){
+      if(action==='preview'||action==='audit-linear'){
         if(!active)throw new Error('Import artwork first');
         const layout=validateProject(payload,active.doc);
-        return await worker('--preview',{sources:active.sources,layout,field:await machine()});
+        return await worker(action==='audit-linear'?'--audit-linear':'--preview',{sources:active.sources,layout,field:await machine()});
       }
       if(action==='export-artwork'){
         if(!active)throw Error('Create artwork first.');

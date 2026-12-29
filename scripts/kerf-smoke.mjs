@@ -95,6 +95,10 @@ try{
  await app.evaluate(({dialog},f)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:f})},dir+'/tabs.nc');
  await p.click('#exportGcode');
  await p.waitForFunction(()=>document.querySelector('#previewSummary').textContent.includes('tabs.nc'));
+ await p.click('#auditLinear')
+ await p.waitForFunction(()=>document.querySelector('#auditResult').textContent.includes('matched')||document.querySelector('#auditResult').textContent.includes('failed'))
+ console.log(await p.innerText('#auditResult'))
+ assert.match(await p.innerText('#auditResult'),/matched.*4 tab gaps/)
  const tabs=readFileSync(dir+'/tabs.nc','utf8');
  assert.equal(tabs.match(/M5 S0\nG1 X-?(?:1.25 Y0|0 Y-?1.25) F1200\nM4 S100/g)?.length,4);
  assert.deepEqual(errors,[]);

@@ -103,7 +103,7 @@ func main() {
 		return
 	}
 
-	if len(os.Args) == 2 && (os.Args[1] == "--preview" || os.Args[1] == "--export-arcs" || os.Args[1] == "--export-gcode" || os.Args[1] == "--frame-lab") {
+	if len(os.Args) == 2 && (os.Args[1] == "--audit-linear" || os.Args[1] == "--preview" || os.Args[1] == "--export-arcs" || os.Args[1] == "--export-gcode" || os.Args[1] == "--frame-lab") {
 		data, err := io.ReadAll(io.LimitReader(os.Stdin, preview.MaxBytes+1))
 		if err == nil && len(data) > preview.MaxBytes {
 			err = fmt.Errorf("preview request exceeds size limit")
@@ -120,7 +120,19 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
-		if os.Args[1] == "--export-arcs" {
+		if os.Args[1] == "--audit-linear" {
+			text, e := preview.Encode(result)
+			if e != nil {
+				fmt.Fprintln(os.Stderr, e)
+				os.Exit(1)
+			}
+			audit, e := grbl.AuditLinear(result, text)
+			if e != nil {
+				fmt.Fprintln(os.Stderr, e)
+				os.Exit(1)
+			}
+			json.NewEncoder(os.Stdout).Encode(audit)
+		} else if os.Args[1] == "--export-arcs" {
 			text, report, e := preview.EncodeArcs(result)
 			if e != nil {
 				fmt.Fprintln(os.Stderr, e)

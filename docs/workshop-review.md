@@ -33,3 +33,7 @@ The export excludes images, filenames, coordinates, serial port names and raw co
 ## Mac USB inventory
 
 In Connection diagnostics, refresh with the device disconnected. Open **Compare USB connections**, pin that sample and refresh after connecting one device. For a hub test, pin with the hub already present. The comparison uses registry locations, serial device names and visible file handles. Location changes alone cannot identify the Falcon. A process holding either the tty or cu entry is a possible conflict. No visible handle does not prove availability. A passive inventory cannot distinguish an unresponsive GRBL board from an unrelated serial device. LaserTool's live USB path remains Windows-only.
+
+## Compare a linear export
+
+Use **Preview → Compare linear G-code with Preview** to generate the current linear program in memory and replay it through Run Lab. LaserTool checks endpoints, coordinate mode, power, air, nominal move durations and cooling waits against the plan. The initial absolute seek has an unknown starting position, so only its destination and output state are checked. The comparison excludes acceleration, experimental arcs and USB delivery. It does not open a port or inspect an edited file on disk.

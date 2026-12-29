@@ -87,6 +87,8 @@
         <button id="buildPreview" class="primary wide">Build toolpath preview</button><button id="cancelPreview" class="wide" hidden>Cancel planning</button>
         <p id="previewSummary" role="status">No preview built.</p>
         <details id="capabilityReport" hidden></details>
+        <button id="auditLinear" class="wide" hidden>Compare linear G-code with Preview</button>
+        <div id="auditResult" role="status" class="small-note"></div>
         <button id="showPreview" class="wide" disabled>Open preview</button>
         <label class="small-note"><input type="checkbox" id="previewArcs"> Fit G2/G3 arcs · experimental file only · 0.015 mm</label><div class="compact-row"><button id="loadLab" disabled>Load into run lab</button><button id="loadFrame" disabled>Load frame simulation</button><button id="exportPlan" disabled>Export plan JSON</button><button id="exportGcode" disabled>Export G-code…</button></div><p class="small-note muted">Experimental export assumes GRBL M4 laser mode, S-max 1000 and G54 XY millimetres. Verify origin and machine behavior externally. The experimental Windows USB panel uses machine coordinates.</p>
         <ul id="previewDiagnostics" class="diagnostics"></ul>
