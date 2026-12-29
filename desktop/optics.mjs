@@ -91,12 +91,14 @@ export function optics(store, readProfiles, dialog, window, read) {
       scale = fieldUnits ? lens.calfactor : 1000;
     return {
       scale,
+      connected: choice.connected === true,
       managed,
       fieldUnits,
       label:
         (managed ? 'Managed schema' : 'Compact') +
         ' · ' +
         (fieldUnits ? scale + ' bits/mm (experimental)' : '1,000 units/mm') +
+        (choice.connected === true ? ' · connected strokes' : '') +
         (lens ? ' · ' + lens.stem : ''),
     };
   }
@@ -143,6 +145,7 @@ export function optics(store, readProfiles, dialog, window, read) {
         lens: entry?.id || '',
         fieldUnits: !!input.fieldUnits,
         managed: !!input.managed,
+        connected: input.connected === true,
       });
       await store.write(key, db, limit);
       return options();

@@ -153,7 +153,7 @@ export function vectorPaths(vectors, scale = 1000, fieldUnits = false) {
   return { lines, ignored };
 }
 
-export function encodeVectors(lines, scale = 1000, fieldUnits = false, withBounds = false) {
+export function encodeVectors(lines, scale = 1000, fieldUnits = false, withBounds = false, connected = false) {
   checkScale(scale);
   check(Array.isArray(lines) && lines.length && lines.length <= maxPaths, 'Invalid number of subpaths');
   let count = 0;
@@ -182,7 +182,12 @@ export function encodeVectors(lines, scale = 1000, fieldUnits = false, withBound
       check(Array.isArray(pair) && pair.length === 2, 'Expected XY vector');
       const x = raw(pair[0]),
         y = raw(pair[1]);
-      emit(i ? 3 : 0, x, y);
+      // Each stroke starts with a jump. Connected strokes use polygon delay
+      // at internal joins and mark delay at the last endpoint, including closure.
+      let op = i ? 3 : 0;
+      if (connected && i && line.length > 2)
+        op = i === 1 ? 4 : i === line.length - 1 ? 6 : 5;
+      emit(op, x, y);
       left = Math.min(left, x);
       right = Math.max(right, x);
       bottom = Math.min(bottom, y);

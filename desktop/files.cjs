@@ -282,7 +282,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
           buttons:['Cancel',allowLoad?'Allow load and inspect':'Inspect active job'],defaultId:0,cancelId:0});
         if(choice.response!==1)return null;
         const {inspectJob}=await import('./lec-inspect.mjs');
-        jobReport={...await inspectJob({...snapshot,name,allowLoad}),laserTool:app.getVersion()};
+        jobReport={...await inspectJob({...snapshot,name,allowLoad}),inventoryConfiguration:snapshot.configuration,laserTool:app.getVersion()};
         return jobReport;
       }
       if(action==='save-controller-report'){

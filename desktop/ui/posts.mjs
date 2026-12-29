@@ -31,6 +31,11 @@ function installFiles(){
    <label>Storage<select id="lecFolder"><option value="flash">Internal flash</option><option value="usb">Attached USB</option></select></label>
    </div><div class="post-row"><button id="lecInventory">Check firmware &amp; jobs</button><span class="muted">Read only · no FTP login needed</span></div>
   <div id="lecVersion" hidden></div>
+  <details id="lecDriver"><summary>Check a local laser driver XML</summary>
+   <p class="muted">The API identifies the active driver by name. Open a copy from the controller to inspect its power map and timing. Nothing is sent or applied.</p>
+   <label>Driver file<input id="lecDriverFile" type="file" accept=".xml"></label>
+   <p id="lecDriverInfo" role="status"></p>
+  </details>
   <section id="jobReview" hidden>
     <div class="post-row"><strong>Inspect controller job</strong><span class="muted">No FTP needed</span></div>
     <label>Original job<select id="inspectChoice"></select></label>
@@ -46,7 +51,7 @@ function installFiles(){
   <section id="jobResult" hidden>
     <div id="jobDetails" role="status"></div>
     <label>Observations (optional)<textarea id="jobNotes" rows="2" maxlength="2000" placeholder="Known diameter, lens marking, messages on the controller…"></textarea></label>
-    <p class="muted">Includes job and error object names, versions, raw API replies, geometry, pen profiles and notes. Review before sharing. No login fields or controller address included.</p>
+    <p class="muted">Includes job and error object names, driver and lens inventory, versions, raw API replies, geometry, pen profiles and notes. Review before sharing. No login fields or controller address included.</p>
     <button id="saveJobReport" class="primary">Save diagnostic report…</button>
     <span id="jobSaved" role="status"></span>
   </section>
@@ -98,7 +103,42 @@ function installFiles(){
  $('forgetLogin').onclick=()=>run(d,async()=>{
    await invoke('lec-forget',{host:options().host});account(false,true);status(d,'Saved login removed.');
  });
+ let activeLaser=null;
+ $('lecDriverFile').onchange=()=>run(d,async()=>{
+   const file=$('lecDriverFile').files[0];
+   const info=$('lecDriverInfo');
+   info.textContent='';
+   if(!file)return;
+   if(file.size>1024*1024)throw Error('Driver XML exceeds 1 MiB.');
+   const bytes=new Uint8Array(await file.arrayBuffer());
+   const encoding=bytes[0]===255&&bytes[1]===254||bytes[1]===0?'utf-16le':
+     bytes[0]===254&&bytes[1]===255||bytes[0]===0?'utf-16be':'utf-8';
+   const text=new TextDecoder(encoding,{fatal:true}).decode(bytes);
+   if(/<!DOCTYPE|<!ENTITY/i.test(text))throw Error('XML declarations with external definitions are unsupported.');
+   // The vendor file contains XML 1.0-invalid NUL references in unused
+   // InitString elements. Preserve a nonnumeric sentinel so a corrupt value
+   // cannot become a valid setting by concatenating its digits.
+   const xml=new DOMParser().parseFromString(text.replace(/&#x0;/g,'\uFFFD'),'application/xml');
+   const root=xml.documentElement;
+   if(root.tagName!=='Data'||root.getAttribute('type')!=='LaserConfigData'||xml.querySelector('parsererror'))
+     throw Error('Expected a LaserConfigData XML file.');
+   const read=(key,re)=>{
+     const nodes=Array.from(root.children).filter(el=>el.tagName===key);
+     if(!nodes.length)return 'missing';
+     const value=nodes[0].textContent.trim();
+     if(nodes.length!==1||nodes[0].childElementCount||!re.test(value))throw Error('Invalid or duplicate '+key);
+     return value;
+   };
+   const map=read('LsrPowerMap',/^[012]$/), timing=read('LsrTiming',/^[1-9]\d{0,8}$/);
+   const name=activeLaser?.split(/[\\/]/).pop();
+   const match=!name?'Active driver unknown':name.toLowerCase()===file.name.toLowerCase()
+     ?'Filename matches inventory. Contents unverified':'Filename differs from active driver';
+   info.textContent='Local XML · LsrPowerMap '+map+' · LsrTiming '+timing+' · '+match+'.';
+ });
  function resetReview(){
+   activeLaser=null;
+   $('lecDriverFile').value='';
+   $('lecDriverInfo').textContent='';
    $('jobReview').hidden=true;$('allowLoad').checked=false;
    $('inspectChoice').replaceChildren();
  }
@@ -150,6 +190,10 @@ function installFiles(){
    const result=await invoke('lec-inventory',{host,folder});
    $('lecVersion').textContent='FPGA '+result.versions[0]+' · OS '+result.versions[1]+' · Application '+result.versions[2]+'\n'+
      (result.error?'Job list returned code '+result.error:result.names.join(', ')||'No stored jobs reported.');
+   const cfg=result.configuration;
+   activeLaser=cfg.laser;
+   $('lecVersion').textContent+='\nLaser driver '+(cfg.laser||'unavailable')+' · Lens '+(cfg.lens||'unavailable')+
+     ' · KFactor '+(cfg.kFactor??'unavailable')+'\nPower mapping and timing require the driver XML.';
    account(result.saved,true);
    $('lecVersion').hidden=false;
    const names=result.names.filter(n=>/\.dat$/i.test(n));

@@ -35,7 +35,7 @@ export function encodeDAT(doc, layout, compiled, field, options = {}) {
     throw Error(
       'Centred DAT geometry exceeds the ' + field.width + ' × ' + field.height + ' mm machine field.',
     );
-  for (const o of objects) o.vectors = encodeVectors(o.lines, scale, fieldUnits, 'lec1');
+  for (const o of objects) o.vectors = encodeVectors(o.lines, scale, fieldUnits, 'lec1', options.connected === true);
   const records = managed
     ? managedRecords(layout, objects)
     : [

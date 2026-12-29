@@ -145,7 +145,7 @@ function outlineSpan(p, record) {
     if (ended) return;
     if (op === 8) ended = true;
     else if (op === 0) jump = [x, y];
-    else if (op === 3 && jump) {
+    else if ([3, 4, 5, 6].includes(op) && jump) {
       include(...jump);
       include(x, y);
       marked = true;

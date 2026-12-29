@@ -152,3 +152,15 @@ test('Center and parameter pairs expand to bounded preview geometry', () => {
   assert.throws(() => vectorPaths(vectors([27, 0, 0], [28, 1, 1e8])), /Too many/);
   assert.throws(() => vectorPaths(vectors([27, 0, 0], [28, 1, 2])), /Invalid/);
 });
+
+test('connected timing preserves vertices and separates single, open and closed strokes', () => {
+  const paths = [
+    [[1,1],[2,2]],
+    [[3,3],[4,4],[5,4]],
+    [[0,0],[1,0],[1,1],[0,1],[0,0]],
+  ];
+  const decode = (connected) => decodeVectors(encodeVectors(paths, 1000, false, 'lec1', connected), true);
+  assert.deepEqual(decode(false).slice(4).map(v=>v.op), [0,3,0,3,3,0,3,3,3,3]);
+  assert.deepEqual(decode(true).slice(4).map(v=>v.op), [0,3,0,4,6,0,4,5,5,6]);
+  assert.deepEqual(vectorPaths(decode(true)).lines, paths);
+});

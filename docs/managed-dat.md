@@ -70,3 +70,34 @@ python3 scripts/lec-replay/marking.py "$firmware" "$out"
 ```
 
 The Python script checks the library and fixture hashes before replay. If an export changes, inspect the difference before updating the pinned hashes. Keep these files off physical machines.
+
+## Pen profile replay
+
+Run `python3 scripts/lec-replay/profiles.py "$firmware"` with the same dependencies as above. The test passes disabled synthetic DAT data directly from Node to Python through a pipe, verifies the batch hash, and runs 36 isolated replays. Only the guest memory copy has internal outline processing enabled. It checks read-back in LaserTool, decoded firmware profile values, final setup and motion buffers, and agreement between the compact and managed writers. The original marking.py command still requires zero profile power.
+
+The following are observations on 2.2.30.4 with synthetic LsrTiming 50 and LsrPowerMap 0. Values are raw test inputs and encoded fields. They do not establish physical units or suitable operating settings.
+
+| Pen 0 setting | Input change | Packed result |
+| --- | --- | --- |
+| MarkSpeed | 150 → 275 | Pair (13, 2) → (10, 3) |
+| JumpSpeed | 500 → 725 | Pair (10, 5) → (11, 8) |
+| LaserPower | 0 → 12.5 | Two fields (0, 0) → (12, 200) |
+| T1Frequency | 5 → 20 | Period field 200 → 50 |
+| T2PulseWidth | 10 → 14 | Width field 10 → 14 |
+| LaserOn and LaserOff | 80 → 96 and 120 → 137 | Both values carried directly |
+| JumpDelay | 100 → 134 | Jump delay 100 → 134 |
+| MarkDelay | 200 → 241 | All four ordinary mark delays 200 → 241 |
+
+Changing LsrTiming to 25 doubled the combined case's period and width fields to 100 and 28. With LaserPower 12.5 and EightBitWord 7, simulated power maps 0, 1 and 2 yielded (12, 200), (12, 112) and (7, 200), respectively. The actual power map and timing on the target machine remain unknown.
+
+Two negative controls matter when editing settings. With UsePens off, a Pen 1 power change reached profile memory but left this Pen 0 path unchanged. PolyDelay also reached profile memory but ordinary opcode 3 segments used MarkDelay. In a separate synthetic control, replacing one interior segment with opcode 4 changed that segment's delay to PolyDelay 53. These particular exports use the default independent segment mode. See the connected stroke option below.
+
+This checks command preparation only. Runtime helpers including numeric conversion are modeled. No FPGA execution, physical speed, pulse train or optical output was measured.
+
+## Connected stroke replay
+
+Run `python3 scripts/lec-replay/curves.py "$firmware"` with the same dependencies. The fixtures include a 96-segment ring, a 16-segment open curve, a two-segment path and one isolated line. The four paths remain separate. The example WinLase 6 sample.job contained 1,068 runs starting with 4 and ending with 6 across three LECVector outlines. Intermediate segments used 5, while isolated marks used 3.
+
+With connected timing selected, both writers use 0 for each jump and 4, zero or more 5s, then 6 for each multi-segment stroke. Single segments keep opcode 3. The 2.2.30.4 replay found identical packed coordinates, order and command types in both modes. Of 119 moves, 111 internal joins took PolyDelay, four final marks took MarkDelay and four jumps took JumpDelay. For the comparison we set VariJumpLength to zero explicitly. When omitted, the compact writer can inherit a different short-jump threshold from the firmware than the managed writer's zero placeholder. The two forms then produced different jump delays in the multi-stroke test.
+
+The test compares compiled buffers. It cannot measure mirror settling or laser pulse continuity. A shorter join delay can also change corner fidelity. See WinLase LAN User Guide, chapter 6, Optimizing the Poly Delay.

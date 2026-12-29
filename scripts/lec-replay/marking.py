@@ -41,7 +41,9 @@ def check(cond, msg):
         raise ValueError(msg)
 
 
-def run(data, ext, cal, expected, control=False):
+def run(
+    data, ext, cal, expected, control=False, *, observe=None, power_map=0, timing=50
+):
     m = Uc(UC_ARCH_ARM, UC_MODE_ARM)
     m.mem_map(B, 0x100000, UC_PROT_READ | UC_PROT_EXEC)
     m.mem_write(B, image)
@@ -64,9 +66,10 @@ def run(data, ext, cal, expected, control=False):
     for ptr in [manager, manager + 0x100, manager + 0x200]:
         out(ptr + (16 if ptr == manager + 0x200 else 4), ptr + 0x100)
     out(manager + 0x300 + 0x360, cal)
-    # Synthetic LaserConfig with the constructor timing value.
+    # Synthetic LaserConfig. The default timing matches the constructor.
     out(manager + 0x200 + 12, O + 0x3000)
-    out(O + 0x3000 + 0x3C8, 50)
+    out(O + 0x3000 + 0x3C8, timing)
+    out(O + 0x3000 + 0x398, power_map)
     filename = O + 0x2000
     m.mem_write(filename, ("offline." + ext + "\0").encode("utf-16le"))
 
@@ -422,9 +425,16 @@ def run(data, ext, cal, expected, control=False):
                 and abs(y - v * factor) < 0.002,
                 "coordinate changed",
             )
-        moves = [(op, int(x), int(y)) for op, x, y in points if op in (0, 3)]
+        moves = [
+            (0 if op == 0 else 3, int(x), int(y))
+            for op, x, y in points
+            if op in (0, 3, 4, 5, 6)
+        ]
         check(moves == emitted[index - 1], "emitted path mismatch")
-        check(struct.unpack("<f", m.mem_read(obj + 0x864, 4))[0] == 0, "nonzero power")
+        if observe is None:
+            check(
+                struct.unpack("<f", m.mem_read(obj + 0x864, 4))[0] == 0, "nonzero power"
+            )
         for slot in (0xD60, 0xD64):
             buf = word(obj + slot)
             check(0 < word(buf + 4) <= allocations[word(buf)], "buffer capacity")
@@ -438,13 +448,19 @@ def run(data, ext, cal, expected, control=False):
             packed == [(0xB000 + op, x, y) for op, x, y in moves],
             "packed path mismatch",
         )
+        if observe is not None:
+            setup = word(obj + 0xD60)
+            observe(
+                bytes(m.mem_read(obj + 0x848, 288)),
+                bytes(m.mem_read(word(setup), word(setup + 4))),
+                bytes(stream),
+            )
         print("verified moves", len(moves))
         print("vector", index, "triples", len(points), "first XY", points[0][1:])
     return points
 
 
 # Only generated offline fixtures. All controller settings here are synthetic.
-root = Path(sys.argv[2])
 
 
 FIXTURES = {
@@ -458,18 +474,19 @@ FIXTURES = {
 
 
 def fixture(name):
-    data = (root / name).read_bytes()
+    data = (Path(sys.argv[2]) / name).read_bytes()
     check(8 <= len(data) <= 2000000 and data[:2] == b"\x0d\xf0", "fixture")
     check(hashlib.sha256(data).hexdigest() == FIXTURES[name], "unexpected input")
     print(name, hashlib.sha256(data).hexdigest()[:16])
     return data
 
 
-for name in [
-    stem + "-" + mode + ".dat"
-    for mode in ("false", "true")
-    for stem in ("final", "field", "mixed")
-]:
-    run(fixture(name), "dat", 590, 0)
+if __name__ == "__main__":
+    for name in [
+        stem + "-" + mode + ".dat"
+        for mode in ("false", "true")
+        for stem in ("final", "field", "mixed")
+    ]:
+        run(fixture(name), "dat", 590, 0)
 
-print("PASS")
+    print("PASS")

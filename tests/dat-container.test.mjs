@@ -91,6 +91,7 @@ test('inspector measures paths across pages and excludes jumps, bounds and contr
   const bounds = [[32,-500,-500],[33,-500,500],[34,500,500],[35,500,-500]];
   assert.deepEqual(measure([...bounds,[0,100,100],[0,0,0],...Array(70).fill([3,5,0]),[3,20,10]]),
     {width:20,height:10});
+  assert.deepEqual(measure([[0,0,0],[4,10,20],[5,30,10],[6,0,0]]), {width:30,height:20});
   assert.deepEqual(measure([[27,4,0],[28,5900,91],[8,0,0]]), {width:11800,height:11800});
   assert.deepEqual(measure([[0,1,1],[3,1,5]]),{width:0,height:4});
   for (const extra of [[32,0,0],[2,50,5],[3,Infinity,0],[27,10,0]]) {

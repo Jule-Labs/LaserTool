@@ -34,7 +34,17 @@ export function inventory({host,folder},port=12500){
     const versions=(await ask(43)).split(',');
     ensure(versions.length===3&&versions.every(s=>s.length>0&&s.length<100),'Unexpected LEC version response');
     const [code,...names]=(await ask(folder==='flash'?203:204)).split(',');
-    return {versions,names:code==='0'?names.filter(Boolean):[],error:code==='0'?null:code};
+    // Optional read-only metadata. Older controllers may close on an unsupported
+    // request. Keep the completed job list and never guess a driver setting.
+    const configuration={laser:null,lens:null,kFactor:null};
+    const filename=reply=>/^0,([^,\x00-\x1f\x7f]{1,255})$/.exec(reply)?.[1].trim()||null;
+    try{
+      configuration.laser=filename(await ask(49));
+      configuration.lens=filename(await ask(50));
+      const factor=await ask(10);
+      if(/^[1-9]\d{0,8}$/.test(factor))configuration.kFactor=Number(factor);
+    }catch{configuration.incomplete=true}
+    return {versions,configuration,names:code==='0'?names.filter(Boolean):[],error:code==='0'?null:code};
   });
 }
 

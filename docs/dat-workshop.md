@@ -48,3 +48,13 @@ Use **Setup → Controller files → Internal flash → Check firmware & jobs** 
 In DAT inspector open the original file, select the vector record and click the value of NativeOutlineList. For supported line paths or a circle pair, the inspector shows the raw width and height across the entire list. Enter the known design width in mm (the diameter for a circle) to estimate stored units/mm. A width of 11,800 for a 20 mm circle suggests 590 units/mm. Use the width of the whole outline if it has several strokes. The estimate ignores placement transforms and never changes the profile. Unsupported commands suppress the estimate.
 
 Keep the filename extension intact. The tested LEC-1 loader uses different coordinate conversions for .job and .dat even with identical bytes. Exact copies retain the original extension type. The default 1,000 units/mm remains an offline model convention. Verify the actual scale independently before interpreting a physical size.
+
+## Reading the controller configuration
+
+In **Setup → Controller files**, choose **Check firmware & jobs**. After listing jobs LaserTool requests the active driver filename (49), lens filename (50) and KFactor (10). These read-only commands are documented in the ML-7300 series manual, Appendix D. They require no FTP credentials and LaserTool does not request host control for this check. Optional metadata failures leave the job list available. A saved job inspection report includes this earlier inventory snapshot. Recheck after a configuration change.
+
+The documented Remote API identifies the active laser driver by name. It does not expose a getter for LsrPowerMap or LsrTiming. Command 116 describes the job profile. It cannot establish the driver's power routing or timing. If a copy of the active driver is available, choose **Check a local laser driver XML**. LaserTool reads these two fields locally and compares the filename against the inventory. A matching filename does not prove that the contents are current. Local XML values are neither applied to the controller nor included in the report.
+
+## Experimental stroke timing
+
+Choose **Setup → Lens tables → Stroke timing → Connected** and apply to the active DAT profile. The default remains Mark delay per segment. Connected mode preserves the line geometry, uses Pen 0 PolyDelay between successive segments and keeps MarkDelay at each stroke end. Pen 0 settings are raw values. An unset PolyDelay is serialized as zero by the managed writer. Jumps remain separate and no smoothing or curve fitting is applied. These settings affect only disabled offline exports. See [the emulator comparison](managed-dat.md#connected-stroke-replay).

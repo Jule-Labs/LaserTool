@@ -93,3 +93,13 @@ test('lost reply, absent output and release errors never retry a USB save',async
     if(state!=='acknowledged')assert.equal(report.control,'unconfirmed');
   }
 });
+
+test('inventory reads active file names and KFactor, without inferring power or timing', async()=>{
+ const result=await fixture({49:'0,driver.xml',50:'0,table.ctb',10:'590'},{inventory:true});
+ assert.deepEqual(result.configuration,{laser:'driver.xml',lens:'table.ctb',kFactor:590});
+ const malformed=await fixture({49:'108',50:'0,bad,extra',10:'0,590'},{inventory:true});
+ assert.deepEqual(malformed.configuration,{laser:null,lens:null,kFactor:null});
+ const partial=await fixture({49:'0,driver.xml',50:'drop'},{inventory:true});
+ assert.deepEqual(partial.configuration,{laser:'driver.xml',lens:null,kFactor:null,incomplete:true});
+ assert.deepEqual(partial.names,result.names);
+});
