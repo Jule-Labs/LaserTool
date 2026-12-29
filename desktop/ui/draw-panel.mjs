@@ -1,4 +1,5 @@
-import { check, geometry, payload, point, boolean, simplify, line, area } from './draw-geometry.mjs';
+import { coverage, detachText, check, geometry, payload, point, boolean, simplify, line, area } from './draw-geometry.mjs';
+const faces = {inter:'Inter', 'ibm-plex-mono':'IBM Plex Mono', 'roboto-slab':'Roboto Slab'};
 const $ = (id) => document.getElementById(id);
 export const tools = {
   Select: ['V', 'M5 3l14 10-7 1-3 7z', 'Drag to select · Shift toggles · Alt cycles'],
@@ -225,7 +226,8 @@ export function panel(title, fields, apply, preview, description = '') {
     l.textContent = label || labels[key] || key;
     const input = document.createElement(select ? 'select' : multi ? 'textarea' : 'input');
     if (select) for (const option of select) {
-      const faces = {inter:'Inter', 'ibm-plex-mono':'IBM Plex Mono', 'roboto-slab':'Roboto Slab'};
+      if (key === 'font' && !select.includes(value) && !input.options.length)
+        input.add(new Option('Unavailable · ' + value, value));
       input.add(new Option(key === 'font' ? faces[option] : option, option));
     }
     else if (!multi) input.type = type === 'boolean' ? 'checkbox' : type === 'number' ? 'number' : 'text';
@@ -248,6 +250,13 @@ export function panel(title, fields, apply, preview, description = '') {
     area.append(l);
     inputs[key] = input;
   }
+  const status = document.createElement('div');
+  if (inputs.font) {
+    status.id = 'fontCoverage';
+    status.className = 'drawWide';
+    status.setAttribute('role','status');
+    inputs.font.parentElement.after(status);
+  }
   function run(fn) {
     try {
       const values = Object.fromEntries(
@@ -264,6 +273,28 @@ export function panel(title, fields, apply, preview, description = '') {
       );
       check(!Object.values(values).some(Number.isNaN), 'Enter a valid number.');
       $('drawError').textContent = '';
+      if (inputs.font) {
+        status.replaceChildren();
+        $('drawInfo').textContent = '';
+        const info = coverage(values, payload(values));
+        const codes = info.missing.slice(0,12).map(c =>
+          c + ' U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0'));
+        status.textContent = !info.available ? 'Style unavailable. ' : info.missing.length ?
+          'Missing '+info.missing.length+' · '+codes.join(', ')+(info.missing.length>12?' … ':' ') :
+          info.count+' distinct characters covered';
+        for (const replacement of info.alternatives) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = 'Use '+faces[replacement.font]+(values.bold?' Bold':'')+(replacement.italic?' Italic':'');
+          b.onclick = () => {
+            inputs.font.value = replacement.font;
+            inputs.italic.checked = replacement.italic;
+            run(preview);
+          };
+          status.append(b);
+        }
+        check(info.available && !info.missing.length, 'Choose a compatible style or edit the text.');
+      }
       return fn?.(values);
     } catch (e) {
       $('drawError').textContent = e.message || String(e);
@@ -281,15 +312,17 @@ export function panel(title, fields, apply, preview, description = '') {
   if (first?.type !== 'checkbox') first?.select?.();
   run(preview);
 }
-export function shapePanel(s, commit, preview, local = (v) => v) {
+export function shapePanel(s, commit, preview, local = (v) => v, canDetach = false) {
   let names = schema[s.kind].split(' ');
   if (s.guide)
     names = names
       .filter((k) => !['x', 'y', 'boxWidth'].includes(k))
       .concat(['baseline', 'offset', 'reverse']);
   if (names.includes('text')) names.push('counter', 'row', 'records');
-  function resolve(values) {
-    const shape = local({ ...s, ...values }),
+  if (canDetach && s.guide) names.push('detach');
+  function resolve({detach, ...values}) {
+    const next = local({ ...s, ...values });
+    const shape = detach ? detachText(next) : next,
       ps = geometry(shape);
     if (names.includes('text'))
       $('drawInfo').textContent =
@@ -303,8 +336,8 @@ export function shapePanel(s, commit, preview, local = (v) => v) {
     s.kind + ' properties',
     names.map((k) => [
       k,
-      s[k] ?? defaults[k],
-      s.kind === 'Ellipse'
+      k === 'detach' ? false : s[k] ?? defaults[k],
+      k === 'detach' ? 'Straighten at guide start · reset offsets' : s.kind === 'Ellipse'
         ? { x: 'Center X · mm', y: 'Center Y · mm', width: 'Diameter X · mm', height: 'Diameter Y · mm' }[k]
         : undefined,
     ]),

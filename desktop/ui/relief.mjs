@@ -111,12 +111,12 @@ export function installRelief(add){
  <div class="compact-row"><label>Along <select id="sectionAxis"><option>X</option><option>Y</option></select></label>
  <input type="range" min="0" max="0" id="sectionPosition" aria-label="Section position"></div>
  <div class="compact-row">
- <label>Reference below top <input type="number" id="sectionDatum" value="0" min="0" step="any" style="width:7em"> <span id="sectionUnit"></span></label>
+ <label>Reference below top <input type="number" id="sectionDatum" value="0" min="0" step="any"> <span id="sectionUnit"></span></label>
  <label>View <select id="sectionSign"><option value="1">Depth (+ down)</option><option value="-1">Height (+ up)</option></select></label>
  <button id="sectionSave">Save sheet…</button><button id="sectionCSV">Save CSV…</button></div>
  <p id="sectionReadout"  role="status"></p>
  <canvas id="sectionPlot" width="760" height="174" aria-label="Depth below the top reference plane"></canvas>
- <p class="muted"><input aria-label="Sample along section" type="range" id="sectionCursor" min="0" style="width:95%">
+ <p class="muted"><input aria-label="Sample along section" type="range" id="sectionCursor" min="0">
  <output id="sectionPoint"></output> <span id="sectionSaved" role="status"></span></p>
  <p class="muted">Click the plot to probe a sample. Pink marks three or more sampled STL heights. The reference and sign only change inspection. Gold shows the target, teal shows planned passes or measured means, and gray marks missing samples. Local origin at bottom left.</p></details>
  <p role="status" id="depthInfo"></p>

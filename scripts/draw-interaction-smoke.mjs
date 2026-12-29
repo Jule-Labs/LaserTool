@@ -129,7 +129,16 @@ try {
   await p.keyboard.press('ArrowRight');
   await p.click('#drawProps');
   assert.equal(await p.inputValue('#drawFields [name=text]'),'CAM');
+  await p.check('#drawFields [name=italic]')
+  assert.match(await p.innerText('#fontCoverage'),/Style unavailable/)
+  await p.click('#fontCoverage button')
+  assert.equal(await p.isChecked('#drawFields [name=italic]'),false)
+  await p.fill('#drawFields [name=text]','CAM🚀🚀')
+  assert.match(await p.innerText('#fontCoverage'),/Missing 1.*U\+1F680/)
+  await p.click('#acceptDraw')
+  assert.ok(await p.isVisible('#drawDialog'))
   await p.fill('#drawFields [name=text]','CAM!');
+  assert.match(await p.innerText('#fontCoverage'),/4 distinct/)
   await p.click('#acceptDraw');
   assert.ok(Math.abs(Number(await p.inputValue('#posX'))-before)>0.001);
   await save('spline.ltstudy');
@@ -143,6 +152,17 @@ try {
   assert.equal(text.shape.text,'CAM!');
   assert.equal(text.dx,1);
   assert.ok(text.shape.guide.length>5);
+  await p.click('#drawProps')
+  await p.check('#drawFields [name=detach]')
+  await p.click('#acceptDraw')
+  await save('flat.ltstudy')
+  await ribbonClick(p,'#saveStudy')
+  await p.waitForFunction(()=>document.querySelector('.project').textContent.includes('flat.ltstudy'))
+  const flat=JSON.parse(readFileSync(dir+'/flat.ltstudy')).layout.groups.at(-1)
+  assert.equal(flat.shape.guide,undefined)
+  assert.equal(flat.shape.text,'CAM!')
+  assert.equal(flat.dx,1)
+  assert.equal(flat.shape.x,text.shape.guide[0].x)
   await pick(dir+'/interaction.ltstudy');
   await ribbonClick(p,'#openStudy');
   await p.waitForFunction(()=>document.querySelector('.project').textContent.includes('interaction.ltstudy'));

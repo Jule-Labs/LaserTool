@@ -50,7 +50,7 @@ Version numbers are proposals, not release dates. Each milestone should be indep
 
 - [x] **LT-24 · Side and travel.** [Per-layer kerf](docs/kerf.md) supports automatic nesting, its inverse, punch and die. Reversing travel preserves compensation. A 30 mm square with 0.20 mm kerf produced 30.200 and 29.800 mm beam spans in Mac preview and exported GRBL. Physical validation remains open.
 - [x] **LT-25 · [Editable splines](docs/curves.md).** Click through multiple points, preview the next span, close or finish, then adjust Bézier handles independently or as a smooth pair. Reopen the study and confirm the anchors, handles and generated geometry survive.
-- [ ] **LT-26 · Typography.** Alpha 3 adds Text on path beside Text, direct creation from a guide and tests for moving and editing curved lettering. Next implement an optional live guide link, robust detachment, explicit replacement of unavailable fonts and a character coverage preview. Test changed guides, mirrored text, overflow and reopening on another OS.
+- [ ] **LT-26 · Typography.** Alpha 3 adds Text on path beside Text, direct creation from a guide and tests for moving and editing curved lettering. 0.28 alpha 3 adds straightening, explicit font alternatives and character coverage for the selected data row. An optional live guide link remains open. Test changed guides, mirrored text, overflow and reopening on another OS.
 - [ ] **LT-27 · Cut preparation.** Automatic holding tabs landed in alpha 1. Preview shows potential release order and supports manual tab patterns. Add lead placement, pierce and overcut with clearance checks against neighbouring parts. Compare compensated output, transfer moves and retained bridges before posting.
 
 ### CamCraft collaboration

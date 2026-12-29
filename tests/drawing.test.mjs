@@ -69,3 +69,21 @@ test('all bundled faces follow a spline and reject overflow',()=>{
    assert.throws(()=>geometry({...s,height:100}),/overflow/);
  }
 });
+
+import {coverage,detachText} from '../desktop/ui/draw-geometry.mjs'
+test('Coverage lists unique unsupported characters and only compatible replacements',()=>{
+ const s={font:'roboto-slab',bold:true,italic:true}
+ const report=coverage(s,'AV\n12')
+ assert.equal(report.available,false)
+ assert.deepEqual(report.alternatives[0],{font:'roboto-slab',italic:false})
+ assert.deepEqual(coverage({...s,italic:false},'🚀🚀A').missing,['🚀'])
+ assert.equal(coverage(s,'🚀').alternatives.length,0)
+ assert.equal(coverage({font:'unknown'},'abc').available,false)
+})
+test('Straightening reversed lettering starts at the last guide point without mutating it',()=>{
+ const s={guide:[{x:0,y:0},{x:4,y:3}],reverse:true,offset:8,text:'Test'}
+ const flat=detachText(s)
+ assert.deepEqual([flat.x,flat.y,flat.offset,flat.align],[4,3,0,'Left'])
+ assert.equal(flat.guide,undefined)
+ assert.equal(s.guide.length,2)
+})

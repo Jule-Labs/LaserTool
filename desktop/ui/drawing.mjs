@@ -258,6 +258,7 @@ export function drawing(api) {
       },
       (_, ps) => setGhost(transform(ps)),
       local,
+      !!old,
     );
   }
   function parameters() {

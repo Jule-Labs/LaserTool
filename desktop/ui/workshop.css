@@ -159,3 +159,7 @@ header{height:50px;min-height:50px;padding:0 16px;gap:14px;flex-wrap:nowrap}
 #lbLayers>div{padding:4px 8px;margin:4px 0}
 #lbAcknowledge{color:#ffcb86;margin-bottom:12px}
 #scanNumber{width:7em}
+#sectionDatum{width:7em}
+#sectionCursor{width:95%}
+#fontCoverage{font-size:12px;overflow-wrap:anywhere}
+#fontCoverage button{margin:4px;padding:4px 8px}

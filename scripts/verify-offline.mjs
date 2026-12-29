@@ -33,7 +33,7 @@ function check(name,args){
 check('host build',['scripts/build.mjs','--host'])
 report.coreSHA256=digest('build/'+process.platform+'-'+process.arch+'/lasertool-core'+(process.platform==='win32'?'.exe':''))
 check('Go and JavaScript tests',['scripts/test.mjs'])
-for(const name of ['placement','raster','lightburn','arcs','kerf','cam','posts','ribbon','registration','camera','calibration','usb']){
+for(const name of ['drawing','draw-tools','draw-interaction','placement','raster','lightburn','arcs','kerf','cam','posts','ribbon','registration','camera','calibration','usb']){
  check(name,['scripts/'+name+'-smoke.mjs'])
 }
 report.finished=new Date().toISOString()

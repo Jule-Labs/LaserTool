@@ -193,12 +193,41 @@ export function sample(ps) {
   };
 }
 const cache = new Map();
-function lettering(s, text) {
+function fontFor(s) {
   const key = s.font + '-' + (s.bold ? 700 : 400) + '-' + (s.italic ? 'italic' : 'normal');
-  check(Object.hasOwn(fonts, key), 'This font style is unavailable. Try regular or Inter.');
+  if (!Object.hasOwn(fonts, key)) return null;
   if (!cache.has(key))
     cache.set(key, parse(Uint8Array.from(atob(fonts[key]), (c) => c.charCodeAt(0)).buffer));
-  const font = cache.get(key),
+  return cache.get(key);
+}
+export function coverage(s, text) {
+  check(text.length <= 500, 'Use up to 500 characters.');
+  const chars = [...new Set(text.replaceAll('\n', ''))];
+  const font = fontFor(s);
+  const missing = font ? chars.filter(c => !font.charToGlyph(c).index) : chars;
+  const alternatives = [];
+  if (!font || missing.length) {
+    for (const family of new Set([s.font, 'inter', 'ibm-plex-mono', 'roboto-slab'])) {
+      for (const italic of s.italic ? [true, false] : [false]) {
+        const option = fontFor({ ...s, font: family, italic });
+        if (option && chars.every(c => option.charToGlyph(c).index)) {
+          alternatives.push({font: family, italic});
+          break;
+        }
+      }
+    }
+  }
+  return {available: !!font, missing, count: chars.length, alternatives};
+}
+export function detachText(s) {
+  const {guide, reverse, ...plain} = s;
+  const anchor = reverse ? guide.at(-1) : guide[0];
+  return {...plain, x: anchor.x, y: anchor.y, align:'Left', baseline:0, offset:0, boxWidth:0};
+}
+function lettering(s, text) {
+  const face = fontFor(s);
+  check(face, 'This font style is unavailable. Choose a replacement.');
+  const font = face,
     size = (s.height * font.unitsPerEm) / font.charToGlyph('H').yMax,
     paths = [];
   const route = s.guide && sample(s.reverse ? [...s.guide].reverse() : s.guide);

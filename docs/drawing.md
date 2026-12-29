@@ -35,3 +35,9 @@ The bundled library and notices ship offline. To rebuild them, run `cd draw-deps
 | Move, rotate, mirror, arrange, nesting | Extend existing Transform and Arrange tools. Reuse the stock and placement model. |
 | Artwork persistence, copy, export | Extend study and clipboard validation. Add SVG artwork export. Reuse legacy import, DAT, preview and GRBL through flattened paths. |
 | Machines, materials, worksheets and output | Reuse existing profiles, tests, operation layers, rehearsal and post processors. Hardware activation and changes to machine delivery are outside this drawing request. |
+
+### Review lettering
+
+Text properties check the current expanded text, including the selected data row. Missing characters are listed once with Unicode codes. Choose a suggested compatible typeface or change the text or style. No replacement is automatic. Check each data row you intend to use. Glyph availability alone cannot guarantee correct script shaping.
+
+To detach existing curved lettering, select the lettering, open Properties and choose **Straighten at guide start**. Preview the result before applying. This resets alignment to left, clears baseline and offset, and starts at the first guide point (last when reversed). The text object retains its transform. The original construction curve stays excluded. Undo restores the previous shape.
