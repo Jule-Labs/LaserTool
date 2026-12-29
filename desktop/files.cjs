@@ -362,7 +362,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
             const {plan,fromWorkshop}=await import('./ui/miyachi-plan.mjs');
             original=(compiled?fromWorkshop(compiled,layout):plan(active.doc,layout)).lines;
           }
-          return {original,units:units.label,lines:decoded.objects.flatMap(o=>o.lines),bounds:decoded.bounds,bytes:data.length};
+          return {original,connected:units.connected,units:units.label,lines:decoded.objects.flatMap(o=>o.lines),bounds:decoded.bounds,bytes:data.length};
         }
         const {canceled,filePath}=await dialog.showSaveDialog(getWindow(),{defaultPath:'LaserTool-OFFLINE-TEST.dat',filters:[{name:'Offline LEC test only',extensions:['dat']}]});
         if(canceled||!filePath)return null;

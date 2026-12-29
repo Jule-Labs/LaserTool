@@ -24,3 +24,7 @@
 .mi-actions div {flex:1;min-width:220px;color:#c1d1cb;line-height:1.5}
 .mi-actions b {color:#f7c88e}
 @media(max-width:780px){.mi-grid{grid-template-columns:1fr}}
+.mi-model {display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px}
+#miModel summary {cursor:pointer}
+#miTimes,#miModel {font-size:13px;color:#dfc493;line-height:1.45}
+#miTimes:empty {display:none}

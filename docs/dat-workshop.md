@@ -72,3 +72,9 @@ In Setup → Lens tables, the managed writer can separate a combined fill and ou
 ## Session evidence
 
 After Check firmware & jobs, expand Compare controller and local DAT profile. The comparison labels controller responses, the imported CTB description, export conventions and local XML separately. It flags differing CTB names, driver names, KFactors and export scales. A missing profile stays unknown. Physical orientation and size still need independent evidence. The comparison is cleared on address or storage change and on close. It never writes settings or stores XML.
+
+## Motion studies
+
+In Miyachi red dot, choose Time study or Coverage. Expand Simulation assumptions to change nominal mark and jump speeds, frequency, spot diameter and delays. These independent inputs never change exported DAT fields. The time model starts at the first point and traverses the decoded paths once. Jump settling occurs after each inter-stroke transfer. Connected mode uses join delay inside strokes. Other endpoints use end delay. Pitch is speed divided by pulse frequency and overlap is the fraction of a spot shared with the next nominal pulse along a straight mark.
+
+Coverage adds translucent strokes at the chosen width (at least one pixel). Separate passes brighten overlapping regions until display saturation. It cannot resolve subpixel detail or self-overlap within one stroke. It does not model optical energy, acceleration, initial travel, physical pulse timing, thermal diffusion or material removal.

@@ -1,3 +1,4 @@
+import {study} from './galvo-study.mjs';
 import {fields,settings} from './miyachi-fields.mjs';
 import {trajectory} from './miyachi-plan.mjs';
 const $=id=>document.getElementById(id);
@@ -10,10 +11,14 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   <div class="dialog-heading"><div><h2 id="miTitle">Miyachi <span>ML-7320D · LEC-1</span></h2></div><button id="miClose" data-close-dialog="miyachi">Close</button></div>
   <div class="mi-grid"><div class="mi-view">
    <div class="mi-bar"><select id="miSource" aria-label="Path source"><option value="outline">Artwork outlines</option><option value="planned">Workshop toolpaths</option></select>
-    <select id="miMode" aria-label="Trace mode"><option>Red dot</option><option>Frame</option></select></div>
+    <select id="miMode" aria-label="Trace mode"><option>Red dot</option><option>Frame</option><option>Time study</option><option>Coverage</option></select></div>
    <div class="mi-screen"><canvas id="miCanvas" aria-label="Red dot simulation from decoded DAT"></canvas><span id="miCursor"></span><span id="miScale"></span></div>
    <div class="mi-bar"><button id="miPlay" class="primary">Play</button><input id="miSeek" aria-label="Path progress" type="range" min="0" max="10000" value="0">
     <select id="miSpeed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+   <details id="miModel" hidden><summary>Simulation assumptions · independent of DAT</summary>
+   <div class="mi-model">${[['mark','Mark mm/s',150],['jump','Jump mm/s',500],['frequency','Pulse kHz',20],['spot','Spot µm',40],['join','Join µs',0],['end','End µs',0],['settle','Jump µs',0]].map(([k,label,value])=>`<label>${label}<input type="number" step="any" min="0" data-study="${k}" value="${value}"></label>`).join('')}</div>
+   <p>One traversal at constant speed from the first point. No acceleration, initial travel, laser switching or device scheduling. Coverage adds repeated strokes at screen resolution, with a minimum 1 px spot. It does not predict heat or removal.</p></details>
+   <div id="miTimes" role="status"></div>
    <div id="miInfo"></div><p class="muted" id="miExplain"></p>
   </div>
   <div class="mi-controls"><div class="mi-bar"><select id="miSection" aria-label="Settings section"></select><select id="miSlot" aria-label="Pen slot"></select></div>
@@ -91,44 +96,77 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
       for(const line of lines)for(const [i,p] of line.entries())g[i?'lineTo':'moveTo'](...project(...p));
       g.stroke();
     }
+    if(track.coverage){
+      g.save();g.globalCompositeOperation='lighter';
+      g.lineWidth=Math.max(1,track.spot*s/1000);g.lineCap='butt';g.strokeStyle='rgba(255,126,40,0.28)';
+      for(const line of data.lines){
+        g.beginPath();
+        for(const [i,p] of line.entries())g[i?'lineTo':'moveTo'](...project(...p));
+        g.stroke();
+      }
+      g.restore();paint();return;
+    }
     if(data.original)strokes(data.original,'#efac50');
     if(track.lines!==data.lines)strokes(data.lines,'#536862');
     strokes(track.lines,'#98cfb9');paint()
   }
   function paint(){
     if(!track||!project)return;
-    const {x,y,skip}=track.sample(fraction),[a,b]=project(x,y),r=window.devicePixelRatio||1;
+    const {x,y,skip,phase}=track.sample(fraction),[a,b]=project(x,y),r=window.devicePixelRatio||1;
     ctx.resetTransform();ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(bg,0,0);ctx.scale(r,r);
     ctx.beginPath();ctx.arc(a,b,skip?3:5,0,2*Math.PI);
     ctx.shadowColor='#ff2917';ctx.shadowBlur=skip?0:14*r;ctx.fillStyle=skip?'#8aaba4':'#ff3026';ctx.fill();
     if(!skip){ctx.beginPath();ctx.arc(a,b,2,0,2*Math.PI);ctx.fillStyle='#fff4c9';ctx.fill()}
-    $('miCursor').textContent=(skip?'Jump  ':'Trace  ')+x.toFixed(2)+' / '+y.toFixed(2)+' mm';
+    $('miCursor').textContent=(phase?phase+'  ':skip?'Jump  ':'Trace  ')+x.toFixed(2)+' / '+y.toFixed(2)+' mm';
     $('miSeek').value=Math.round(fraction*10000);
   }
   function tick(now){
-    if(last!==null)fraction+=Math.min(now-last,100)*Number($('miSpeed').value)/12000;
+    if(last!==null)fraction+=Math.min(now-last,100)*Number($('miSpeed').value)/(track.times?track.total*1000:12000);
     last=now;fraction=Math.min(1,fraction);paint();
     if(fraction>=1)stop();else raf=requestAnimationFrame(tick)
   }
   $('miPlay').onclick=()=>{if(raf)return stop();if(!track)return;if(fraction>=1)fraction=0;$('miPlay').textContent='Pause';raf=requestAnimationFrame(tick)};
   $('miSeek').oninput=()=>{stop();fraction=Number($('miSeek').value)/10000;paint()};
   function trace(){
-    stop();fraction=0;track=trajectory(data.lines,$('miMode').selectedIndex===1);plot()
+    stop();fraction=0;
+    const mode=$('miMode').selectedIndex;
+    $('miModel').hidden=mode<2;
+    $('miTimes').textContent='';
+    if(mode<2)track=trajectory(data.lines,mode===1);
+    else {
+      const inputs=Object.fromEntries([...d.querySelectorAll('[data-study]')].map(el=>[el.dataset.study,el.valueAsNumber]));
+      try{
+        track=study(data.lines,{...inputs,connected:data.connected});
+        track.coverage=mode===3;track.spot=inputs.spot;
+        const t=track.times,ms=n=>(1000*n).toFixed(2);
+        $('miTimes').textContent=(track.coverage?'Brighter = more passes · ':'')+
+          ms(track.total)+' ms nominal · mark '+ms(t.mark)+' · jump '+ms(t.jump)+' · joins '+ms(t.join)+
+          ' · ends '+ms(t.end)+' · settle '+ms(t.settle)+' ms · pitch '+track.pitch.toFixed(2)+' µm · overlap '+(100*track.overlap).toFixed(1)+'%';
+      }catch(err){
+        track=null;c.width=c.width;$('miCursor').textContent=$('miScale').textContent='';
+        $('miTimes').textContent=err.message;
+      }
+    }
+    $('miPlay').disabled=$('miSeek').disabled=!track;
+    if(track)plot()
   }
+  $('miModel').oninput=()=>{if(data)trace()};
   $('miMode').onchange=()=>{if(data)trace()};
   new ResizeObserver(plot).observe(c);
   function lock(value){
     busy=value;
     for(const input of d.querySelectorAll('.mi-controls input,.mi-controls select'))input.disabled=value;
     for(const id of ['miSource','miApply','miClose','miLens'])$(id).disabled=value;
-    for(const id of ['miPlay','miSeek','miMode','miExport'])$(id).disabled=value||!track;
+    for(const id of ['miPlay','miSeek'])$(id).disabled=value||!track;
+    for(const id of ['miMode','miExport'])$(id).disabled=value||!data;
+    for(const el of d.querySelectorAll('[data-study]'))el.disabled=value;
   }
   async function request(save){
     stop();lock(true);report('');
     const planned=$('miSource').value==='planned';
     try{
       if(!save){
-        data=track=null;c.width=c.width;$('miScale').textContent=$('miCursor').textContent='';
+        $('miTimes').textContent='';$('miModel').hidden=true;data=track=null;c.width=c.width;$('miScale').textContent=$('miCursor').textContent='';
         $('miInfo').textContent='Reading back test geometry…';
         $('miExplain').textContent=(planned?'Workshop operations supply paths, passes and fills. Travel is replaced by direct jumps.':'Transformed outlines on included layers, including hidden layers. Workshop fills and passes are omitted.')+' Artwork is centred. Playback is illustrative. Grey dots indicate jumps.';
       }

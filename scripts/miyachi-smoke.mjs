@@ -21,6 +21,15 @@ try{
  assert.match(await p.innerText('#miInfo'),/72.00 × 28.80 mm · 33 paths/);
  await p.click('#miPlay');await p.waitForFunction(()=>Number(document.getElementById('miSeek').value)>0);await p.click('#miPlay');
  await p.selectOption('#miMode',{label:'Frame'});await p.selectOption('#miMode',{label:'Red dot'});
+ await p.selectOption('#miMode',{label:'Time study'});
+ assert.match(await p.innerText('#miTimes'),/pitch 7.50 µm/);
+ await p.click('#miModel summary');
+ await p.fill('[data-study="frequency"]','0');
+ assert.equal(await p.isDisabled('#miPlay'),true);
+ await p.fill('[data-study="frequency"]','10');
+ await p.selectOption('#miMode',{label:'Coverage'});
+ assert.match(await p.innerText('#miTimes'),/pitch 15.00 µm/);
+ await p.selectOption('#miMode',{label:'Red dot'});
  await p.selectOption('#miSlot','3');await p.fill('[data-field="Profiles.MarkSpeed.3"]','175');
  await p.screenshot({path:'build/miyachi.png'});
  await p.selectOption('#miSection','Lens');await p.fill('[data-field="Lens.FocalLength"]','160');
