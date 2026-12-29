@@ -91,6 +91,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
       for(const line of lines)for(const [i,p] of line.entries())g[i?'lineTo':'moveTo'](...project(...p));
       g.stroke();
     }
+    if(data.original)strokes(data.original,'#efac50');
     if(track.lines!==data.lines)strokes(data.lines,'#536862');
     strokes(track.lines,'#98cfb9');paint()
   }
@@ -135,6 +136,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
       if(save){if(result)report('Saved '+result.name+' · '+result.bytes.toLocaleString()+' bytes.');return}
       data=result;trace();$('miExplain').textContent+=' '+data.units+' · Setup → Lens tables to change.';
       const {width,height,count}=data.bounds;
+      if(data.original)$('miExplain').textContent+=' Amber shows original paths under green output. Removed '+(data.original.reduce((n,l)=>n+l.length,0)-count)+' samples.';
       $('miInfo').textContent=width.toFixed(2)+' × '+height.toFixed(2)+' mm · '+data.lines.length+' paths · '+count.toLocaleString()+' points · DAT read-back verified';
     }catch(err){
       if(!save){$('miInfo').textContent='Preview unavailable';data=track=null}

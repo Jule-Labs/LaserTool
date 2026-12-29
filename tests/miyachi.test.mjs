@@ -122,3 +122,28 @@ test('DAT profile defaults keep power at zero and reject nonpositive speed overr
   }
  }
 });
+
+import {fitStroke} from '../desktop/stroke-fit.mjs';
+test('stroke fitting pins tiny corners, reversals, extrema, stationary lines and closure',()=>{
+ const path=[[0,0],[0,0],[1,0],[2,0],[2,.01],[2,0],[3,0],[0,0]];
+ assert.equal(fitStroke(path,0),path);
+ assert.deepEqual(fitStroke(path,.1),[[0,0],[2,0],[2,.01],[2,0],[3,0],[0,0]]);
+ assert.deepEqual(fitStroke([[0,0],[0,0],[0,0]],.1),[[0,0],[0,0],[0,0]]);
+ for(const t of [-1,.11,NaN,null])assert.throws(()=>fitStroke(path,t));
+});
+test('both writers preserve stroke count and bound sampled circle deviation',()=>{
+ const points=Array.from({length:720},(_,i)=>({x:10*Math.cos(i*Math.PI/360),y:10*Math.sin(i*Math.PI/360)}));
+ const source={paths:[{layer:'Ring',closed:true,points},{layer:'Ring',closed:false,points:points.slice(0,51)}]};
+ const layout=newProject(source,{groups:[{dx:0,dy:0,items:[0,1].map(index=>({index,dx:0,dy:0}))}]});
+ for(const managed of [false,true])for(const connected of [false,true]){
+   const [ring,arc]=decodeDAT(encodeDAT(source,layout,null,null,{managed,connected,toleranceMM:.01})).objects[0].lines;
+   assert.deepEqual(ring[0],ring.at(-1));
+   assert.notDeepEqual(arc[0],arc.at(-1));
+   assert.ok(ring.length<200 && ring.length>60);
+   for(let i=1;i<ring.length;i++){
+     const [a,b]=ring[i-1], [c,d]=ring[i];
+     assert.ok(10-Math.hypot((a+c)/2,(b+d)/2)<=.01001);
+   }
+ }
+ assert.throws(()=>encodeDAT(source,layout,null,{width:19.99,height:20},{toleranceMM:.1}),/exceeds/);
+});

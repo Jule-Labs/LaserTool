@@ -1,4 +1,5 @@
 // Bounded offline subset of WinLase LAN 5.1.11.14. Never dispatch jobs.
+import { fitStroke, tolerance } from './stroke-fit.mjs';
 import { settings, fields, fieldType } from './ui/miyachi-fields.mjs';
 import { plan, extent, fromWorkshop } from './ui/miyachi-plan.mjs';
 import { readContainer, writeContainer, fromRecords } from './dat-container.mjs';
@@ -35,6 +36,10 @@ export function encodeDAT(doc, layout, compiled, field, options = {}) {
     throw Error(
       'Centred DAT geometry exceeds the ' + field.width + ' × ' + field.height + ' mm machine field.',
     );
+  if (tolerance(options.toleranceMM)) {
+    if (bounds.count > 250000) throw Error('Too many input points for stroke fitting.');
+    for (const o of objects) o.lines = o.lines.map(line => fitStroke(line, options.toleranceMM));
+  }
   for (const o of objects) o.vectors = encodeVectors(o.lines, scale, fieldUnits, 'lec1', options.connected === true);
   const records = managed
     ? managedRecords(layout, objects)

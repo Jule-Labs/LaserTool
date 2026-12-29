@@ -1,3 +1,4 @@
+import { tolerance } from './stroke-fit.mjs';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -91,6 +92,7 @@ export function optics(store, readProfiles, dialog, window, read) {
       scale = fieldUnits ? lens.calfactor : 1000;
     return {
       scale,
+      toleranceMM: tolerance(choice.toleranceMM),
       connected: choice.connected === true,
       managed,
       fieldUnits,
@@ -99,6 +101,7 @@ export function optics(store, readProfiles, dialog, window, read) {
         ' · ' +
         (fieldUnits ? scale + ' bits/mm (experimental)' : '1,000 units/mm') +
         (choice.connected === true ? ' · connected strokes' : '') +
+        (choice.toleranceMM ? ' · fit ' + choice.toleranceMM + ' mm' : '') +
         (lens ? ' · ' + lens.stem : ''),
     };
   }
@@ -145,6 +148,7 @@ export function optics(store, readProfiles, dialog, window, read) {
         lens: entry?.id || '',
         fieldUnits: !!input.fieldUnits,
         managed: !!input.managed,
+        toleranceMM: tolerance(input.toleranceMM),
         connected: input.connected === true,
       });
       await store.write(key, db, limit);

@@ -344,7 +344,14 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const compiled=payload.planned===true?await worker('--preview',{sources:active.sources,layout,field}):null;
         const units=await (await optics).options();
         const data=encodeDAT(active.doc,layout,compiled,field,units),decoded=decodeDAT(data,units);
-        if(action==='preview-dat')return {units:units.label,lines:decoded.objects.flatMap(o=>o.lines),bounds:decoded.bounds,bytes:data.length};
+        if(action==='preview-dat'){
+          let original;
+          if(units.toleranceMM){
+            const {plan,fromWorkshop}=await import('./ui/miyachi-plan.mjs');
+            original=(compiled?fromWorkshop(compiled,layout):plan(active.doc,layout)).lines;
+          }
+          return {original,units:units.label,lines:decoded.objects.flatMap(o=>o.lines),bounds:decoded.bounds,bytes:data.length};
+        }
         const {canceled,filePath}=await dialog.showSaveDialog(getWindow(),{defaultPath:'LaserTool-OFFLINE-TEST.dat',filters:[{name:'Offline LEC test only',extensions:['dat']}]});
         if(canceled||!filePath)return null;
         if(path.extname(filePath).toLowerCase()!=='.dat')throw Error('Choose a .dat filename');

@@ -58,3 +58,9 @@ The documented Remote API identifies the active laser driver by name. It does no
 ## Experimental stroke timing
 
 Choose **Setup → Lens tables → Stroke timing → Connected** and apply to the active DAT profile. The default remains Mark delay per segment. Connected mode preserves the line geometry, uses Pen 0 PolyDelay between successive segments and keeps MarkDelay at each stroke end. Pen 0 settings are raw values. An unset PolyDelay is serialized as zero by the managed writer. Jumps remain separate and no smoothing or curve fitting is applied. These settings affect only disabled offline exports. See [the emulator comparison](managed-dat.md#connected-stroke-replay).
+
+## Optional stroke fitting
+
+In **Setup → Lens tables**, choose a stroke tolerance from 0 to 0.1 mm. Zero leaves every sample intact. The tolerance applies to the sampled path before DAT coordinate rounding, independently of stroke timing. Review the amber source under the green read-back in Miyachi red dot. The comparison covers transformed outlines or the selected workshop paths, including hatch lines.
+
+The fitter never joins strokes. It preserves endpoints, axis extrema, reversals and turns of 30° or more. Smaller features can change within tolerance. The original points are retained if the bounded search runs out of work or would collapse a closed contour. The field check uses the complete source bounds. This cannot recover detail missing from the source sampling or establish physical accuracy.

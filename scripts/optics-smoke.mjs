@@ -48,11 +48,13 @@ try {
   await p.click('#ctbImport');
   await p.waitForFunction(() => document.querySelector('#lensMeta').innerText.includes('590 bits/mm'));
   await p.selectOption('#datUnits', 'field');
+  await p.fill('#datFit', '0.01');
   await p.selectOption('#datStroke', 'connected');
   await p.click('#ctbApply');
   await p.waitForFunction(() =>
     document.querySelector('#lensEditor .feedback').textContent.includes('Saved'),
   );
+  assert.equal(await p.inputValue('#datFit'), '0.01');
   assert.equal(await p.inputValue('#datStroke'), 'connected');
   await p.screenshot({ path: 'build/lens.png' });
   await p.click('#lensEditor .done');
