@@ -31,6 +31,7 @@ async function connectionReport(lab,{binary,run}={}){
  report.hostLifecycle=lab.hostSnapshot?.()||null;
  report.transport=await transportReport(binary,run);
  try{report.ports=await listPorts();}catch(e){report.inventoryStatus='unavailable';report.inventoryError=e.message;}
+ if(process.platform==='darwin')report.appleUSB=await macInventory(report.ports,run);
  const root=process.env.LASERTOOL_VIRTUALCNC_ROOT||path.join(os.homedir(),'Projects/Jule Labs/VirtualCNC');
  const supported=['darwin','linux'].includes(process.platform);
  report.virtualCNC={supported,installed:false};
@@ -42,3 +43,28 @@ async function connectionReport(lab,{binary,run}={}){
  return report;
 }
 module.exports={listPorts,connectionReport,transportReport};
+
+// Passive Apple USB registry snapshots. Preserve location IDs for comparisons,
+// never include device labels, serial strings or process names.
+async function macInventory(ports,run=execute){
+ const opts={timeout:3500,maxBuffer:512*1024};
+ let locations=null,held=null;
+ try{
+  const {stdout}=await run('/usr/sbin/ioreg',['-p','IOUSB','-w','0'],opts);
+  if(/<class IORegistryEntry|<class IOUSBHostDevice|<class AppleUSB/.test(stdout)){
+   locations=[...new Set([...stdout.matchAll(/@([a-f0-9]{1,16})\s+<class\s/gi)].map(m=>m[1].toLowerCase()))];
+  }
+ }catch{}
+ const paths=ports.map(p=>p.path).filter(name=>/^\/dev\/cu\.[A-Za-z0-9_.-]+$/.test(name));
+ if(paths.length){
+  try{
+   const names=paths.flatMap(n=>[n,n.replace('/cu.','/tty.')]);
+   const {stdout}=await run('/usr/sbin/lsof',['-nP','-Fn',...names],opts);
+   held=[...new Set(stdout.split('\n').filter(l=>l.startsWith('n/dev/')).map(l=>l.slice(1).replace('/tty.','/cu.')).filter(n=>paths.includes(n)))];
+  }catch(e){
+   if(e.code===1&&!e.stderr&&!e.stdout)held=[];
+  }
+ }
+ return {locations,held};
+}
+module.exports.macInventory=macInventory;

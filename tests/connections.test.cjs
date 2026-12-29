@@ -18,6 +18,27 @@ test('transport report asks only for implementation metadata and never accepts i
  assert.equal((await transportReport('backend',async()=>({stdout:'not JSON'}))).available,false);
 });
 test('report only requests a passive snapshot; failure is distinct from no device',async()=>{
- const calls=[];const report=await connectionReport({request:async action=>{calls.push(action);throw Error('offline');}});
+ const calls=[];const report=await connectionReport({request:async action=>{calls.push(action);throw Error('offline');}},{run:async()=>{throw Error('mock')}});
  assert.deepEqual(calls,['snapshot']);assert.equal(report.hardwareEnabled,false);assert.equal(report.simulator.available,false);assert.equal(report.simulator.error,'offline');assert.equal(report.physicalQualification.status,'not performed');
+});
+test('Mac comparison separates USB enumeration, serial ports and visible handles',async()=>{
+ const {macInventory}=require('../desktop/connections.cjs');
+ const {comparison}=await import('../desktop/ui/usb-inventory.mjs');
+ const ports=[{path:'/dev/cu.usbmodem0001'}];
+ const run=async(cmd,args)=>{
+   if(cmd.endsWith('ioreg')){
+     assert.deepEqual(args,['-p','IOUSB','-w','0']);
+     return {stdout:'+-o private@01010000  <class IOUSBHostDevice, id 1>'};
+   }
+   assert.equal(cmd,'/usr/sbin/lsof');
+   return {stdout:'p327\nn/dev/tty.usbmodem0001\nn/private\n'};
+ };
+ const appleUSB=await macInventory(ports,run);
+ assert.deepEqual(appleUSB,{locations:['01010000'],held:[ports[0].path]});
+ const a={ports:[],appleUSB:{locations:[],held:[]},inventoryStatus:'available'};
+ assert.match(comparison(a,a),/No new USB/);
+ assert.match(comparison(a,{...a,appleUSB}),/No new serial/);
+ assert.match(comparison(a,{...a,ports,appleUSB}),/Open handles/);
+ const missing=await macInventory([],async()=>{throw Error('no access')});
+ assert.match(comparison(a,{...a,appleUSB:missing}),/cannot be determined/);
 });

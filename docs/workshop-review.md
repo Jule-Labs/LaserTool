@@ -29,3 +29,7 @@ The library is local to this installation. Generated studies retain editable vec
 After a Windows engraving session, disconnect and expand **Last engraving → Save redacted JSON**. The report lasts for the current app session and is replaced by the next engraving. It records a plan hash, build information when available, a recognized firmware identifier, delivery mode, elapsed time, pause and Idle counts, final outcome and available queue statistics. Only the worker's explicit verified-return message records a verified return. This is a controller report, not optical verification. Missing telemetry is left out. A dropped connection never implies successful completion.
 
 The export excludes images, filenames, coordinates, serial port names and raw controller text. A plan hash can still identify a known job. Review the file before sharing.
+
+## Mac USB inventory
+
+In Connection diagnostics, refresh with the device disconnected. Open **Compare USB connections**, pin that sample and refresh after connecting one device. For a hub test, pin with the hub already present. The comparison uses registry locations, serial device names and visible file handles. Location changes alone cannot identify the Falcon. A process holding either the tty or cu entry is a possible conflict. No visible handle does not prove availability. A passive inventory cannot distinguish an unresponsive GRBL board from an unrelated serial device. LaserTool's live USB path remains Windows-only.
