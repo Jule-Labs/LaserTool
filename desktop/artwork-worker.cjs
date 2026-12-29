@@ -3,7 +3,7 @@ const LIMIT=24*1024*1024;
 function createArtworkWorker(binary){
  const tasks=new Set();let preview=null;
  function request(mode,value){
-  if(!['--preview','--audit-linear','--import-artwork','--export-gcode','--export-arcs','--frame-lab'].includes(mode))throw new Error('Unsupported artwork worker mode');
+  if(!['--gray16','--preview','--audit-linear','--import-artwork','--export-gcode','--export-arcs','--frame-lab'].includes(mode))throw new Error('Unsupported artwork worker mode');
   const text=JSON.stringify(value);if(Buffer.byteLength(text)>LIMIT)throw new Error('Request exceeds size limit');
   return new Promise((resolve,reject)=>{
    const task={cancelled:false,process:null};tasks.add(task);if(mode==='--preview')preview=task;

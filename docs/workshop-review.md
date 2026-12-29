@@ -57,3 +57,7 @@ Named fixtures are stored locally by machine choice and bed dimensions. Loading 
 After building Preview, expand **Cut order**. Select a closure to zoom to the cut and the first subsequent powered path that touches, crosses or lies inside it. The timeline moves near the end of that cut. Repeated passes are included deliberately because software cannot tell which pass will break through. Move engraving or inside cuts earlier where needed.
 
 The review checks individual powered closed cut paths. It counts holding gaps separately and cannot infer release from multiple open paths, kerf width, heat or stock movement. Large jobs show an incomplete review when the comparison limit is reached. The check never reorders or removes work.
+
+## Use a numeric height map
+
+Relief CAM accepts unsigned 16-bit grayscale PNG files without transparency up to 16 MB and 12 megapixels. Confirm the **16-bit grayscale** label after loading. The numeric reader ignores display gamma and averages raw values over each grid cell before pass selection. Zero represents maximum removal and 65535 represents untouched stock by default. **White removes more** reverses this. The target range comes from the chosen coupon or pass count. Pixel values do not encode physical units. The study retains the generated lines, so keep the original map to reslice later.

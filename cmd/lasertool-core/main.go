@@ -24,6 +24,15 @@ type response struct {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--gray16" {
+		result, err := decodeDepth(os.Stdin)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		json.NewEncoder(os.Stdout).Encode(result)
+		return
+	}
 	if len(os.Args) == 3 && os.Args[1] == "--usb-grbl" {
 		port, err := serialport.OpenUSB(os.Args[2])
 		if err == nil {

@@ -17,6 +17,27 @@ function imageFraction(data,i,invert){
  return Math.min(1,Math.max(0,(invert?light:1-light)*data[j+3]/255))
 }
 
+// Area-weighted mean over the physical footprint of each grid cell.
+export function numericMap({samples,width,height},{rows,cols},invert){
+ if(samples.length!==width*height*2)throw Error('Depth sample count mismatch.')
+ const data=new DataView(samples.buffer,samples.byteOffset,samples.byteLength)
+ const sx=width/cols,sy=height/rows
+ return i=>{
+  const col=i%cols,row=Math.floor(i/cols)
+  const x0=col*sx,x1=Math.min(width,(col+1)*sx),y0=row*sy,y1=Math.min(height,(row+1)*sy)
+  let sum=0
+  for(let y=Math.floor(y0);y<y1;y++){
+   const h=Math.min(y1,y+1)-Math.max(y0,y)
+   for(let x=Math.floor(x0);x<x1;x++){
+    const w=Math.min(x1,x+1)-Math.max(x0,x)
+    sum+=w*h*data.getUint16(2*(y*width+x),false)
+   }
+  }
+  const value=Math.min(1,Math.max(0,sum/(65535*sx*sy)))
+  return invert?value:1-value
+ }
+}
+
 export function quantize(data,{cols,rows,levels},invert,mapper){
  if(data.length!==4*cols*rows)throw Error('Invalid depth map.')
  const depth=new Uint8Array(cols*rows)
@@ -73,7 +94,7 @@ export function installRelief(add){
  const d=document.createElement('dialog')
  d.id='reliefDialog';d.className='tool-dialog'
  d.innerHTML=`<div class="dialog-heading"><h2>Relief CAM</h2><button id="cancelRelief">Close</button></div>
- <p>Load an STL facing +Z or a PNG / JPEG depth map. Width sets the physical scale.</p>
+ <p>Load an STL facing +Z or a PNG / JPEG depth map, including 16-bit grayscale PNG. Width sets the physical scale.</p>
  <div class="compact-row"><input id="depthFile" type="file" accept=".stl,image/png,image/jpeg"><button id="depthDemo">Try a dome</button><button id="depthSteps">Calibration steps</button></div>
  <p id="surfaceSource" class="muted"></p><div class="reliefGrid"><div>
  <label>Width (mm)<input type="number" id="depthWidth" value="25" step=".1" min=".1" max="400"></label>
@@ -173,6 +194,14 @@ export function installRelief(add){
     fraction=i=>Number.isFinite(z[i])?(invert?z[i]-low:high-z[i])/(high-low):null
     depth=meshDepth(projection,config.levels,invert,mapper)
     $('surfaceSource').textContent=(source.vertices.length/9).toLocaleString()+' triangles · Top surface only. Hidden faces and undercuts are omitted. Visible height range maps to the slice count.'
+   }else if(source.samples){
+    fraction=numericMap(source,config,invert)
+    depth=new Uint8Array(rows*cols)
+    for(let i=0;i<depth.length;i++){
+     const v=fraction(i)
+     depth[i]=mapper?mapper.map(v):Math.round(v*config.levels)
+    }
+    $('surfaceSource').textContent='16-bit grayscale · '+source.width+' × '+source.height+' · numeric samples averaged over each cell · '+(invert?'white':'black')+' removes most.'
    }else if(source.steps){
     depth=staircase(config)
     fraction=i=>depth[i]/config.levels
@@ -203,7 +232,7 @@ export function installRelief(add){
  }
  $('depthFile').onchange=async()=>{
   const token=++revision,file=$('depthFile').files[0]
-  source?.close?.();source=null;projection=null;clear('Reading image…')
+  source?.close?.();source=null;projection=null;$('surfaceSource').textContent='';clear('Reading image…')
   try{
    if(file&&/\.stl$/i.test(file.name)){
     if(file.size>16000000)throw Error('Choose an STL up to 16 MB.')
@@ -212,11 +241,21 @@ export function installRelief(add){
     return
    }
    if(!file||!['image/png','image/jpeg'].includes(file.type)||file.size>16000000)throw Error('Choose an STL, PNG or JPEG up to 16 MB.')
+   const header=new Uint8Array(await file.slice(0,26).arrayBuffer())
+   if(token!==revision)return
+   if(header[0]===137&&header[1]===80&&header[24]===16){
+    if(header[25]!==0)throw Error('Convert 16-bit color or alpha to grayscale without transparency for numeric depth.')
+    const bytes=new Uint8Array(await file.arrayBuffer())
+    if(token!==revision)return
+    const gray=await window.laserTool.study('decode-depth',bytes)
+    if(token===revision)use(gray)
+    return
+   }
    const bitmap=await createImageBitmap(file)
    if(token!==revision){bitmap.close();return}
    if(bitmap.width*bitmap.height>25000000){bitmap.close();throw Error('Reduce the image to 25 megapixels or less.')}
    use(bitmap)
-  }catch(e){if(token===revision)clear(e.message)}
+  }catch(e){if(token===revision){source=null;$('surfaceSource').textContent='';clear(e.message)}}
  }
  $('depthSteps').onclick=()=>{
   revision++;source?.close?.();$('depthFile').value=''

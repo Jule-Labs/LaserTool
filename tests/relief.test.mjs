@@ -101,3 +101,16 @@ test('Sections follow local XY, preserve voids and use measured means',()=>{
  assert.equal(y.missing,1)
  assert.equal(section(model,'Y',2).max,11)
 })
+
+import {numericMap} from '../desktop/ui/relief.mjs'
+test('Numeric PNG preserves adjacent levels and averages cell footprints',()=>{
+ const image={width:3,height:1,samples:Uint8Array.of(0,0,128,0,128,1)}
+ const direct=numericMap(image,{cols:3,rows:1},true)
+ assert.equal(direct(2)-direct(1)>0,true)
+ assert.equal(direct(2),32769/65535)
+ const half=numericMap(image,{cols:2,rows:1},false)
+ assert.equal(half(0),1-32768/3/65535)
+ const wide=numericMap(image,{cols:6,rows:2},true)
+ assert.equal(wide(11),direct(2))
+ assert.throws(()=>numericMap({...image,height:3},{cols:1,rows:1},false))
+})

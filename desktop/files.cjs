@@ -99,6 +99,11 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         await atomicWrite(out.filePath,JSON.stringify(report,null,2)+'\n');
         return true;
       }
+      if(action==='decode-depth'){
+        if(!(payload instanceof Uint8Array)||payload.length>16000000)throw Error('Invalid PNG payload.')
+        const {width,height,samples}=await worker('--gray16',Buffer.from(payload).toString('base64'))
+        return {width,height,samples:Buffer.from(samples,'base64')}
+      }
       if(action==='camera-target'){
         if(!['pdf','svg'].includes(payload))throw Error('Unknown target format')
         const {tiles,svg}=await import('./ui/bed-markers.mjs')
