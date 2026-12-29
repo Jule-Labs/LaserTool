@@ -2,6 +2,7 @@ import {installRegistration} from './registration.mjs'
 import {installBedCamera} from './bed-camera.mjs'
 import {workshop} from './workshop.mjs';
 import {drawing} from './drawing.mjs';
+import {installRaster} from './raster-editor.mjs'
 import {installRelief} from './relief.mjs';
 import {installLayers} from './layer-table.mjs';
 import {installPosts} from './posts.mjs';
@@ -243,6 +244,7 @@ installRelief((slices,config)=>{
  refresh();fitAll()
  $('placementStatus').textContent='Relief layers added at XY 0,0. Output is off. Position all selected slices together, then assign settings in Layers & repeats.'
 });
+installRaster(()=>reviewedProfile)
 let usbMachine=false
 window.addEventListener('usb-artwork',event=>{
  const d=event.detail

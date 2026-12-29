@@ -1,0 +1,130 @@
+import {defaults,settings,geometry,tones,planRaster} from './raster.mjs'
+
+export function installRaster(profile){
+ const d=document.createElement('dialog')
+ d.id='rasterEditor'
+ const trigger=document.createElement('button')
+ trigger.id='openRaster';trigger.textContent='Raster engraving…'
+ document.getElementById('openRelief').after(trigger)
+ const controls=(items)=>items.map(([id,label])=>'<label>'+label+'<input id="ras_'+id+'" type="number" step="any"></label>').join('')
+ d.innerHTML=`<div class="dialog-heading"><h2>Raster engraving</h2><button id="rasClose">Close</button></div>
+ <div class="compact-row"><button id="rasLoad">Open image or raster job…</button><button id="rasDemo">Test tones</button><button id="rasSave">Save raster job…</button><button id="rasReset">Reset settings</button></div>
+ <p id="rasName" class="muted"></p>
+ <div class="rasGrid"><div>
+ <div class="rasFields">
+ <label>Mode<select id="ras_method"><option value="gray">Grayscale</option><option value="threshold">Threshold</option><option value="floyd">Floyd–Steinberg</option><option value="atkinson">Atkinson</option></select></label>
+ <label>Rotate clockwise<select id="ras_rotation"><option>0</option><option>90</option><option>180</option><option>270</option></select></label>
+ ${controls([['width','Width · mm'],['pitch','Max interval · mm'],['x','Left X · mm'],['y','Bottom Y · mm'],['speed','Speed · mm/min'],['power','Max power · %'],['overscan','Overscan per end · mm'],['offset','Reverse shift · mm']])}
+ </div>
+ <div class="compact-row"><label><input id="ras_bidirectional" type="checkbox">Alternating</label><label><input id="ras_air" type="checkbox">Air</label><label><input id="ras_invert" type="checkbox">Negative</label></div>
+ <details open><summary>Tone</summary><div class="rasFields">
+ ${controls([['brightness','Brightness ±100'],['contrast','Contrast ±100'],['gamma','Gamma'],['threshold','Ink threshold']])}</div></details>
+ <details><summary>Crop original · % removed</summary><div class="rasFields">
+ ${controls([['left','Left'],['right','Right'],['top','Top'],['bottom','Bottom']])}</div></details>
+ </div><div>
+ <div class="compact-row"><button id="rasFit">Fit</button><button id="rasActual">1 pixel per cell</button><button id="rasBed">Bed & travel</button></div>
+ <div id="rasViewport"><canvas id="rasCanvas" aria-label="Processed engraving pixels"></canvas></div>
+ <p id="rasSize"></p><p id="rasInfo" role="status"></p>
+ <p class="muted">Standalone job · absolute G54 coordinates · no study layers or stock limits. Check clamps, starting travel and overscan separately. Experimental GRBL M4 file only.</p>
+ <button class="primary" id="rasExport" disabled>Export raster G-code…</button>
+ <p id="rasStatus" role="status"></p></div></div>`
+ document.body.append(d)
+ const $=id=>d.querySelector('#'+id),field=k=>$('ras_'+k),canvas=$('rasCanvas'),ctx=canvas.getContext('2d')
+ let source,file,plan,view='fit',timer,busy=false
+ const status=s=>$('rasStatus').textContent=s
+ const read=()=>settings(Object.fromEntries(Object.keys(defaults).map(k=>[k,typeof defaults[k]==='boolean'?field(k).checked:k==='method'?field(k).value:field(k).value===''?NaN:Number(field(k).value)])))
+ function write(c){
+  for(const k of Object.keys(defaults)){
+   if(typeof defaults[k]==='boolean')field(k).checked=c[k]
+   else field(k).value=c[k]
+  }
+ }
+ function paint(){
+  if(!plan)return
+  const {pixels,cols,rows,config:c,height}=plan
+  const image=document.createElement('canvas');image.width=cols;image.height=rows
+  const g=image.getContext('2d'),data=g.createImageData(cols,rows),peak=Math.round(c.power*10)
+  for(let i=0;i<pixels.length;i++){
+   const v=255-(peak?Math.round(pixels[i]*peak/255)*255/peak:pixels[i]),j=i*4
+   data.data[j]=data.data[j+1]=data.data[j+2]=v;data.data[j+3]=255
+  }
+  g.putImageData(data,0,0)
+  canvas.className=view
+  if(view!=='bed'){
+   canvas.width=cols;canvas.height=rows;ctx.drawImage(image,0,0)
+   canvas.style.aspectRatio=view==='fit'?c.width+'/'+height:'auto'
+   return
+  }
+  const bed=profile().field,scale=800/Math.max(bed.width,bed.height)
+  canvas.width=Math.ceil(bed.width*scale);canvas.height=Math.ceil(bed.height*scale);canvas.style.aspectRatio='auto'
+  ctx.fillStyle='#32443e';ctx.fillRect(0,0,canvas.width,canvas.height)
+  const y=(bed.height-c.y-height)*scale,shift=c.bidirectional&&rows>1?c.offset:0
+  ctx.drawImage(image,c.x*scale,y,c.width*scale,height*scale)
+  ctx.strokeStyle='#ffcb59';ctx.lineWidth=2
+  ctx.strokeRect((c.x-c.overscan+Math.min(0,shift))*scale,y,(c.width+c.overscan*2+Math.abs(shift))*scale,height*scale)
+ }
+ function render(){
+  clearTimeout(timer);plan=null;$('rasExport').disabled=true;$('rasSave').disabled=!source
+  $('rasSize').textContent='';canvas.width=1;canvas.height=1
+  const p=profile()
+  $('rasName').textContent=(file?.name||'Choose a PNG or JPEG')+' · '+p.name+' · '+p.field.width+' × '+p.field.height+' mm'
+  field('threshold').disabled=field('method').value!=='threshold'
+  field('offset').disabled=!field('bidirectional').checked
+  $('rasInfo').textContent=''
+  if(!source)return
+  try{
+   const config=read(),{sx,sy,sw,sh,height,cols,rows}=geometry(source.width,source.height,config)
+   const image=document.createElement('canvas');image.width=cols;image.height=rows
+   const g=image.getContext('2d'),swap=config.rotation%180!==0,w=swap?rows:cols,h=swap?cols:rows
+   g.imageSmoothingQuality='high';g.translate(cols/2,rows/2);g.rotate(config.rotation*Math.PI/180)
+   g.drawImage(source,sx,sy,sw,sh,-w/2,-h/2,w,h)
+   const pixels=tones(g.getImageData(0,0,cols,rows).data,cols,rows,config)
+   plan={config,cols,rows,height,pixels,profile:p.id}
+   paint()
+   $('rasSize').textContent=config.width+' × '+height.toFixed(3)+' mm · '+cols+' × '+rows+' cells · row interval '+(height/rows).toFixed(4)+' mm'
+   const r=planRaster(plan,p.field)
+   if(p.kind!=='grbl')throw Error('Choose a GRBL profile in Setup before exporting.')
+   $('rasInfo').textContent=r.scans+' scans · '+r.blocks.toLocaleString()+' runs · X travel '+r.left.toFixed(3)+'…'+r.right.toFixed(3)+' mm · '+r.seconds.toFixed(1)+' s at feed, excluding transfers and acceleration.'
+   $('rasExport').disabled=busy
+  }catch(e){$('rasInfo').textContent=e.message}
+ }
+ async function action(fn){
+  if(busy)return
+  busy=true;status('');d.inert=true
+  try{await fn()}catch(e){status(e.message)}
+  finally{busy=false;d.inert=false;render()}
+ }
+ async function load(next){
+  const decoded=await createImageBitmap(new Blob([next.bytes]))
+  try{if(decoded.width*decoded.height>25000000)throw Error("Use an image up to 25 megapixels.")}catch(e){decoded.close();throw e}
+  source?.close();source=decoded;file=next;write(next.config)
+ }
+ $('rasLoad').onclick=()=>action(async()=>{
+  const next=await window.laserTool.study('raster-open')
+  if(next)await load({...next,config:settings(next.config||defaults)})
+ })
+ $('rasDemo').onclick=()=>action(async()=>{
+  const c=document.createElement('canvas');c.width=320;c.height=160
+  const g=c.getContext('2d'),grad=g.createLinearGradient(0,0,320,0)
+  grad.addColorStop(0,'black');grad.addColorStop(1,'white');g.fillStyle=grad;g.fillRect(0,0,320,110)
+  for(let i=0;i<10;i++){g.fillStyle='hsl(0 0% '+i*100/9+'%)';g.fillRect(i*32,110,32,50)}
+  const blob=await new Promise(r=>c.toBlob(r))
+  await load({name:'Test tones',bytes:new Uint8Array(await blob.arrayBuffer()),config:defaults})
+ })
+ $('rasSave').onclick=()=>action(async()=>{
+  if(await window.laserTool.study('raster-save',{bytes:file.bytes,config:read()}))status('Saved editable raster job with original image.')
+ })
+ $('rasExport').onclick=()=>action(async()=>{
+  if(!plan)return
+  const saved=await window.laserTool.study('raster-export',plan)
+  if(saved)status('Exported '+saved)
+ })
+ $('rasReset').onclick=()=>{write(defaults);status('');render()}
+ for(const mode of ['Fit','Actual','Bed'])$('ras'+mode).onclick=()=>{view=mode.toLowerCase();paint()}
+ d.oninput=()=>{plan=null;$('rasExport').disabled=true;status('');clearTimeout(timer);timer=setTimeout(render,100)}
+ d.oncancel=e=>{if(busy)e.preventDefault()}
+ $('rasClose').onclick=()=>d.close()
+ d.onclose=()=>{clearTimeout(timer);plan=null}
+ trigger.onclick=()=>{status('');d.showModal();render()}
+ write(defaults)
+}

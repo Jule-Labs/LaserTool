@@ -1,0 +1,33 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {defaults,settings,geometry,tones,planRaster} from '../desktop/ui/raster.mjs'
+const config={...defaults,width:4,pitch:1,power:10,offset:.3}
+const job={config,pixels:Uint8Array.of(255,255,0,128,255,0,0,64),cols:4,rows:2,height:2}
+const field={width:400,height:415}
+test('Alternating scan, merged runs, blank travel, shift and power',()=>{
+ const r=planRaster(job,field,true)
+ assert.equal(r.blocks,6)
+ assert.equal(r.scans,2)
+ assert.match(r.code,/G0 X8 Y11.5\nM4 S0\nF1200\nG1 X10 S0\nG1 X12 S100\nG1 X13 S0\nG1 X14 S50\nG1 X16 S0/)
+ assert.match(r.code,/M5 S0\nG0 X16.3 Y10.5\nM4 S0\nF1200\nG1 X14.3 S0\nG1 X13.3 S25\nG1 X11.3 S0\nG1 X10.3 S100\nG1 X8.3 S0\nM5 S0\nM9\nM2/)
+ assert.doesNotMatch(planRaster({...job,config:{...config,bidirectional:false}},field,true).code,/16.3/)
+})
+test('Travel fits, blank jobs and unsupported grids fail closed',()=>{
+ for(const patch of [{x:1},{x:394},{y:414},{power:0},{speed:NaN},{left:60,right:50},{pitch:.001}]){
+  assert.throws(()=>planRaster({...job,config:{...config,...patch}},field,true))
+ }
+ assert.throws(()=>planRaster({...job,pixels:new Uint8Array(8)},field,true))
+ assert.throws(()=>geometry(400,400,{...config,width:400,pitch:.025}))
+ assert.equal(geometry(400,200,{...config,rotation:90,left:50}).height,4)
+ assert.throws(()=>settings({...config,method:'unknown'}))
+})
+test('All modes respect transparent pixels, polarity and diffusion boundaries',()=>{
+ const rgba=Uint8Array.of(0,0,0,255,255,255,255,255,0,0,0,0,128,128,128,255)
+ for(const method of ['gray','threshold','floyd','atkinson']){
+  const a=tones(rgba,2,2,{...config,method})
+  const b=tones(rgba,2,2,{...config,method,invert:true})
+  assert.deepEqual([...a.slice(0,3)],[255,0,0])
+  assert.deepEqual([...b.slice(0,3)],[0,255,0])
+  if(method!=='gray')assert.ok([...a].every(x=>x===255||x===0))
+ }
+})

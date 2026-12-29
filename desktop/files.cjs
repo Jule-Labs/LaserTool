@@ -99,6 +99,38 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         await atomicWrite(out.filePath,JSON.stringify(report,null,2)+'\n');
         return true;
       }
+      if(['raster-open','raster-save','raster-export'].includes(action)){
+        const {settings,planRaster}=await import('./ui/raster.mjs');
+        const image=bytes=>{
+          if(!(bytes instanceof Uint8Array)||bytes.length>16000000)throw Error('Use an image up to 16 MB.');
+          const b=Buffer.from(bytes);
+          if(!(b[0]===255&&b[1]===216&&b[2]===255)&&b.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')throw Error('Choose a PNG or JPEG.');
+          return b;
+        };
+        if(action==='raster-open'){
+          const o=await dialog.showOpenDialog(getWindow(),{properties:['openFile'],filters:[{name:'Images and raster jobs',extensions:['png','jpg','jpeg','ltraster']}]});
+          if(o.canceled)return null;
+          const file=o.filePaths[0],name=path.basename(file);
+          if(path.extname(file).toLowerCase()!=='.ltraster')return {name,bytes:image(await readBounded(file,16000000,true))};
+          const job=JSON.parse(await readBounded(file,STUDY_LIMIT));
+          if(job?.format!=='LaserTool-raster'||job.version!==1||typeof job.source!=='string')throw Error('Invalid raster job.');
+          return {name,bytes:image(Buffer.from(job.source,'base64')),config:settings(job.config)};
+        }
+        let text,ext;
+        if(action==='raster-save'){
+          ext='ltraster';
+          text=JSON.stringify({format:'LaserTool-raster',version:1,config:settings(payload.config),source:image(payload.bytes).toString('base64')});
+        }else{
+          const profiles=await readProfiles(),p=profiles.profiles.find(v=>v.id===profiles.active);
+          if(p.kind!=='grbl'||p.id!==payload.profile)throw Error('Select the same GRBL profile and reopen the editor.');
+          ext=p.extension;text=planRaster(payload,p.field,true).code;
+        }
+        const out=await dialog.showSaveDialog(getWindow(),{defaultPath:'Raster.'+ext,filters:[{name:ext==='ltraster'?'Raster job':'GRBL file',extensions:[ext]}]});
+        if(out.canceled||!out.filePath)return null;
+        if(path.extname(out.filePath).toLowerCase()!=='.'+ext)throw Error('Choose a .'+ext+' file.');
+        await atomicWrite(out.filePath,text);
+        return path.basename(out.filePath);
+      }
       if(action==='decode-depth'){
         if(!(payload instanceof Uint8Array)||payload.length>16000000)throw Error('Invalid PNG payload.')
         const {width,height,samples}=await worker('--gray16',Buffer.from(payload).toString('base64'))
