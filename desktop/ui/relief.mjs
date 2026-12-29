@@ -1,3 +1,4 @@
+import {installSection} from './section.mjs'
 import {installDepthLibrary} from './depth-library.mjs'
 import {parseSTL,projectMesh,meshDepth,staircase,surface} from './surface.mjs'
 // Grayscale is a count of removals, never an inferred laser power.
@@ -9,12 +10,18 @@ export function grid(w,h,width,pitch,levels){
  return {width,height,cols,rows,levels}
 }
 
+function imageFraction(data,i,invert){
+ const j=i*4
+ if(!data[j+3])return null
+ const light=(.2126*data[j]+.7152*data[j+1]+.0722*data[j+2])/255
+ return Math.min(1,Math.max(0,(invert?light:1-light)*data[j+3]/255))
+}
+
 export function quantize(data,{cols,rows,levels},invert,mapper){
  if(data.length!==4*cols*rows)throw Error('Invalid depth map.')
  const depth=new Uint8Array(cols*rows)
  for(let i=0;i<depth.length;i++){
-  const j=4*i,light=(.2126*data[j]+.7152*data[j+1]+.0722*data[j+2])/255
-  const fraction=Math.min(1,Math.max(0,(invert?light:1-light)*data[j+3]/255))
+  const fraction=imageFraction(data,i,invert)??0
   depth[i]=mapper?mapper.map(fraction):Math.round(levels*fraction)
  }
  return depth
@@ -79,6 +86,12 @@ export function installRelief(add){
  </div><div><div class="compact-row"><button id="viewSurface" aria-pressed="false">3D surface</button><button id="viewMap" aria-pressed="true">Slice viewer</button></div>
  <canvas id="depthView" tabindex="0" aria-label="Shaded relief or selected slice"></canvas>
  <p class="muted" id="orbitHint" hidden>Drag or use arrow keys to rotate. Height exaggerated. Double-click to reset.</p><label id="sliceControls"><span id="depthLabel">Shaded relief</span><input type="range" id="depthSlice" min="0" max="8" value="0"></label></div></div>
+ <details id="reliefSections" hidden><summary>Inspect cross-section</summary>
+ <div class="compact-row"><label>Along <select id="sectionAxis"><option>X</option><option>Y</option></select></label>
+ <input type="range" min="0" max="0" id="sectionPosition" aria-label="Section position"></div>
+ <p id="sectionReadout" role="status"></p>
+ <canvas id="sectionPlot" width="760" height="174" style="width:100%;height:auto" aria-label="Depth below the top reference plane"></canvas>
+ <p class="muted">Depth increases downward from zero. Gold shows the target, teal shows planned passes or measured means, and gray marks missing samples. Local origin at bottom left.</p></details>
  <p role="status" id="depthInfo"></p>
  <p class="muted">Each slice creates a score layer with output off. Set speed and power after measuring removal on a sample. No Z motion or automatic focus adjustment.</p>
  <button class="primary" id="depthAdd" disabled>Add editable slices</button>`
@@ -90,6 +103,7 @@ export function installRelief(add){
  open.onclick=()=>d.showModal()
  $('cancelRelief').onclick=()=>d.close()
  let source,model,revision=0,projection,orbit=false,yaw=.65,tilt=.57,drag
+ const inspect=installSection($)
  const library=installDepthLibrary(d,update)
  const canvas=$('depthView')
  function selectView(value){
@@ -129,7 +143,7 @@ export function installRelief(add){
   selectView(true);update()
  }
  function clear(message){
-  model=null;$('depthAdd').disabled=true;$('depthInfo').textContent=message
+  inspect(null);model=null;$('depthAdd').disabled=true;$('depthInfo').textContent=message
   $('depthView').width=1
  }
  function view(){
@@ -150,23 +164,30 @@ export function installRelief(add){
    if(config.feed!==null&&!(config.feed>0&&config.feed<=100000)||config.power!==null&&!(config.power>=0&&config.power<=100))throw Error('Check speed and power.')
    const {cols,rows,width,height}=config
    const mapper=library.mapper(config,source.steps)
-   let depth
+   const invert=$('depthFlip').checked
+   let depth,fraction
    if(source.vertices){
     if(!projection||projection.rows!==rows||projection.cols!==cols)
      projection={...projectMesh(source,config),rows,cols}
-    depth=meshDepth(projection,config.levels,$('depthFlip').checked,mapper)
+    const {z,low,high}=projection
+    fraction=i=>Number.isFinite(z[i])?(invert?z[i]-low:high-z[i])/(high-low):null
+    depth=meshDepth(projection,config.levels,invert,mapper)
     $('surfaceSource').textContent=(source.vertices.length/9).toLocaleString()+' triangles · Top surface only. Hidden faces and undercuts are omitted. Visible height range maps to the slice count.'
    }else if(source.steps){
     depth=staircase(config)
+    fraction=i=>depth[i]/config.levels
     $('surfaceSource').textContent='Left to right · 1 to '+config.levels+' exposures. Measure each band from an untouched reference after processing.'
    }else{
     const c=document.createElement('canvas');c.width=cols;c.height=rows
     const ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(source,0,0,cols,rows)
-    depth=quantize(ctx.getImageData(0,0,cols,rows).data,config,$('depthFlip').checked,mapper)
+    const data=ctx.getImageData(0,0,cols,rows).data
+    fraction=i=>imageFraction(data,i,invert)
+    depth=quantize(data,config,invert,mapper)
     $('surfaceSource').textContent='Black removes the most by default. Transparent pixels are skipped.'
    }
    const {slices,count,length}=sliceMap(depth,config,$('depthCross').checked)
-   model={slices,config,depth}
+   model={slices,config,depth,fraction,mapper,sourceId:revision}
+   inspect(model)
    $('depthSlice').max=slices.length
    $('depthInfo').textContent=width+' × '+height.toFixed(2)+' mm · '+cols+' × '+rows+' samples · '+slices.length+' layers · '+count+' lines · '+length.toFixed(1)+' mm'
    if(mapper){

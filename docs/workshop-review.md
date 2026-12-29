@@ -37,3 +37,7 @@ In Connection diagnostics, refresh with the device disconnected. Open **Compare 
 ## Compare a linear export
 
 Use **Preview → Compare linear G-code with Preview** to generate the current linear program in memory and replay it through Run Lab. LaserTool checks endpoints, coordinate mode, power, air, nominal move durations and cooling waits against the plan. The initial absolute seek has an unknown starting position, so only its destination and output state are checked. The comparison excludes acceleration, experimental arcs and USB delivery. It does not open a port or inspect an edited file on disk.
+
+## Inspect a relief before slicing
+
+Open **Relief CAM → Inspect cross-section** and choose X or Y. Slide across the perpendicular axis to compare the requested profile with each planned step. Coordinates refer to the unplaced relief, measured from its lower left. The zero line represents unremoved stock. For a measured recipe the teal line uses the observed means in µm. Otherwise the vertical axis counts passes. Gray gaps indicate transparent pixels or missing top samples. A continuous profile cannot rule out hidden cavities. The plot predicts neither optical spot size nor actual cut depth.

@@ -21,6 +21,7 @@ export function depthMapper(rows,target) {
   if(!(target>0&&target<=rows.at(-1).mean))throw Error('Target must be above zero and within the measured mean range.');
   let worst=0,spread=0;
   return {
+    rows,target,
     map(fraction){
       if(!(fraction>=0&&fraction<=1))throw Error('Invalid normalized depth.');
       const wanted=fraction*target;

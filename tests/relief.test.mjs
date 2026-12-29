@@ -85,3 +85,19 @@ test('reject ambiguous depth data and extrapolation',()=>{
  assert.throws(()=>depthMapper(rows,-1));
  assert.equal(depthMapper(rows,2).map(1),1);
 });
+
+import {section} from '../desktop/ui/section.mjs'
+test('Sections follow local XY, preserve voids and use measured means',()=>{
+ const model={config:{cols:3,rows:2,width:6,height:2,levels:2},
+  depth:[1,0,2,2,1,0],fraction:i=>[.5,null,.9,1,.6,0][i]}
+ const x=section(model,'X',0)
+ assert.equal(x.offset,.5)
+ assert.deepEqual(x.samples.map(v=>v.actual),[2,1,0])
+ model.mapper={target:10,rows:[{mean:0},{mean:4},{mean:11}]}
+ const y=section(model,'Y',1)
+ assert.equal(y.offset,3)
+ assert.deepEqual(y.samples,[{wanted:6,actual:4},null])
+ assert.equal(y.error,2)
+ assert.equal(y.missing,1)
+ assert.equal(section(model,'Y',2).max,11)
+})
