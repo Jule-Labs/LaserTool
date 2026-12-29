@@ -213,7 +213,10 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
   $('previewProgress').oninput=()=>{stop();draw();};
   $('playPreview').onclick=()=>{
     if(frame!==null){stop();return;}if(!result?.rehearsalAllowed)return;
-    if(Number($('previewProgress').value)>=1000)$('previewProgress').value=0;
+    if(Number($('previewProgress').value)>=1000){
+      $('previewProgress').value=0
+      draw()
+    }
     let last=performance.now(),value=Number($('previewProgress').value)
     $('playPreview').textContent='Pause'
     function tick(now){

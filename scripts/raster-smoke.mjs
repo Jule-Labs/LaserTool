@@ -112,7 +112,11 @@ try{
  assert.ok(await p.isDisabled('#loadLab'))
  await p.click('#showPreview')
  await p.selectOption('#previewRate','1')
- await p.click('#playPreview')
+ const first=await p.evaluate(()=>{
+  document.querySelector('#playPreview').click()
+  return document.querySelector('#previewClock').textContent
+ })
+ assert.match(first,/^0\.00 \/ /)
  await p.waitForFunction(()=>parseFloat(document.querySelector('#previewClock').textContent)>.04)
  assert.ok(parseFloat(await p.innerText('#previewClock'))<5)
  await p.selectOption('#previewRate','10')
