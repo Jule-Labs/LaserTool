@@ -31,3 +31,20 @@ test('All modes respect transparent pixels, polarity and diffusion boundaries',(
   if(method!=='gray')assert.ok([...a].every(x=>x===255||x===0))
  }
 })
+
+import {scanTest,correctionKey} from '../desktop/ui/raster.mjs'
+test('Calibration pairs cancel reverse correction and use requested speeds and travel',()=>{
+ const input={config,speeds:[600,2400]}
+ const {code,top}=scanTest(input,field,true)
+ assert.equal(top,22.6)
+ assert.equal(code.match(/^M2$/gm).length,1)
+ assert.equal(code.match(/^F600$/gm).length,16)
+ assert.equal(code.match(/^F2400$/gm).length,16)
+ assert.equal(code.match(/^G0 X52 /gm).length,8)
+ assert.equal(code.match(/^G0 X8 /gm).length,24)
+ assert.throws(()=>scanTest(input,{width:51,height:100}))
+ assert.throws(()=>scanTest({...input,speeds:[600,600]},field))
+ const a={kind:'grbl',id:'a',field}
+ assert.notEqual(correctionKey(a,100),correctionKey(a,101))
+ assert.notEqual(correctionKey(a,100),correctionKey({...a,id:'b'},100))
+})

@@ -14,3 +14,9 @@ Crop percentages refer to the unrotated source. Rotation is clockwise. Width fix
 The exported program uses absolute G54 millimetres, clears G92 and tool offsets, expects GRBL 1.1 laser mode with M4 and S range 0–1000, and does not return home. Scan lines start at the top. Blank rows are skipped, equal power cells are combined, and the beam is commanded off before rapid moves. Reverse shift applies only to right-to-left rows. Overscan is a feed move at S0 and must fit the configured field. No stock, clamp or starting travel check is performed. A fit check cannot predict acceleration or controller throughput.
 
 The experimental export is independent of USB, DAT, the vector editor and its repeat settings. The file has not been qualified on a physical controller. Jobs are limited to four million cells, 16,000 per axis and 450,000 runs. A finer grid can exceed a controller's streaming capacity. Save the original job before changing machines or settings.
+
+## Compare forward and reverse scans
+
+**Scan calibration** produces an independent file. Enter one to six distinct speeds in mm/min. Test positions use the current X, Y, overscan, air and maximum power. The three bars span a 40 mm scan. Pairs start 8 mm apart, in the order entered from bottom to top. Each lower band uses eight forward rows. The upper band alternates, starting forward at the top. The test deliberately ignores compensation. The speed list is an example, not a material recommendation.
+
+At the corresponding editor speed, enter reverse edge X minus forward edge X in mm. A positive measured error stores a negative shift. Save, then explicitly apply. Corrections are local to the profile identity, name, bed size and exact speed. No interpolation is assumed. Editing speed clears the job shift. Saved jobs retain their numeric shift independently of the library, so verify it after a machine change.

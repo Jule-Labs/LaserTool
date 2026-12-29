@@ -99,8 +99,8 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         await atomicWrite(out.filePath,JSON.stringify(report,null,2)+'\n');
         return true;
       }
-      if(['raster-open','raster-save','raster-export'].includes(action)){
-        const {settings,planRaster}=await import('./ui/raster.mjs');
+      if(['raster-open','raster-save','raster-export','raster-calibration'].includes(action)){
+        const {settings,planRaster,scanTest}=await import('./ui/raster.mjs');
         const image=bytes=>{
           if(!(bytes instanceof Uint8Array)||bytes.length>16000000)throw Error('Use an image up to 16 MB.');
           const b=Buffer.from(bytes);
@@ -123,9 +123,9 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         }else{
           const profiles=await readProfiles(),p=profiles.profiles.find(v=>v.id===profiles.active);
           if(p.kind!=='grbl'||p.id!==payload.profile)throw Error('Select the same GRBL profile and reopen the editor.');
-          ext=p.extension;text=planRaster(payload,p.field,true).code;
+          ext=p.extension;text=(action==='raster-calibration'?scanTest:planRaster)(payload,p.field,true).code;
         }
-        const out=await dialog.showSaveDialog(getWindow(),{defaultPath:'Raster.'+ext,filters:[{name:ext==='ltraster'?'Raster job':'GRBL file',extensions:[ext]}]});
+        const out=await dialog.showSaveDialog(getWindow(),{defaultPath:(action==='raster-calibration'?'Scan-calibration.':'Raster.')+ext,filters:[{name:ext==='ltraster'?'Raster job':'GRBL file',extensions:[ext]}]});
         if(out.canceled||!out.filePath)return null;
         if(path.extname(out.filePath).toLowerCase()!=='.'+ext)throw Error('Choose a .'+ext+' file.');
         await atomicWrite(out.filePath,text);

@@ -97,3 +97,33 @@ export function planRaster(input,field,emit=false){
  code.push('M5 S0','M9','M2','')
  return {scans,blocks,marked,left,right,seconds:60*scans*(c.width+2*c.overscan)/c.speed,code:emit?code.join('\n'):null}
 }
+
+// For each speed, draw a forward-only group and a second alternating group.
+// A zero correction is intentional, including when a job has a saved shift.
+export function scanTest(input,field,emit=false){
+ const base=settings(input.config)
+ const speeds=input.speeds
+ if(!Array.isArray(speeds)||speeds.length<1||speeds.length>6||new Set(speeds).size!==speeds.length||
+  !speeds.every(v=>Number.isInteger(v)&&v>=1&&v<=100000))throw Error('Use 1–6 distinct whole speeds in mm/min.')
+ const cols=200,rows=8,pitch=.2,width=cols*pitch,height=rows*pitch
+ const pixels=new Uint8Array(cols*rows)
+ for(let row=0;row<rows;row++){
+  for(const start of [20,85,150])pixels.fill(255,row*cols+start,row*cols+start+30)
+ }
+ const parts=[]
+ for(const [i,speed] of speeds.entries()){
+  for(const bidirectional of [false,true]){
+   const y=base.y+8*i+(bidirectional?3:0)
+   const config={...base,x:base.x,y,width,pitch,offset:0,bidirectional,speed}
+   const part=planRaster({cols,rows,height,pixels,config},field,emit)
+   if(emit)parts.push('('+speed+' mm per min - '+(bidirectional?'alternating':'forward')+')\n'+part.code.slice(0,-3))
+  }
+ }
+ return {code:emit?parts.join('')+'M2\n':null,top:base.y+8*(speeds.length-1)+3+height,
+  left:base.x-base.overscan,right:base.x+width+base.overscan}
+}
+
+export function correctionKey(profile,speed){
+ if(!profile?.id||profile.kind!=='grbl'||!Number.isFinite(speed)||speed<1||speed>100000)throw Error('Choose a GRBL machine and a valid speed.')
+ return JSON.stringify(['scan-shift-v1',profile.id,profile.name,profile.field.width,profile.field.height,speed])
+}

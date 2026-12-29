@@ -1,4 +1,4 @@
-import {defaults,settings,geometry,tones,planRaster} from './raster.mjs'
+import {defaults,settings,geometry,tones,planRaster,scanTest,correctionKey} from './raster.mjs'
 
 export function installRaster(profile){
  const d=document.createElement('dialog')
@@ -21,6 +21,16 @@ export function installRaster(profile){
  ${controls([['brightness','Brightness ±100'],['contrast','Contrast ±100'],['gamma','Gamma'],['threshold','Ink threshold']])}</div></details>
  <details><summary>Crop original · % removed</summary><div class="rasFields">
  ${controls([['left','Left'],['right','Right'],['top','Top'],['bottom','Bottom']])}</div></details>
+ <details id="scanTest"><summary>Scan calibration</summary>
+ <p>One pair per speed, bottom to top. Lower band scans forward only. Upper band alternates. Each band has eight rows, spaced 0.2 mm. No correction applied.</p>
+ <label>Speeds · mm/min<input id="scanSpeeds" value="600 1200 2400"></label>
+ <p id="scanExtent"></p><button id="scanExport">Export calibration file…</button>
+ <p>Measure the reverse row edge relative to the forward edge. Right is positive. Save the opposite shift for the current machine and exact editor speed.</p>
+ <label>Reverse minus forward · mm<input id="scanError" type="number" step=".01"></label>
+ <button id="scanStore">Save correction</button>
+ <p id="scanMatch"></p>
+ <div class="compact-row"><button id="scanApply">Apply saved shift</button><button id="scanDelete">Forget correction</button></div>
+ </details>
  </div><div>
  <div class="compact-row"><button id="rasFit">Fit</button><button id="rasActual">1 pixel per cell</button><button id="rasBed">Bed & travel</button></div>
  <div id="rasViewport"><canvas id="rasCanvas" aria-label="Processed engraving pixels"></canvas></div>
@@ -34,6 +44,7 @@ export function installRaster(profile){
  const status=s=>$('rasStatus').textContent=s
  const read=()=>settings(Object.fromEntries(Object.keys(defaults).map(k=>[k,typeof defaults[k]==='boolean'?field(k).checked:k==='method'?field(k).value:field(k).value===''?NaN:Number(field(k).value)])))
  function write(c){
+  $('scanError').value=''
   for(const k of Object.keys(defaults)){
    if(typeof defaults[k]==='boolean')field(k).checked=c[k]
    else field(k).value=c[k]
@@ -63,7 +74,53 @@ export function installRaster(profile){
   ctx.strokeStyle='#ffcb59';ctx.lineWidth=2
   ctx.strokeRect((c.x-c.overscan+Math.min(0,shift))*scale,y,(c.width+c.overscan*2+Math.abs(shift))*scale,height*scale)
  }
+ const speeds=()=>$('scanSpeeds').value.trim().split(/[ ,]+/).map(Number)
+ function testPanel(){
+  const p=profile()
+  $('scanExport').disabled=$('scanStore').disabled=$('scanApply').disabled=$('scanDelete').disabled=true
+  $('scanMatch').textContent=''
+  try{
+   const speed=field('speed').valueAsNumber,key=correctionKey(p,speed)
+   const saved=localStorage.getItem(key),shift=Number(saved)
+   const exists=saved!==null&&Number.isFinite(shift)&&Math.abs(shift)<=3
+   $('scanMatch').textContent=p.name+' · '+speed+' mm/min · '+(exists?'saved shift '+shift+' mm':'no correction saved')
+   $('scanApply').disabled=$('scanDelete').disabled=!exists
+   $('scanStore').disabled=false
+   const c=read(),box=scanTest({config:c,speeds:speeds()},p.field)
+   $('scanExtent').textContent='Test uses '+c.power+'% maximum · air '+(c.air?'on':'off')+' · X '+box.left.toFixed(2)+'…'+box.right.toFixed(2)+' mm · Y '+c.y+'…'+box.top.toFixed(2)+' mm'
+   $('scanExport').disabled=false
+  }catch(e){$('scanExtent').textContent=e.message}
+ }
+ $('scanExport').onclick=()=>action(async()=>{
+  const saved=await window.laserTool.study('raster-calibration',{profile:profile().id,config:read(),speeds:speeds()})
+  if(saved)status('Exported '+saved)
+ })
+ function correction(mode){
+  try{
+   const key=correctionKey(profile(),field('speed').valueAsNumber)
+   if(mode==='save'){
+    const v=$('scanError').valueAsNumber
+    if(!Number.isFinite(v)||Math.abs(v)>3)throw Error('Enter a measured error within ±3 mm.')
+    localStorage.setItem(key,String(-v))
+    $('scanError').value=''
+    status('Saved. Choose Apply saved shift to use it.')
+   }else if(mode==='apply'){
+    const value=localStorage.getItem(key)
+    if(value===null)throw Error('No matching correction.')
+    field('offset').value=value;field('bidirectional').checked=true
+    status('Shift applied to alternating rows.')
+   }else{
+    localStorage.removeItem(key)
+    status('Saved correction removed. Check the current job shift separately.')
+   }
+   render()
+  }catch(e){status(e.message)}
+ }
+ $('scanStore').onclick=()=>correction('save')
+ $('scanApply').onclick=()=>correction('apply')
+ $('scanDelete').onclick=()=>correction('delete')
  function render(){
+  testPanel()
   clearTimeout(timer);plan=null;$('rasExport').disabled=true;$('rasSave').disabled=!source
   $('rasSize').textContent='';canvas.width=1;canvas.height=1
   const p=profile()
@@ -121,7 +178,11 @@ export function installRaster(profile){
  })
  $('rasReset').onclick=()=>{write(defaults);status('');render()}
  for(const mode of ['Fit','Actual','Bed'])$('ras'+mode).onclick=()=>{view=mode.toLowerCase();paint()}
- d.oninput=()=>{plan=null;$('rasExport').disabled=true;status('');clearTimeout(timer);timer=setTimeout(render,100)}
+ d.oninput=e=>{
+  if(e.target===field('speed')){field('offset').value='0';$('scanError').value=''}
+  if(e.target.closest('#scanTest')){testPanel();return}
+  $('scanExport').disabled=true
+  plan=null;$('rasExport').disabled=true;status('');clearTimeout(timer);timer=setTimeout(render,100)}
  d.oncancel=e=>{if(busy)e.preventDefault()}
  $('rasClose').onclick=()=>d.close()
  d.onclose=()=>{clearTimeout(timer);plan=null}
