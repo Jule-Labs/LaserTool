@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process'
 import {mkdtemp,readFile,writeFile,rm,symlink} from 'node:fs/promises'
 import path from 'node:path'
 import {tmpdir} from 'node:os'
+import {receive} from '../desktop/handoff.cjs'
 import {headless} from '../desktop/mcp.mjs'
 
 test('stdio negotiates, filters tools, rejects unknown actions and survives malformed input',()=>{
@@ -50,6 +51,12 @@ test('paired kerf, tabs, repeat, planner, audit, export and reopen use the works
  await assert.rejects(run('export_job',{file:'job.nc',planId:'wrong'}))
  await run('export_job',{file:'job.nc',planId:plan.planId})
  assert.match(await readFile(path.join(dir,'job.nc'),'utf8'),/M5 S0/)
+ await assert.rejects(run('create_handoff',{title:'Example',planId:'wrong'}))
+ const sent=await run('create_handoff',{title:'Example',note:'Test only',planId:plan.planId})
+ const job=await receive(dir,sent.file)
+ assert.equal(job.planId,plan.planId)
+ assert.equal(job.study.layout.repeat.count,2)
+ assert.equal(job.note,'Test only')
  await run('save_study',{file:'job.ltstudy'})
  await assert.rejects(run('save_study',{file:'job.ltstudy'}),/exists/)
  await assert.rejects(run('export_job',{file:'../job.svg'}))

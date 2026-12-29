@@ -19,3 +19,7 @@ On Windows, disconnect USB before opening the inbox. Click **Refresh**, select t
 ## Limits
 
 Only use a trusted shared folder. Anyone with access can read the designs or replace a file and its checksum. The digest catches incomplete or changed copies and does not prove sender identity. Jobs are never automatically opened, executed or deleted. Keep filenames unchanged. Each package is limited to 24 MiB. The inbox lists the latest 100 by sender timestamp. Archive older files and matching receipts outside the folder. Profiles, controller credentials, camera calibration and local preferences stay on their respective computers. Handoff does not add USB support for operations that previously required file export.
+
+## From headless MCP
+
+With a workspace configured, preview the current study and call **create_handoff** with the latest revision, planId, title and optional note. The package is written directly into that workspace. Use a dedicated shared workspace for delivery, or copy the generated .ltjob unchanged to the workshop folder. Only the local desktop operator can pick up the job. The MCP client attached to a running desktop has no file actions.

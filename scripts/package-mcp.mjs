@@ -15,7 +15,7 @@ mkdirSync(out)
 const copy=f=>cpSync(f,path.join(out,f),{recursive:true})
 for(const f of ['LICENSE','THIRD_PARTY.md','docs/mcp.md','desktop/licenses',
  'desktop/ui/draw-notices.txt','desktop/artwork-worker.cjs','desktop/drawing.cjs',
- 'desktop/mcp-pipe.cjs','desktop/mcp.mjs','desktop/study-version.cjs','desktop/study.cjs'])copy(f)
+ 'desktop/handoff.cjs','desktop/mcp-pipe.cjs','desktop/mcp.mjs','desktop/study-version.cjs','desktop/study.cjs'])copy(f)
 for(const name of ['mcp-tools','project','layout','draw-geometry','draw-panel','draw-lib','kerf',
  'packing','experiment-data','post-model','study-image','raster','raster-audit','stock','miyachi-fields','variants']){
  copy('desktop/ui/'+name+'.mjs')

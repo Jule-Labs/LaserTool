@@ -14,6 +14,7 @@ import {prepareImage,combineProgram} from './ui/study-image.mjs'
 import {initialLayout} from './study.cjs'
 import {prepare,artwork} from './drawing.cjs'
 import {createArtworkWorker} from './artwork-worker.cjs'
+import {publish} from './handoff.cjs'
 import studyVersion from './study-version.cjs'
 const version=createRequire(import.meta.url)('../package.json').version
 const limit=24*1024*1024
@@ -31,6 +32,7 @@ async function workspace(dir){
   return path.join(base,name)
  }
  return {
+  base,
   async read(name){
    const file=target(name,['.ltstudy','.svg','.dxf'])
    const info=await lstat(file)
@@ -82,14 +84,14 @@ export async function headless(dir){
  async function call(name,a){
   const {revision,layout,doc,sources}=state
   const editing=checkTool('headless',name,a,revision)
-  if(['open_study','save_study','export_job'].includes(name)&&!files)throw Error('Launch with --workspace DIR for file tools.')
+  if(['open_study','save_study','export_job','create_handoff'].includes(name)&&!files)throw Error('Launch with --workspace DIR for file tools.')
   if(name==='open_study')return load(a.file)
   if(name==='save_study'){
    const data={format:'LaserTool-offline-study',version:studyVersion(layout),units:'mm',layout,sources}
    return files.write(a.file,'.ltstudy',JSON.stringify(data)+'\n')
   }
   if(name==='inspect_study'||name==='inspect_outline')return inspect(state,a)
-  if(editing&&name!=='export_job'){
+  if(editing&&name!=='export_job'&&name!=='create_handoff'){
    const next=change(state,name,a)
    state.layout=next.layout;state.revision=randomUUID()
    return {revision:state.revision,ids:next.ids}
@@ -113,6 +115,12 @@ export async function headless(dir){
    plan.imageSummary={scans:raster.scans,seconds:raster.seconds}
   }
   if(name==='preview_job')return {...summarize(plan,revision,a),variant:a.variant,differences:variant?.differences}
+  if(name==='create_handoff'){
+   if(!plan.rehearsalAllowed||a.planId!==plan.id)throw Error('Resolve diagnostics and supply the current preview_job planId.')
+   const study={format:'LaserTool-offline-study',version:studyVersion(layout),units:'mm',layout,sources}
+   const file=await publish(files.base,{title:a.title,note:a.note??'',profile,study,planId:plan.id,version})
+   return {file,planId:plan.id,revision}
+  }
   if(name!=='export_job')throw Error('Unsupported tool.')
   if(a.file.endsWith('.json')){
    if(raster||a.arcs)throw Error('JSON supports linear vector plans only.')
@@ -123,7 +131,7 @@ export async function headless(dir){
   const output=combineProgram(prepareImage(layout,profile,true),job.gcode)
   return {...await files.write(a.file,'.nc',output),planId:plan.id,arcReport:job.arcReport}
  }
- return {call,list:()=>tools('headless').filter(t=>files||!['open_study','save_study','export_job'].includes(t.name))}
+ return {call,list:()=>tools('headless').filter(t=>files||!['open_study','save_study','export_job','create_handoff'].includes(t.name))}
 }
 
 const versions=['2025-11-25','2025-06-18','2025-03-26','2024-11-05']

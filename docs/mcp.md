@@ -56,3 +56,5 @@ args = ["/absolute/path/to/LaserTool-MCP-0.29.0-alpha.2/desktop/mcp.mjs", "--des
 ```
 
 To rebuild the companion from a clean source checkout, build drawing dependencies, run `node scripts/build.mjs` and then `node scripts/package-mcp.mjs`. Package output must be a new directory.
+
+**create_handoff** writes a new [workshop package](handoff.md) to the configured headless workspace. It requires the latest revision, current passing preview planId, title and optional note. Use a separate private workspace if you do not want all workspace files visible to the workshop PC.

@@ -44,6 +44,7 @@ tool('set_repeat','Set whole-program runs or supply layer ID for layer runs. Del
 tool('save_variant','Capture current vector operation settings and repeats under a new name. Output flags and raster settings are independent.',{name:str},['name'],'edit')
 tool('apply_variant','Restore a named vector recipe after checking layer identities. Preview it first with preview_job.',{name:str},['name'],'edit')
 tool('place_raster','Move the existing embedded raster in mm and explicitly set its output. Retains the processed pixels, speed and scan calibration.',{x:num,y:num,enabled:bool},['x','y','enabled'],'edit')
+tool('create_handoff','Publish one editable workshop job in the configured workspace after preview. No overwrite or execution. Only use a shared workspace when the user requests delivery.',{title:str,note:{type:'string',maxLength:500},planId:str},['title','planId'],'file')
 tool('open_study','Replace headless session from a workspace .ltstudy, .svg or .dxf file. Imported artwork starts with output excluded.',{file:str},['file'],'open')
 tool('save_study','Write a new .ltstudy in the workspace. Never overwrites.',{file:str},['file'],'file')
 tool('export_job','Write a new offline .nc, .svg or .json plan in the workspace. For .nc supply the reviewed plan ID from preview_job.',{file:str,planId:str,arcs:bool},['file'],'file')

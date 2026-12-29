@@ -1,4 +1,5 @@
 import {_electron as electron} from 'playwright'
+import {headless} from '../desktop/mcp.mjs'
 import {mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import path from 'node:path'
@@ -96,6 +97,21 @@ await session('sender',async p=>{
  assert.match(await p.locator('#hoJobs option').first().textContent(),/Opened/)
  await p.click('#hoForget')
  await p.waitForFunction(()=>document.querySelector('#hoFolder').textContent.includes('No folder'))
+ await p.click('#hoClose')
+})
+const h=await headless(folder)
+const state=await h.call('inspect_study',{})
+const loaded=await h.call('open_study',{file:'local.ltstudy',revision:state.revision})
+const op=await h.call('set_operation',{revision:loaded.revision,layer:loaded.layers[0].id,kind:'cut',speed:1200,power:10,include:true})
+const plan=await h.call('preview_job',{})
+const sent=await h.call('create_handoff',{revision:op.revision,planId:plan.planId,title:'MCP fixture'})
+await session('receiver',async p=>{
+ await inbox(p,false)
+ await p.selectOption('#hoJobs',sent.file)
+ await p.click('#hoReview')
+ await p.waitForSelector('#hoOpen')
+ assert.match(await p.innerText('#hoCheck'),/plan ID match/)
+ assert.equal(await p.innerText('#hoLabel'),'MCP fixture')
  await p.click('#hoClose')
 })
 assert.deepEqual(errors,[])
