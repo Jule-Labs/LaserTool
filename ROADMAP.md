@@ -1,6 +1,6 @@
 # LaserTool roadmap
 
-**Decision for Jule Labs** · 0.28.0-alpha.3 · [Workshop guide](docs/workshop-review.md)
+**Decision for Jule Labs** · 0.29.0-alpha.1 · [Workshop guide](docs/workshop-review.md)
 
 Make it possible to open a real workshop job, see exactly what each machine will do, run the supported parts, and bring measurements back into the next job. Start with the Falcon 2 and keep the Miyachi work moving as evidence arrives.
 
@@ -114,6 +114,13 @@ Keep the sender, controller interrogation and live camera in LaserTool. CamCraft
 | **LT-21 · Rotary and additional controllers** | A specific machine, operator and fixtures are available | One tested adapter and a virtual equivalent, with documented supported operations and recovery. No compatibility claim by product family alone. |
 | **LT-22 · Curve efficiency** | [Alpha 4 file export](docs/arc-export.md) verified offline | Moonfox went from 834 G1 moves to 100 lines and 70 arcs. Verify controller acceptance, motion and finish before considering live arc streaming. |
 | **LT-23 · Usability** | Alongside each milestone | Alpha 2 surfaces active-layer editing, explains blocked playback and invalidates previews on placement input. Keep advanced tools in contextual panels. Add keyboard navigation, unit-aware inputs, recovery and actionable errors. Test a small screen and an empty study. |
+
+### LT-28 · [Model Context Protocol](docs/mcp.md)
+
+- [x] Read project, machine field, layer settings, geometry and plan diagnostics. Use revision checks and bounded results.
+- [x] Headless stdio session with editable vector drawing, typography, transforms, shelf packing, operations, tabs, kerf, cooling, offline planning, linear audit and non-overwriting study and job exports.
+- [ ] Opt-in desktop session with separate read and edit access, visible feedback, conflict checks and ordinary Undo.
+- [ ] Expand CAM coverage with image placement, contour nesting and recipe comparisons. Evaluate user-selected calibration snapshots separately. Keep camera access, controller commands and live execution outside this interface.
 
 ## 4. How to decide what ships
 

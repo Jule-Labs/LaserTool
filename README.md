@@ -1,6 +1,6 @@
 # LaserTool
 
-**Jule Labs · 0.28.0-alpha.3 · Alpha · GPL-3.0-only**
+**Jule Labs · 0.29.0-alpha.1 · Alpha · GPL-3.0-only**
 
 [LightBurn import](docs/lightburn-import.md) · [Raster engraving](docs/raster.md) · [Workshop review, tabs and measured relief](docs/workshop-review.md) · [Roadmap](ROADMAP.md) · [Kerf and travel](docs/kerf.md) · [Cooling and relief](docs/cooling-relief.md)
 
@@ -9,6 +9,8 @@ Draw a part, assign operations to layers and inspect the resulting laser paths l
 ![LaserTool workspace showing the drawing ribbon, study bed and layer controls](docs/workspace.png)
 
 ## What works
+
+- Use the [MCP server](docs/mcp.md) to create and inspect offline studies, plan jobs and export to a dedicated workspace.
 
 - Rehearse a raster followed by vector work. Seek to an active scan, inspect reverse offsets and switch between a quick overview and nominal speeds. Mixed output supports GRBL files only.
 - Inspect [relief sections](docs/cooling-relief.md) against a reference plane and export a dimensioned PNG or CSV.
