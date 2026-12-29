@@ -1,3 +1,4 @@
+import {auditRaster} from './raster-audit.mjs'
 // Raster work is a separate, absolute, file-only GRBL plan.
 // Image coordinates run from the top left. Machine XY starts at bottom left.
 export const defaults={width:40,pitch:.15,x:10,y:10,overscan:2,speed:1200,power:0,
@@ -62,6 +63,7 @@ export function planRaster(input,field,emit=false){
   cols*rows!==pixels.length||pixels.length>4000000||!Number.isFinite(height)||height<.01||height>415||
   cols!==Math.ceil(c.width/c.pitch)||rows!==Math.ceil(height/c.pitch))throw Error('Invalid raster grid.')
  if(!Number.isFinite(field?.width)||!Number.isFinite(field?.height))throw Error('Choose a machine.')
+ if(c.overscan>0&&c.overscan<.001)throw Error('Use zero or at least 0.001 mm overscan.')
  const peak=Math.round(c.power*10)
  if(!peak)throw Error('Set maximum power to at least 0.1%.')
  const dx=c.width/cols,dy=height/rows
@@ -95,7 +97,9 @@ export function planRaster(input,field,emit=false){
  }
  if(!scans)throw Error('No powered pixels at these settings.')
  code.push('M5 S0','M9','M2','')
- return {scans,blocks,marked,left,right,seconds:60*scans*(c.width+2*c.overscan)/c.speed,code:emit?code.join('\n'):null}
+ const output=emit?code.join('\n'):null
+ const audit=emit?auditRaster(input,output):null
+ return {scans,blocks,marked,left,right,seconds:60*scans*(c.width+2*c.overscan)/c.speed,code:output,audit}
 }
 
 // For each speed, draw a forward-only group and a second alternating group.

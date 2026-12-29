@@ -117,20 +117,22 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
           if(job?.format!=='LaserTool-raster'||job.version!==1||typeof job.source!=='string')throw Error('Invalid raster job.');
           return {name,bytes:image(Buffer.from(job.source,'base64')),config:settings(job.config)};
         }
-        let text,ext;
+        let text,ext,audit;
         if(action==='raster-save'){
           ext='ltraster';
           text=JSON.stringify({format:'LaserTool-raster',version:1,config:settings(payload.config),source:image(payload.bytes).toString('base64')});
         }else{
           const profiles=await readProfiles(),p=profiles.profiles.find(v=>v.id===profiles.active);
           if(p.kind!=='grbl'||p.id!==payload.profile)throw Error('Select the same GRBL profile and reopen the editor.');
-          ext=p.extension;text=(action==='raster-calibration'?scanTest:planRaster)(payload,p.field,true).code;
+          ext=p.extension;
+          const compiled=(action==='raster-calibration'?scanTest:planRaster)(payload,p.field,true);
+          text=compiled.code;audit=compiled.audit;
         }
         const out=await dialog.showSaveDialog(getWindow(),{defaultPath:(action==='raster-calibration'?'Scan-calibration.':'Raster.')+ext,filters:[{name:ext==='ltraster'?'Raster job':'GRBL file',extensions:[ext]}]});
         if(out.canceled||!out.filePath)return null;
         if(path.extname(out.filePath).toLowerCase()!=='.'+ext)throw Error('Choose a .'+ext+' file.');
         await atomicWrite(out.filePath,text);
-        return path.basename(out.filePath);
+        return audit?{name:path.basename(out.filePath),audit}:path.basename(out.filePath);
       }
       if(action==='decode-depth'){
         if(!(payload instanceof Uint8Array)||payload.length>16000000)throw Error('Invalid PNG payload.')

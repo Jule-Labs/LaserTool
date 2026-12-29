@@ -20,3 +20,9 @@ The experimental export is independent of USB, DAT, the vector editor and its re
 **Scan calibration** produces an independent file. Enter one to six distinct speeds in mm/min. Test positions use the current X, Y, overscan, air and maximum power. The three bars span a 40 mm scan. Pairs start 8 mm apart, in the order entered from bottom to top. Each lower band uses eight forward rows. The upper band alternates, starting forward at the top. The test deliberately ignores compensation. The speed list is an example, not a material recommendation.
 
 At the corresponding editor speed, enter reverse edge X minus forward edge X in mm. A positive measured error stores a negative shift. Save, then explicitly apply. Corrections are local to the profile identity, name, bed size and exact speed. No interpolation is assumed. Editing speed clears the job shift. Saved jobs retain their numeric shift independently of the library, so verify it after a machine change.
+
+## Export verification
+
+Before saving, a separate reader reconstructs every scan from the generated program. It checks row coordinates, direction, pixel power, feed, air, beam-off overscan and the final shutdown sequence. It checks each calibration band before assembly. These are digital checks against the processed grid. They cannot establish actual laser power, controller compatibility, timing or material response.
+
+The export message estimates the data rate for the densest row from its encoded feed moves at the selected speed. A 115200-baud serial line with 8N1 framing carries at most 11,520 bytes per second before overhead. Short bursts, buffer size, controller processing and acceleration can affect results even below this value.

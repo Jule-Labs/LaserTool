@@ -48,3 +48,24 @@ test('Calibration pairs cancel reverse correction and use requested speeds and t
  assert.notEqual(correctionKey(a,100),correctionKey(a,101))
  assert.notEqual(correctionKey(a,100),correctionKey({...a,id:'b'},100))
 })
+
+import {auditRaster} from '../desktop/ui/raster-audit.mjs'
+test('Independent raster reader rejects changed power, overscan, direction, placement, air and feed',()=>{
+ const {code,audit}=planRaster(job,field,true)
+ assert.equal(audit.scans,2)
+ assert.equal(audit.marked,5)
+ for(const [a,b] of [['S100','S99'],['X10 S0','X10 S10'],['X13.3','X18.3'],['Y11.5','Y11.6'],['M9','M8'],['F1200','F1500'],['M2','M4']]){
+  assert.throws(()=>auditRaster(job,code.replace(a,b)),/verification failed/)
+ }
+})
+test('Checkerboard and random row programs round trip with empty rows, both directions, air and fractional grids',()=>{
+ let seed=42
+ for(let i=1;i<=80;i++){
+  const c={...config,bidirectional:i%3===0,air:i%2===0,overscan:i%4?.123:0,width:1+i*.086,pitch:.073,offset:-.25}
+  const height=1.145,cols=Math.ceil(c.width/c.pitch),rows=Math.ceil(height/c.pitch)
+  const pixels=Uint8Array.from({length:cols*rows},(_,j)=>Math.floor(j/cols)===1?0:i%2?j%2*255:(seed=seed*16807%2147483647)%256)
+  const r=planRaster({config:c,height,cols,rows,pixels},field,true)
+  assert.equal(r.audit.scans,r.scans)
+  assert.equal(r.audit.marked,r.marked)
+ }
+})

@@ -49,6 +49,7 @@ try{
  await save('tones.nc')
  await p.click('#rasExport')
  await p.waitForFunction(()=>document.querySelector('#rasStatus').textContent.includes('Exported'))
+ assert.match(await p.innerText('#rasStatus'),/verified.*marked cells/)
  const code=readFileSync(dir+'/tones.nc','utf8')
  assert.match(code,/S80\n/)
  assert.ok(code.endsWith('M5 S0\nM9\nM2\n'))

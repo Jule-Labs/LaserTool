@@ -174,7 +174,10 @@ export function installRaster(profile){
  $('rasExport').onclick=()=>action(async()=>{
   if(!plan)return
   const saved=await window.laserTool.study('raster-export',plan)
-  if(saved)status('Exported '+saved)
+  if(saved){
+   const {scans,marked,maxRowBytesPerSecond:rate}=saved.audit
+   status('Exported '+saved.name+' · verified '+scans+' scans and '+marked.toLocaleString()+' marked cells · densest row '+rate.toLocaleString()+' bytes/s at feed.'+(rate>11520?' Exceeds 115200 baud at 8N1. Streaming can stall.':''))
+  }
  })
  $('rasReset').onclick=()=>{write(defaults);status('');render()}
  for(const mode of ['Fit','Actual','Bed'])$('ras'+mode).onclick=()=>{view=mode.toLowerCase();paint()}
