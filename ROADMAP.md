@@ -21,6 +21,7 @@ At review time the [public repository](https://github.com/Jule-Labs/LaserTool) h
 - 0.26 added [cooling and relief](docs/cooling-relief.md) and [kerf direction](docs/kerf.md).
 - 0.27 added [workshop review, measurement, tabs and workpiece registration](docs/workshop-review.md).
 - 0.28 alpha 1 adds [raster jobs and scan calibration](docs/raster.md), [LightBurn vector import](docs/lightburn-import.md) and named process variants.
+- 0.28 alpha 3 adds combined playback with nominal rates, signed relief inspection, LightBurn conversion review and text coverage checks.
 
 ## 2. Competitive review
 

@@ -43,6 +43,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
     if(result.stockOutline?.length){ctx.strokeStyle='#d8bd78';ctx.setLineDash([6,4]);ctx.beginPath();result.stockOutline.forEach((p,i)=>{const q=screen(p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});ctx.stroke();ctx.setLineDash([]);}
 
     const progress=Number($('previewProgress').value)/1000,elapsed=total*progress,target=elapsed-(scan?.total||0)
+    $('previewClock').textContent=elapsed.toFixed(2)+' / '+total.toFixed(2)+' s'
     const head=$('showPlanned').checked&&scan?.paint(ctx,screen,elapsed,$('showTravel').checked)
     let position=head?screen(head):null,active=null;
     for(const s of segments){
@@ -83,7 +84,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
     if(focus)drawDiagnostic(ctx,screen,focus);
     if(head){
       const what=head.travel?'Transfer':('Row '+(head.row+1)+(head.reverse?' ←':' →')+(head.overscan?' overscan':''))
-      $('previewPosition').textContent=what+' · '+(head.power?'S'+head.power:'beam off')+' · '+elapsed.toFixed(2)+' s'
+      $('previewPosition').textContent=what+' · '+(head.power?'S'+head.power:'beam off')
     }else $('previewPosition').textContent=`${Math.round(progress*100)}%${active?` · ${active.cooling?'Cooling '+Math.ceil(active.end-target)+' s'+(active.cooling.air?' · air on':''):active.tab?'Holding tab · beam off':active.sweep?'Air sweep':active.travel?'transfer':active.name+' · pass '+active.pass}${active.run?' · program '+active.run+' · layer run '+active.cycle:''}`:''}`;
   }
   function prepare(){
@@ -155,7 +156,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
       if(!result.rehearsalAllowed)explainBlocker(ordered.find(d=>d.level==='error'&&d.target?.setting)||ordered.find(d=>d.level==='error')||{message:'Review the planning diagnostics.'})
       $('previewDiagnostics').replaceChildren(...ordered.map(d=>{const li=document.createElement('li');li.className=d.level;li.dataset.code=d.code;li.textContent=d.message;diagnosticActions(li,d);return li;}));
       $('showPreview').disabled=false;$('exportPlan').disabled=false;$('exportGcode').disabled=!result.rehearsalAllowed;$('loadLab').disabled=!result.rehearsalAllowed;$('loadFrame').disabled=!result.rehearsalAllowed;$('playPreview').disabled=!result.rehearsalAllowed;$('previewProgress').value=1000;
-      $('previewIdentity').textContent=`Snapshot ${result.id.slice(0,16)} · Hardware disabled · Animation speed is illustrative. Estimate excludes acceleration and controller limits. Dashed gray lines are transfers. ${result.placement.mode==='relative'?'Initial travel starts at the declared head position.':'Initial travel is unknown in bed-coordinate mode.'}`;
+      $('previewIdentity').textContent=`Snapshot ${result.id.slice(0,16)} · Hardware disabled · Playback uses nominal feed times. Estimate excludes acceleration and controller limits. Dashed gray lines are transfers. ${result.placement.mode==='relative'?'Initial travel starts at the declared head position.':'Initial travel is unknown in bed-coordinate mode.'}`;
       if(result.imageSummary){
         const {scans,seconds}=result.imageSummary
         $('loadLab').disabled=$('loadFrame').disabled=$('exportPlan').disabled=true
@@ -213,8 +214,18 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
   $('playPreview').onclick=()=>{
     if(frame!==null){stop();return;}if(!result?.rehearsalAllowed)return;
     if(Number($('previewProgress').value)>=1000)$('previewProgress').value=0;
-    const start=performance.now(),initial=Number($('previewProgress').value);$('playPreview').textContent='Pause';
-    function tick(now){$('previewProgress').value=Math.min(1000,initial+(now-start)/20);draw();if(Number($('previewProgress').value)>=1000)stop();else frame=requestAnimationFrame(tick);}
+    let last=performance.now(),value=Number($('previewProgress').value)
+    $('playPreview').textContent='Pause'
+    function tick(now){
+      const rate=Number($('previewRate').value)
+      const ms=rate&&total>0?1000*total/rate:20000
+      value=Math.min(1000,value+1000*Math.max(0,now-last)/ms)
+      last=now
+      $('previewProgress').value=value
+      draw()
+      if(value>=1000)stop()
+      else frame=requestAnimationFrame(tick)
+    }
     frame=requestAnimationFrame(tick);
   };
   new ResizeObserver(draw).observe(canvas);

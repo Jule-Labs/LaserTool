@@ -1,6 +1,6 @@
 # LaserTool
 
-**Jule Labs · 0.28.0-alpha.2 · Alpha · GPL-3.0-only**
+**Jule Labs · 0.28.0-alpha.3 · Alpha · GPL-3.0-only**
 
 [LightBurn import](docs/lightburn-import.md) · [Raster engraving](docs/raster.md) · [Workshop review, tabs and measured relief](docs/workshop-review.md) · [Roadmap](ROADMAP.md) · [Kerf and travel](docs/kerf.md) · [Cooling and relief](docs/cooling-relief.md)
 
@@ -9,6 +9,10 @@ Draw a part, assign operations to layers and inspect the resulting laser paths l
 ![LaserTool workspace showing the drawing ribbon, study bed and layer controls](docs/workspace.png)
 
 ## What works
+
+- Rehearse a raster followed by vector work. Seek to an active scan, inspect reverse offsets and switch between a quick overview and nominal speeds. Mixed output supports GRBL files only.
+- Inspect [relief sections](docs/cooling-relief.md) against a reference plane and export a dimensioned PNG or CSV.
+- Review [LightBurn vector conversion](docs/lightburn-import.md) losses and choose the artwork position. Check [font coverage](docs/drawing.md) before committing text.
 
 - Draw [splines and text on paths](docs/curves.md), edit Bézier handles, trace bitmaps and create QR codes and barcodes.
 - Import SVG and DXF artwork. Arrange parts on stock, offset outlines, repair small gaps and preview kerf compensation.
