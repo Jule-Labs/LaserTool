@@ -57,3 +57,9 @@ A07,004
 The counter starts at First serial. The optional {date} token uses the displayed fixed date. Use a single physical line per record, comma separators and unique column names. Quoted commas and doubled quotes are supported. A batch stops on missing fields, duplicate content, oversized marks or cells outside the drawing field.
 
 Save fixture JSON before Apply to record contents and cell centers. The manifest is a design reference only. Placement, moving the group and DAT centering can change final coordinates. Apply creates one group of static paths. Keep the CSV separately. Use workshop fill for solid bars or modules and verify readability independently. Previously saved QR and barcode outlines may retain incorrect heights from earlier builds. Recreate them and check dimensions.
+
+## Galvo paths
+
+Search Tools → Contour-parallel fill insets closed selected contours, preserving holes with the even-odd rule. Choose edge offset, spacing and whether to start at the innermost offsets. A zero first inset includes the original outline. Avoid keeping a duplicate original on an output layer. The operation converts the preview into editable lines and can split or eliminate narrow regions.
+
+Search Tools → Circular spiral creates a single open Archimedean path with adjustable turn spacing and chord tolerance. Its approximation gets finer around the outside. These are geometry tools. Use a line operation and check order in Preview. Subsequent DAT fitting can add its own error, so set stroke tolerance to zero to retain the generated samples.

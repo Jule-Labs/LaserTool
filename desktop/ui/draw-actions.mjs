@@ -6,6 +6,8 @@ import {
   boolean,
   check,
   corners,
+  contourFill,
+  spiral,
   cross,
   dist,
   geometry,
@@ -524,6 +526,18 @@ export function commands(api) {
     ['Align and distribute', align, many],
     ['Transform / skew / pivot', () => arrange('Transform'), some],
     ['Marking batch · serials / CSV', batch],
+    ['Contour-parallel fill',()=>operation('Contour-parallel fill',[
+      ['spacing',.2,'Spacing · mm'],['edge',.1,'First inset · mm'],['insideFirst',false,'Innermost offsets first']
+    ],v=>contourFill(flat(),v.spacing,v.edge,v.insideFirst)),some],
+    ['Circular spiral',()=>panel('Circular spiral',[
+      ['x',bed.width/2,'Center X · mm'],['y',bed.height/2,'Center Y · mm'],['radius',10,'Outer radius · mm'],
+      ['spacing',.2,'Turn spacing · mm'],['tolerance',.01,'Chord tolerance · mm'],['inward',false,'Start at outside']
+    ],v=>{create([spiral(v,bed)],null,null);activate('Select');},v=>{
+      preview([]);
+      const path=spiral(v,bed);
+      preview([path]);
+      $('drawInfo').textContent=(path.points.length-1)+' segments · Use a line operation. The spiral is an open path.';
+    })],
     ['Radial array', () => arrange('Radial array'), some],
     ['Array along guide', () => arrange('Along guide'), pair],
     ['Text on path', textGuide, n === 1 ? '' : pair],

@@ -173,6 +173,15 @@ try {
   assert.equal(JSON.parse(readFileSync(dir+'/fixture.json')).parts[3].content,'LOT-004');
   await p.click('#acceptDraw');
   await p.waitForFunction(()=>!document.querySelector('#drawDialog').open);
+  await cmd('Contour-parallel fill');
+  await p.fill('#drawFields [name=edge]', '0.01');
+  await p.waitForFunction(()=>document.querySelector('#drawInfo').textContent.includes('result paths'));
+  await p.click('#cancelDraw');
+  await cmd('Circular spiral');
+  await p.fill('#drawFields [name=radius]', '3');
+  assert.match(await p.innerText('#drawInfo'), /segments/);
+  await p.click('#acceptDraw');
+  await p.waitForFunction(()=>!document.querySelector('#drawDialog').open);
   assert.deepEqual(errors, []);
   console.log('All drawing tools passed');
 } finally {

@@ -415,3 +415,49 @@ export function offsetPaths(ps, d, join, cap, limit) {
   check(out.length >= rings.length, 'A contour collapsed or merged. Reduce the offset.');
   return decode(out);
 }
+
+// Recompute every inset from the original even-odd region so rounding errors
+// do not accumulate. Contours can split or disappear as the offset increases.
+export function contourFill(paths,spacing,edge,insideFirst=false) {
+  check(Number.isFinite(spacing)&&spacing>=.01&&Number.isFinite(edge)&&edge>=0,
+    'Use spacing of at least 0.01 mm and a nonnegative edge offset.');
+  const source=closed(boolean(paths,[],'Union'));
+  const vertices=source.reduce((n,p)=>n+p.length,0);
+  const rings=[];
+  let points=0;
+  for(let i=0;;i++){
+    check(i<2000&&(i+1)*vertices<=2000000,'Too many contour offsets. Increase spacing or simplify.');
+    const d=Math.round((edge+i*spacing)*scale),out=[];
+    if(d===0)out.push(...source);
+    else {
+      const offset=new C.ClipperOffset(2,Math.min(50,spacing*scale/10));
+      offset.AddPaths(source,C.JoinType.jtRound,C.EndType.etClosedPolygon);
+      offset.Execute(out,-d);
+    }
+    if(!out.length)break;
+    for(const ring of decode(out)){
+      points+=ring.points.length;
+      check(points<=250000&&rings.length<10000,'Contour fill exceeds the study limit.');
+      rings.push(ring);
+    }
+  }
+  check(rings.length,'No contours remain. Reduce edge offset.');
+  return insideFirst?rings.reverse():rings;
+}
+
+// Archimedean spiral with linear interpolation error <= max|r''| * step² / 8.
+export function spiral({x,y,radius,spacing,tolerance,inward},bed) {
+  check([x,y,radius,spacing,tolerance].every(Number.isFinite)&&radius>0&&spacing>=.01&&
+    tolerance>=.0001&&tolerance<=.1&&x>=radius&&y>=radius&&x+radius<=bed.width&&y+radius<=bed.height,
+    'Keep the disk inside the field. Use spacing ≥ 0.01 mm and tolerance 0.0001–0.1 mm.');
+  const b=spacing/(2*Math.PI),end=radius/b,points=[point(x,y)];
+  let a=0;
+  while(a<end){
+    check(points.length<250000,'Spiral exceeds the point limit. Increase spacing or tolerance.');
+    const maxStep=Math.PI/8;
+    const bound=Math.hypot(b*Math.min(end,a+maxStep),2*b);
+    a=Math.min(end,a+Math.min(maxStep,Math.sqrt(8*tolerance/bound)));
+    points.push(point(x+b*a*Math.cos(a),y+b*a*Math.sin(a)));
+  }
+  return line(inward?points.reverse():points);
+}

@@ -87,3 +87,25 @@ test('Straightening reversed lettering starts at the last guide point without mu
  assert.equal(flat.guide,undefined)
  assert.equal(s.guide.length,2)
 })
+
+import {contourFill,spiral} from '../desktop/ui/draw-geometry.mjs';
+test('successive insets collapse independently and exclude holes',()=>{
+ const paths=contourFill([square(0,10),square(3,7)],1,.5);
+ assert.ok(paths.length>=2);
+ for(const path of paths)for(const p of path.points)
+   assert.ok(p.x<=3||p.x>=7||p.y<=3||p.y>=7);
+ assert.deepEqual(contourFill([square(0,10)],1,.5,true).map(p=>Math.round(Math.abs(area(p.points)))),[1,9,25,49,81]);
+ assert.throws(()=>contourFill([square(0,1)],1,2),/remain/);
+ assert.throws(()=>contourFill([square(0,1)],0,0));
+});
+test('adaptive spiral respects bounds, direction and interpolation tolerance',()=>{
+ const v={x:11,y:11,radius:10,spacing:.25,tolerance:.005},bed={width:22,height:22};
+ const path=spiral(v,bed);
+ assert.equal(path.closed,false);
+ assert.deepEqual(spiral({...v,inward:true},bed).points,path.points.slice().reverse());
+ for(let i=1;i<path.points.length;i++){
+   const a=path.points[i-1],b=path.points[i],r=(dist(a,v)+dist(b,v))/2,theta=2*Math.PI*r/v.spacing;
+   assert.ok(Math.hypot((a.x+b.x)/2-v.x-r*Math.cos(theta),(a.y+b.y)/2-v.y-r*Math.sin(theta))<=v.tolerance+1e-10);
+ }
+ assert.throws(()=>spiral({...v,x:2},bed));
+});
