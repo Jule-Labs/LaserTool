@@ -68,3 +68,7 @@ The fitter never joins strokes. It preserves endpoints, axis extrema, reversals 
 ## Combined workshop fills
 
 In Setup → Lens tables, the managed writer can separate a combined fill and outline into two native lists. Choose Workshop toolpaths in Miyachi red dot. Single-kind objects keep the outline representation. Interleaved groups or contradictory MarkFillFirst settings stop native export. Flattening remains the default. The preview includes both lists in workshop order. Open DAT offers an explicit choice to include separate fill strokes as editable lines. Avoid hatching those lines again. No native pass expansion is assumed.
+
+## Session evidence
+
+After Check firmware & jobs, expand Compare controller and local DAT profile. The comparison labels controller responses, the imported CTB description, export conventions and local XML separately. It flags differing CTB names, driver names, KFactors and export scales. A missing profile stays unknown. Physical orientation and size still need independent evidence. The comparison is cleared on address or storage change and on close. It never writes settings or stores XML.

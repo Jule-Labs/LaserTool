@@ -33,6 +33,10 @@ try{
  await p.click('#inspectActive');await p.waitForFunction(()=>document.querySelector('#lecBrowser .post-status').textContent==='Cancelled.');
  assert.deepEqual(seen,['43','203','49','50','10']);
  assert.match(await p.innerText('#lecVersion'),/laser100.xml.*table.ctb.*590/);
+ await p.click('#lecEvidence summary');
+ assert.match(await p.innerText('#lecRows'),/590/);
+ assert.match(await p.innerText('#lecDifferences'),/Check scale/);
+ await p.click('#lecEvidence summary');
  await p.click('#lecDriver summary');
  const fileXML=async(name,xml,encoding='utf8')=>p.setInputFiles('#lecDriverFile',{name,mimeType:'application/xml',buffer:Buffer.from(xml,encoding)});
  const sample='<Data type="LaserConfigData"><LsrPowerMap>2</LsrPowerMap><LsrTiming>25</LsrTiming></Data>';

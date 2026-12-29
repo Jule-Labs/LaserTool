@@ -1,3 +1,4 @@
+import {evidence} from './dat-evidence.mjs';
 import {arcSummary} from './arc-export.mjs';
 import {formats,normalize,defaults,defaultField} from './post-model.mjs';
 const $=id=>document.getElementById(id);
@@ -31,6 +32,10 @@ function installFiles(){
    <label>Storage<select id="lecFolder"><option value="flash">Internal flash</option><option value="usb">Attached USB</option></select></label>
    </div><div class="post-row"><button id="lecInventory">Check firmware &amp; jobs</button><span class="muted">Read only · no FTP login needed</span></div>
   <div id="lecVersion" hidden></div>
+  <div id="lecDifferences" role="status" class="error"></div>
+  <details id="lecEvidence" hidden><summary>Compare controller and local DAT profile</summary>
+  <table><thead><tr><th>Property</th><th>Value</th><th>Source</th></tr></thead><tbody id="lecRows"></tbody></table>
+  <p>Session snapshot only. Matching values do not verify calibration. No machine settings are changed.</p></details>
   <details id="lecDriver"><summary>Check a local laser driver XML</summary>
    <p class="muted">The API identifies the active driver by name. Open a copy from the controller to inspect its power map and timing. Nothing is sent or applied.</p>
    <label>Driver file<input id="lecDriverFile" type="file" accept=".xml"></label>
@@ -103,11 +108,26 @@ function installFiles(){
  $('forgetLogin').onclick=()=>run(d,async()=>{
    await invoke('lec-forget',{host:options().host});account(false,true);status(d,'Saved login removed.');
  });
- let activeLaser=null;
+ let activeLaser=null,inventory=null,optics=null;
+ function compare(xml){
+   $('lecEvidence').hidden=!inventory;
+   $('lecRows').replaceChildren();
+   $('lecDifferences').textContent='';
+   if(!inventory)return;
+   const {rows,warnings}=evidence(inventory,optics,xml);
+   for(const cells of rows){
+     const tr=document.createElement('tr');
+     for(const cell of cells){
+       const td=document.createElement('td');td.textContent=cell;tr.append(td);
+     }
+     $('lecRows').append(tr);
+   }
+   $('lecDifferences').textContent=warnings.join(' ');
+ }
  $('lecDriverFile').onchange=()=>run(d,async()=>{
    const file=$('lecDriverFile').files[0];
    const info=$('lecDriverInfo');
-   info.textContent='';
+   info.textContent='';compare();
    if(!file)return;
    if(file.size>1024*1024)throw Error('Driver XML exceeds 1 MiB.');
    const bytes=new Uint8Array(await file.arrayBuffer());
@@ -133,10 +153,11 @@ function installFiles(){
    const name=activeLaser?.split(/[\\/]/).pop();
    const match=!name?'Active driver unknown':name.toLowerCase()===file.name.toLowerCase()
      ?'Filename matches inventory. Contents unverified':'Filename differs from active driver';
+   compare({name:file.name,map,timing});
    info.textContent='Local XML · LsrPowerMap '+map+' · LsrTiming '+timing+' · '+match+'.';
  });
  function resetReview(){
-   activeLaser=null;
+   activeLaser=inventory=optics=null;compare();
    $('lecDriverFile').value='';
    $('lecDriverInfo').textContent='';
    $('jobReview').hidden=true;$('allowLoad').checked=false;
@@ -192,6 +213,9 @@ function installFiles(){
      (result.error?'Job list returned code '+result.error:result.names.join(', ')||'No stored jobs reported.');
    const cfg=result.configuration;
    activeLaser=cfg.laser;
+   inventory=result;
+   optics=await invoke('optics-info').catch(()=>null);
+   compare();
    $('lecVersion').textContent+='\nLaser driver '+(cfg.laser||'unavailable')+' · Lens '+(cfg.lens||'unavailable')+
      ' · KFactor '+(cfg.kFactor??'unavailable')+'\nPower mapping and timing require the driver XML.';
    account(result.saved,true);

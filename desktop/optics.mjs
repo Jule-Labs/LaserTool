@@ -92,6 +92,8 @@ export function optics(store, readProfiles, dialog, window, read) {
       scale = fieldUnits ? lens.calfactor : 1000;
     return {
       scale,
+      table: lens ? lens.stem+'.ctb' : null,
+      factor: lens?.calfactor ?? null,
       nativeFill: choice.nativeFill === true,
       toleranceMM: tolerance(choice.toleranceMM),
       connected: choice.connected === true,
