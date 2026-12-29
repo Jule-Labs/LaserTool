@@ -133,3 +133,6 @@ header{height:50px;min-height:50px;padding:0 16px;gap:14px;flex-wrap:nowrap}
 #scanTest{font-size:12px;line-height:1.45}
 #scanTest label{display:flex;align-items:center;justify-content:space-between;margin:9px 0}
 #scanSpeeds{width:160px}
+#lbFile{width:100%}
+#lbPreview{width:100%;height:auto;margin-top:12px}
+#lbWarnings{color:#ffcb86;max-height:120px;overflow:auto}

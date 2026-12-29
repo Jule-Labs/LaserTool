@@ -2,7 +2,7 @@
 
 **Jule Labs · 0.28.0-alpha.1 · Alpha · GPL-3.0-only**
 
-[Raster engraving](docs/raster.md) · [Workshop review, tabs and measured relief](docs/workshop-review.md) · [Roadmap](ROADMAP.md) · [Kerf and travel](docs/kerf.md) · [Cooling and relief](docs/cooling-relief.md)
+[LightBurn import](docs/lightburn-import.md) · [Raster engraving](docs/raster.md) · [Workshop review, tabs and measured relief](docs/workshop-review.md) · [Roadmap](ROADMAP.md) · [Kerf and travel](docs/kerf.md) · [Cooling and relief](docs/cooling-relief.md)
 
 Draw a part, assign operations to layers and inspect the resulting laser paths locally. LaserTool combines an Electron desktop editor with a Go geometry and simulation engine. You can try it without a controller.
 

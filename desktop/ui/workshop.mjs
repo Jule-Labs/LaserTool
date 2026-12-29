@@ -100,7 +100,7 @@ export function workshop(actions){
  $('postSetup').hidden=$('lecFiles').hidden=true
  const files=el('div','fileMenu')
  post.before(files)
- popup('File',[['New study','newStudy'],['Open study…','openStudy'],['Save study…','saveStudy'],['Raster engraving…','openRaster'],['Import SVG…','importSvg'],['Import DXF…','importDxf'],['Add artwork…','appendArtwork'],['Open DAT…','openDat'],['Export SVG…','exportSVG'],['Recovery…','openRecoveryDialog']],files)
+ popup('File',[['New study','newStudy'],['Open study…','openStudy'],['Save study…','saveStudy'],['Raster engraving…','openRaster'],['Import LightBurn…','importLightBurn'],['Import SVG…','importSvg'],['Import DXF…','importDxf'],['Add artwork…','appendArtwork'],['Open DAT…','openDat'],['Export SVG…','exportSVG'],['Recovery…','openRecoveryDialog']],files)
  files.append($('undo'),$('redo'))
  for(const [id,title,glyph] of [['undo','Undo','↶'],['redo','Redo','↷']]){
    $(id).title=title;$(id).setAttribute('aria-label',title);$(id).textContent=glyph

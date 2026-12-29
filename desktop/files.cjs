@@ -324,6 +324,15 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         active={sources,doc,name:'Example square',example:true};
         return {doc,layout,name:active.name,dirty:false};
       }
+      if(action==='lightburn'){
+        const doc={paths:[],warnings:[]},layout=validateProject(payload,doc);
+        if(!layout.groups.length||layout.layers.some(l=>l.include||l.operation.kind!=='unassigned'||l.operation.speed!==null||l.operation.power!==null))throw Error('Import requires disabled, unassigned layers.');
+        await sizeStock(layout);
+        if(!await discard())return null;
+        await store.clearRecovery();if(recoveredFrom)await store.clearRecovery(recoveredFrom);
+        active={sources:[],doc,name:'LightBurn import'};dirty=true;recoveredFrom=null;
+        return {doc,layout,dirty:true,name:active.name,notice:'Imported geometry only. Output is disabled. Verify orientation, stock and layer settings.'};
+      }
       if(action==='new'){
         if(!await discard())return null;
         const doc={paths:[],warnings:[]};
@@ -449,6 +458,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const saved={format:'LaserTool-offline-study',version:studyVersion(layout),units:'mm',sources:active.sources,layout};
         const {canceled,filePath}=await dialog.showSaveDialog(getWindow(),{defaultPath:(active.sources[0]?.name||'Drawing').replace(/\.(dxf|svg)$/i,'')+'.ltstudy',filters:[{name:'LaserTool study',extensions:['ltstudy']}]});
         if(canceled||!filePath)return null;
+        if(!filePath.toLowerCase().endsWith('.ltstudy'))throw Error('Choose a .ltstudy file.');
         await atomicWrite(filePath,JSON.stringify(saved)+'\n');active.name=path.basename(filePath);active.example=false;dirty=false;await store.clearRecovery();if(recoveredFrom){await store.clearRecovery(recoveredFrom);recoveredFrom=null;}return {name:path.basename(filePath)};
       }
       throw new Error('Unknown study action');

@@ -1,3 +1,4 @@
+import {installLightBurn} from './lightburn.mjs'
 import {installRegistration} from './registration.mjs'
 import {installBedCamera} from './bed-camera.mjs'
 import {workshop} from './workshop.mjs';
@@ -171,6 +172,7 @@ function refresh() {
   $('sizeW').value=has?Number((b.maxX-b.minX).toFixed(5)):'';$('sizeH').value=has?Number((b.maxY-b.minY).toFixed(5)):'';
   $('dimensions').textContent = has ? `Selection ${(b.maxX - b.minX).toFixed(2)} × ${(b.maxY - b.minY).toFixed(2)} mm` : 'Select outlines to place them.';
   $('machinePens').disabled=$('openMiyachi').disabled=!imported||fileBusy||labActive;
+  if($('importLightBurn'))$('importLightBurn').disabled=fileBusy||labActive;
   for (const id of ['openDat','newStudy', 'importDxf', 'importSvg', 'appendArtwork', 'openStudy', 'refreshRecovery']) $(id).disabled = (fileBusy || labActive);
   $('copyParts').disabled=!imported||fileBusy||labActive||!has;
   $('pasteParts').disabled=fileBusy||labActive;
@@ -194,7 +196,7 @@ async function fileAction(action,payload) {
   try {
     studio?.cancel();
     const previous=snapshot(copy(layout));
-    const result = await window.laserTool.study(action, action==='generate-tests'?payload:action==='paste'&&payload?{...layout,pasteMode:true}:['save','append','import','import-svg','paste','place-import'].includes(action) ? layout : action==='recover'?$('recoveryList').value:undefined);
+    const result = await window.laserTool.study(action, ['generate-tests','lightburn'].includes(action)?payload:action==='paste'&&payload?{...layout,pasteMode:true}:['save','append','import','import-svg','paste','place-import'].includes(action) ? layout : action==='recover'?$('recoveryList').value:undefined);
     if (!result) return;
     example=action==="example";
     const added=Number.isInteger(result.addedFrom);
@@ -245,6 +247,7 @@ installRelief((slices,config)=>{
  $('placementStatus').textContent='Relief layers added at XY 0,0. Output is off. Position all selected slices together, then assign settings in Layers & repeats.'
 });
 installRaster(()=>reviewedProfile)
+installLightBurn(fileAction,bed)
 let usbMachine=false
 window.addEventListener('usb-artwork',event=>{
  const d=event.detail
