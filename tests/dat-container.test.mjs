@@ -92,10 +92,32 @@ test('inspector measures paths across pages and excludes jumps, bounds and contr
   assert.deepEqual(measure([...bounds,[0,100,100],[0,0,0],...Array(70).fill([3,5,0]),[3,20,10]]),
     {width:20,height:10});
   assert.deepEqual(measure([[0,0,0],[4,10,20],[5,30,10],[6,0,0]]), {width:30,height:20});
-  assert.deepEqual(measure([[27,4,0],[28,5900,91],[8,0,0]]), {width:11800,height:11800});
+  assert.deepEqual(measure([[27,4,0],[28,5900,91],[8,0,0]]), {width:11800,height:11800,circle:{kind:'27/28 parameters',center:[4,0],diameter:11800,segments:91}});
   assert.deepEqual(measure([[0,1,1],[3,1,5]]),{width:0,height:4});
   for (const extra of [[32,0,0],[2,50,5],[3,Infinity,0],[27,10,0]]) {
     assert.equal(measure([[0,0,0],[3,10,0],extra]),undefined);
   }
   assert.equal(measure([[0,5,8]]), undefined);
+});
+
+test('circle evidence separates vertex fit and chord error and excludes partial or repeated turns',()=>{
+ const ring=Array.from({length:96},(_,i)=>[i?3:0,80+5900*Math.cos(i*Math.PI/48),-70+5900*Math.sin(i*Math.PI/48)]);
+ ring.push([3,5980,-70]);
+ function report(triples){
+   const b=Buffer.alloc(triples.length*12);
+   triples.flat().forEach((v,i)=>b.writeFloatLE(v,4*i));
+   const lab=inspector();
+   lab.load('a','ref.dat',writeContainer(fromRecords([['LECJob',[['PortNum',Buffer.alloc(4)]]],['LECVector',[['NativeOutlineList',b]]]])));
+   const result=JSON.parse(lab.run({mode:'report'})).rawOutlines[0];
+   assert.deepEqual(result.circle,lab.run({mode:'detail',index:1,prop:0}).span.circle);
+   return result.circle;
+ }
+ const c=report(ring);
+ assert.ok(Math.abs(c.diameter-11800)<.001 && Math.abs(c.center[0]-80)<.001 && Math.abs(c.center[1]+70)<.001);
+ assert.equal(c.direction,'CCW');
+ assert.ok(c.vertexError<.001 && c.pathError>3 && c.pathError<3.2);
+ assert.equal(report(ring.slice(0,-1)),undefined);
+ assert.equal(report([...ring,...ring.slice(1)]),undefined);
+ assert.equal(report([...ring,...ring]),undefined);
+ assert.equal(report(ring.map(([op,x,y])=>[op,x,y*1.1])),undefined);
 });

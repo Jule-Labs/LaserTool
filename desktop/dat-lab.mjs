@@ -1,3 +1,4 @@
+import {circleEvidence} from './dat-circle.mjs';
 import { createHash } from 'node:crypto';
 import { readContainer, writeContainer } from './dat-container.mjs';
 import { decodeVectors } from './dat-vectors.mjs';
@@ -132,6 +133,7 @@ function outlineSpan(p, record) {
   let i = prefix[0]?.bounds ? 48 : 0;
   let left = Infinity, bottom = Infinity, right = -Infinity, top = -Infinity;
   let jump, marked = false, ended = false;
+  let points=[], nativePair;
   function include(x, y) {
     left = Math.min(left, x);
     bottom = Math.min(bottom, y);
@@ -144,14 +146,23 @@ function outlineSpan(p, record) {
     if (op === 9) continue;
     if (ended) return;
     if (op === 8) ended = true;
-    else if (op === 0) jump = [x, y];
+    else if (op === 0) {
+      if(marked)points=null;
+      jump = [x,y];
+    }
     else if ([3, 4, 5, 6].includes(op) && jump) {
+      if(points){
+        if(!points.length)points.push(jump);
+        if(points.length>=50001)points=null;
+        else points.push([x,y]);
+      }
       include(...jump);
       include(x, y);
       marked = true;
     } else if (op === 27 && !marked && i + 24 <= b.length && b.readFloatLE(i + 12) === 28) {
       const radius = b.readFloatLE(i + 16), steps = b.readFloatLE(i + 20);
       if (!Number.isFinite(radius) || radius <= 0 || !Number.isInteger(steps) || steps < 3) return;
+      nativePair={kind:'27/28 parameters',center:[x,y],diameter:radius*2,segments:steps};
       include(x - radius, y - radius);
       include(x + radius, y + radius);
       marked = true;
@@ -159,7 +170,10 @@ function outlineSpan(p, record) {
       i += 12;
     } else if (!(op >= 1000 && op <= 1003 && Number.isInteger(op))) return;
   }
-  if (marked && (right > left || top > bottom)) return { width: right - left, height: top - bottom };
+  if (marked && (right > left || top > bottom)){
+    const circle = points && (nativePair || circleEvidence(points));
+    return { width: right-left, height: top-bottom, ...(circle ? {circle} : {}) };
+  }
 }
 
 export function inspector() {
@@ -183,7 +197,16 @@ export function inspector() {
     run({ mode, index, prop, side, start = 0 }) {
       if (!a) throw Error('Open a DAT first');
       if (mode === 'rows' && Number.isInteger(index)) return diff.rows[index];
-      if (mode === 'report') return JSON.stringify({ ...diff.summary, properties: diff.rows }, null, 2);
+      if (mode === 'report') {
+        const rawOutlines=[];
+        for(const [side,file] of [['a',a],['b',b]])if(file)
+          for(const [index,record] of file.model.records.entries())
+            for(const [prop,p] of record.properties.entries()){
+              const span=outlineSpan(p,record);
+              if(span)rawOutlines.push({side,index,prop,...span});
+            }
+        return JSON.stringify({ ...diff.summary, properties:diff.rows, rawOutlines }, null, 2);
+      }
       if (mode === 'extension') {
         // The CE loader chooses scaling by extension, independent of the magic.
         const suffix = /\.(job|dat)$/i.exec(a.name);

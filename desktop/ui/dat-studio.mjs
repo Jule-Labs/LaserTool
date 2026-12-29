@@ -216,7 +216,7 @@ const lab = dialog(
 <div class="studioTools" id="datFilters" hidden><select id="datRecords" aria-label="Object record"></select><input id="datFind" type="search" aria-label="Filter properties" placeholder="Find property or group"><label><input type="checkbox" id="diffOnly"> Differences</label></div>
 <div id="datRows" hidden><table><thead><tr><th>Property</th><th>A</th><th>B</th><th>Change</th></tr></thead><tbody id="datBody"></tbody></table></div>
 <div id="datPayload" hidden><div class="studioTools"><strong id="datKey"></strong><button id="datPrev">Previous</button><button id="datNext">Next</button></div><div class="studioTools" id="datMeasure" hidden><span id="datSpan"></span>
-<label>Known width (mm) <input type="number" step="any" min="0" id="datWidth" style="width:7em"></label>
+<label>Known width (mm) <input type="number" step="any" min="0" id="datWidth"></label>
 <output for="datWidth" id="datEstimate"></output></div><pre id="datBytes"></pre></div>
 <p class="muted">Keep the original extension. LEC-1 2.2.30.4 can scale JOB and DAT differently. Objects match by position. Properties match by group, slot, name and occurrence. Select a value to inspect vector instructions or bytes. Reports can include job names and text.</p>`,
 );
@@ -274,11 +274,15 @@ function showSpan(span) {
   if (!span) return;
   const fmt = (n) => Number(n.toPrecision(7)).toString();
   $('datSpan').textContent = 'Raw outline · ' + fmt(span.width) + ' × ' + fmt(span.height) + ' units';
+  const c=span.circle;
+  if(c)$('datSpan').textContent+=' · '+c.kind+' · center ('+c.center.map(fmt).join(', ')+') · Ø '+fmt(c.diameter)+
+    ' · '+c.segments+' segments'+(c.direction?' · '+c.direction+' (Y up) · max radial error '+fmt(c.pathError)+' raw units':'');
   const input = $('datWidth'), estimate = $('datEstimate');
+  input.parentElement.firstChild.textContent=c?'Known diameter (mm) ':'Known width (mm) ';
   input.value = '';
   input.disabled = span.width === 0;
   input.oninput = () => {
-    const mm = input.valueAsNumber, scale = span.width / mm;
+    const mm = input.valueAsNumber, scale = (c?.diameter??span.width) / mm;
     estimate.textContent = input.disabled ? 'Vertical line only' :
       mm > 0 && scale > 0 && Number.isFinite(scale)
         ? 'Estimated ' + fmt(scale) + ' units/mm'
