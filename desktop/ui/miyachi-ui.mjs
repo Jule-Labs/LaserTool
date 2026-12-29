@@ -19,7 +19,8 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
    <div class="mi-model">${[['mark','Mark mm/s',150],['jump','Jump mm/s',500],['frequency','Pulse kHz',20],['spot','Spot µm',40],['join','Join µs',0],['end','End µs',0],['settle','Jump µs',0]].map(([k,label,value])=>`<label>${label}<input type="number" step="any" min="0" data-study="${k}" value="${value}"></label>`).join('')}</div>
    <p>One traversal at constant speed from the first point. No acceleration, initial travel, laser switching or device scheduling. Coverage adds repeated strokes at screen resolution, with a minimum 1 px spot. It does not predict heat or removal.</p></details>
    <div id="miTimes" role="status"></div>
-   <div id="miInfo"></div><p class="muted" id="miExplain"></p>
+   <div id="miInfo"></div><div class="error" role="status" id="miRange" hidden></div>
+   <button id="miRetry" hidden>Rebuild preview</button><p class="muted" id="miExplain"></p>
   </div>
   <div class="mi-controls"><div class="mi-bar"><select id="miSection" aria-label="Settings section"></select><select id="miSlot" aria-label="Pen slot"></select></div>
    <select id="miLayer" aria-label="Miyachi layer"></select>
@@ -182,6 +183,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
     const planned=$('miSource').value==='planned';
     try{
       if(!save){
+        $('miRange').hidden=$('miRetry').hidden=true;
         $('miTimes').textContent='';$('miModel').hidden=true;data=track=null;c.width=c.width;$('miScale').textContent=$('miCursor').textContent='';
         $('miInfo').textContent='Reading back test geometry…';
         $('miExplain').textContent=(planned?'Workshop operations supply paths, passes and fills. Travel is replaced by direct jumps.':'Transformed outlines on included layers, including hidden layers. Workshop fills and passes are omitted.')+' Artwork is centred. Playback is illustrative. Grey dots indicate jumps.';
@@ -189,14 +191,17 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
       const result=await window.laserTool.study(save?'export-dat':'preview-dat',{layout:draft,planned});
       if(save){if(result)report('Saved '+result.name+' · '+result.bytes.toLocaleString()+' bytes.');return}
       data=result;trace();$('miExplain').textContent+=' '+data.units+' · Setup → Lens tables to change.';
+      $('miRange').hidden=!data.rangeWarning;
+      $('miRange').textContent=data.rangeWarning?'Raw coordinates exceed signed 16-bit range at this scale. The displayed geometry cannot be assumed to match controller motion.':'';
       const {width,height,count}=data.bounds;
       if(data.original)$('miExplain').textContent+=' Amber shows original paths under green output. Removed '+(data.original.reduce((n,l)=>n+l.length,0)-count)+' samples.';
       $('miInfo').textContent=width.toFixed(2)+' × '+height.toFixed(2)+' mm · '+data.lines.length+' paths · '+count.toLocaleString()+' points · DAT read-back verified';
     }catch(err){
-      if(!save){$('miInfo').textContent='Preview unavailable';data=track=null}
+      if(!save){$('miRetry').hidden=false;$('miInfo').textContent='Preview unavailable';data=track=null}
       report(err.message,true)
     }finally{lock(false)}
   }
+  $('miRetry').onclick=()=>request(false);
   $('miSource').onchange=()=>request(false);
   $('miExport').onclick=()=>request(true);
   $('miApply').onclick=()=>{

@@ -176,3 +176,10 @@ test('slot exchange is reversible without merging missing and explicit zero sett
  assert.deepEqual(exchangePen(swapped,3),original);
  assert.throws(()=>exchangePen(original,8));
 });
+
+test('avoid undefined firmware speed arithmetic while preserving imports',()=>{
+ for(const managed of [true,false])for(const field of ['MarkSpeed','JumpSpeed'])for(const v of [0,-5]){
+  const l=project();l.layers[0].miyachi={['Profiles.'+field+'.0']:v};
+  assert.throws(()=>encodeDAT(doc,l,null,null,{managed}),/positive or unset/);
+ }
+});

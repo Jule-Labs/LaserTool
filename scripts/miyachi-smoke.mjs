@@ -19,6 +19,16 @@ try{
  const show=async()=>{await ribbonClick(p,'#openMiyachi');await p.waitForFunction(()=>!document.getElementById('miPlay').disabled&&document.getElementById('miInfo').innerText.includes('verified'))};
  await open('tests/fixtures/miyachi-offline.dat','#openDat');await show();
  assert.match(await p.innerText('#miInfo'),/72.00 × 28.80 mm · 33 paths/);
+ assert.ok(await p.isVisible('#miRange'));
+ await p.fill('[data-field="Profiles.MarkSpeed.0"]','0');
+ await p.selectOption('#miSource','planned');
+ await p.waitForFunction(()=>!document.querySelector('#miSource').disabled);
+ await p.selectOption('#miSource','outline');
+ await p.waitForFunction(()=>!document.querySelector('#miRetry').hidden);
+ assert.match(await p.innerText('#miResult'),/positive or unset/);
+ await p.fill('[data-field="Profiles.MarkSpeed.0"]','150');
+ await p.click('#miRetry');
+ await p.waitForFunction(()=>!document.querySelector('#miPlay').disabled);
  await p.click('#miPlay');await p.waitForFunction(()=>Number(document.getElementById('miSeek').value)>0);await p.click('#miPlay');
  await p.selectOption('#miMode',{label:'Frame'});await p.selectOption('#miMode',{label:'Red dot'});
  await p.selectOption('#miMode',{label:'Time study'});
