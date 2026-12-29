@@ -152,6 +152,26 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         await atomicWrite(out.filePath,text);
         return audit?{name:path.basename(out.filePath),audit}:path.basename(out.filePath);
       }
+      if(action==='section-sheet'||action==='section-csv'){
+        const png=action==='section-sheet',ext=png?'png':'csv'
+        let data
+        if(png){
+          if(!(payload instanceof Uint8Array)||payload.length>4000000)throw Error('Invalid sheet.')
+          const bytes=Buffer.from(payload)
+          if(bytes.length<24||bytes.readUInt32BE(16)!==1520||bytes.readUInt32BE(20)!==800)throw Error('Invalid sheet size.')
+          const image=require('electron').nativeImage.createFromBuffer(bytes)
+          if(image.isEmpty())throw Error('Unreadable sheet.')
+          data=image.toPNG()
+        }else{
+          if(typeof payload!=='string'||payload.length>3000000||!/^x_mm,y_mm,target_(passes|um),planned_\1,error_\1,stacked,datum_below_top_\1,down_sign\n([0-9.,e+\-]+\n)+$/.test(payload))throw Error('Invalid section data.')
+          data=payload
+        }
+        const out=await dialog.showSaveDialog(getWindow(),{defaultPath:'Relief-section.'+ext,filters:[{name:'Relief inspection',extensions:[ext]}]})
+        if(out.canceled||!out.filePath)return null
+        if(path.extname(out.filePath).toLowerCase()!=='.'+ext)throw Error('Choose a .'+ext+' file.')
+        await atomicWrite(out.filePath,data)
+        return path.basename(out.filePath)
+      }
       if(action==='decode-depth'){
         if(!(payload instanceof Uint8Array)||payload.length>16000000)throw Error('Invalid PNG payload.')
         const {width,height,samples}=await worker('--gray16',Buffer.from(payload).toString('base64'))

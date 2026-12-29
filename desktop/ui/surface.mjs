@@ -55,6 +55,10 @@ export function parseSTL(buffer){
 // Barycentric z-buffer at sample centres. No winding or normal assumptions.
 export function projectMesh({vertices},{rows,cols}){
  const z=new Float64Array(rows*cols).fill(-Infinity)
+ // A closed solid usually intersects twice. A third distinct height
+ // is evidence that the upper envelope discards additional surfaces.
+ const bottom=new Float64Array(z.length).fill(Infinity),stacked=new Uint8Array(z.length)
+ let hidden=0
  let budget=30000000
  for(let i=0;i<vertices.length;i+=9){
   const ax=vertices[i]*cols,ay=vertices[i+1]*rows,bx=vertices[i+3]*cols,by=vertices[i+4]*rows
@@ -69,13 +73,19 @@ export function projectMesh({vertices},{rows,cols}){
    const u=((x+.5-ax)*ey-(y+.5-ay)*ex)/det,v=(dx*(y+.5-ay)-dy*(x+.5-ax))/det
    if(u< -1e-9||v< -1e-9||u+v>1+1e-9)continue
    const k=y*cols+x
-   z[k]=Math.max(z[k],vertices[i+2]*(1-u-v)+vertices[i+5]*u+vertices[i+8]*v)
+   const h=vertices[i+2]*(1-u-v)+vertices[i+5]*u+vertices[i+8]*v
+   const eps=1e-8*Math.max(1,Math.abs(h))
+   if(!stacked[k]&&z[k]-bottom[k]>eps&&Math.abs(z[k]-h)>eps&&Math.abs(bottom[k]-h)>eps){
+    stacked[k]=1;hidden++
+   }
+   bottom[k]=Math.min(bottom[k],h)
+   z[k]=Math.max(z[k],h)
   }
  }
  let low=Infinity,high=-Infinity
  for(const value of z)if(Number.isFinite(value)){low=Math.min(low,value);high=Math.max(high,value)}
  if(!(high-low>1e-10*Math.max(1,Math.abs(high),Math.abs(low))))throw Error('No visible height variation. Check orientation and sample spacing.')
- return {z,low,high}
+ return {z,low,high,stacked,hidden}
 }
 export function meshDepth({z,low,high},levels,invert,mapper){
  return Uint8Array.from(z,value=>{

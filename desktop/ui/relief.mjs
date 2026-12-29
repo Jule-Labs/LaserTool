@@ -110,9 +110,15 @@ export function installRelief(add){
  <details id="reliefSections" hidden><summary>Inspect cross-section</summary>
  <div class="compact-row"><label>Along <select id="sectionAxis"><option>X</option><option>Y</option></select></label>
  <input type="range" min="0" max="0" id="sectionPosition" aria-label="Section position"></div>
- <p id="sectionReadout" role="status"></p>
+ <div class="compact-row">
+ <label>Reference below top <input type="number" id="sectionDatum" value="0" min="0" step="any" style="width:7em"> <span id="sectionUnit"></span></label>
+ <label>View <select id="sectionSign"><option value="1">Depth (+ down)</option><option value="-1">Height (+ up)</option></select></label>
+ <button id="sectionSave">Save sheet…</button><button id="sectionCSV">Save CSV…</button></div>
+ <p id="sectionReadout"  role="status"></p>
  <canvas id="sectionPlot" width="760" height="174" aria-label="Depth below the top reference plane"></canvas>
- <p class="muted">Depth increases downward from zero. Gold shows the target, teal shows planned passes or measured means, and gray marks missing samples. Local origin at bottom left.</p></details>
+ <p class="muted"><input aria-label="Sample along section" type="range" id="sectionCursor" min="0" style="width:95%">
+ <output id="sectionPoint"></output> <span id="sectionSaved" role="status"></span></p>
+ <p class="muted">Click the plot to probe a sample. Pink marks three or more sampled STL heights. The reference and sign only change inspection. Gold shows the target, teal shows planned passes or measured means, and gray marks missing samples. Local origin at bottom left.</p></details>
  <p role="status" id="depthInfo"></p>
  <p class="muted">Each slice creates a score layer with output off. Set speed and power after measuring removal on a sample. No Z motion or automatic focus adjustment.</p>
  <button class="primary" id="depthAdd" disabled>Add editable slices</button>`
@@ -194,6 +200,7 @@ export function installRelief(add){
     fraction=i=>Number.isFinite(z[i])?(invert?z[i]-low:high-z[i])/(high-low):null
     depth=meshDepth(projection,config.levels,invert,mapper)
     $('surfaceSource').textContent=(source.vertices.length/9).toLocaleString()+' triangles · Top surface only. Hidden faces and undercuts are omitted. Visible height range maps to the slice count.'
+    $('surfaceSource').textContent+=' '+projection.hidden+' cells with at least three distinct intersections.'
    }else if(source.samples){
     fraction=numericMap(source,config,invert)
     depth=new Uint8Array(rows*cols)
@@ -215,7 +222,8 @@ export function installRelief(add){
     $('surfaceSource').textContent='Black removes the most by default. Transparent pixels are skipped.'
    }
    const {slices,count,length}=sliceMap(depth,config,$('depthCross').checked)
-   model={slices,config,depth,fraction,mapper,sourceId:revision}
+   model={slices,config,depth,fraction,mapper,sourceId:revision,stacked:projection?.stacked,
+    name:$('depthFile').files[0]?.name||(source.steps?'Calibration steps':'Dome'),invert}
    inspect(model)
    $('depthSlice').max=slices.length
    $('depthInfo').textContent=width+' × '+height.toFixed(2)+' mm · '+cols+' × '+rows+' samples · '+slices.length+' layers · '+count+' lines · '+length.toFixed(1)+' mm'

@@ -38,3 +38,11 @@ Drag **3D surface** or use arrow keys to inspect the quantized result. Double-cl
 ## Developer verification
 
 Run `npm test` and `node scripts/cam-smoke.mjs`. The latter runs the desktop in a separate test profile and checks saved repeats, GRBL dwell output, relief compilation and reopening the study.
+
+### Inspect a section
+
+In **Relief CAM → Inspect cross-section**, select the direction and move the section slider. Click the plot or use the lower slider with the arrow keys to inspect an individual cell. The origin is at the bottom left. The reference is a positive distance below the top, in passes or in µm for a measured recipe. Positive up reverses signed values and differences. These controls leave the toolpaths unchanged.
+
+Save the PNG for a dimensioned workshop sheet or CSV for numerical comparisons. Each CSV row includes local X and Y in mm, target, plan, signed plan minus target, a multiple-surface flag, reference depth and sign. Blank depth fields indicate a missing sample. To recover depth below the top, multiply the signed value by down_sign and add the reference.
+
+Pink ticks flag STL cells where a vertical ray found at least three distinct heights. A solid slab normally has two. This sampling can miss narrow features, overhangs or open surfaces, and overlapping bodies can also trigger it. Inspect the original geometry. A measured mean is a planning estimate. Check an independent coupon before using it as a process prediction.
