@@ -1,0 +1,46 @@
+// Keep the original signed encoding for automatic nesting and its inverse.
+export const sides = {
+  auto:'Auto · keep part', reverse:'Reverse · keep waste',
+  outside:'Outside · punch', inside:'Inside · die',
+};
+export const sideOf = op => op.kerfSide || (op.kerf < 0 ? 'reverse' : 'auto');
+
+export function cutOptions(op) {
+  const {kerfSide,reverseCut} = op;
+  if (kerfSide !== undefined && (!['outside','inside'].includes(kerfSide) || !(op.kerf > 0)))
+    throw new Error('Choose a valid side and a positive full kerf width.');
+  if (reverseCut !== undefined && typeof reverseCut !== 'boolean')
+    throw new Error('Invalid travel direction.');
+  if ((reverseCut || kerfSide) && op.kind !== 'cut')
+    throw new Error('Kerf side and travel direction require a cut layer.');
+  return {...(kerfSide ? {kerfSide} : {}), ...(reverseCut ? {reverseCut} : {})};
+}
+
+export function setCut(op,side,width,reverseTravel) {
+  if (op.kind !== 'cut') {width=0;reverseTravel=false;}
+  if (!Object.hasOwn(sides,side) || !Number.isFinite(width) || width<0 || width>5)
+    throw new Error('Enter a full kerf width from 0 to 5 mm.');
+  delete op.kerfSide;
+  delete op.reverseCut;
+  op.kerf = width && side==='reverse' ? -width : width;
+  if (width && ['outside','inside'].includes(side)) op.kerfSide=side;
+  if (reverseTravel) op.reverseCut=true;
+}
+
+export function cutSummary(op) {
+  if (op.kind!=='cut') return '';
+  return (op.kerf ? ' · '+Math.abs(op.kerf)+' mm kerf · '+sides[sideOf(op)] : '') +
+    (op.reverseCut ? ' · Travel reversed' : '');
+}
+
+export function cutHint(side,width) {
+  if (!Number.isFinite(width)||width<0||width>5) return 'Enter a full width from 0 to 5 mm.';
+  if (!width) return 'Centreline · zero width turns compensation off.';
+  const effect={
+    auto:'outward on outer edges and inward on holes within this layer',
+    reverse:'inward on outer edges and outward on holes within this layer',
+    outside:'outside each closed contour to keep the enclosed part',
+    inside:'inside each closed contour to keep the opening',
+  };
+  return 'Beam centre moves '+Number((width/2).toFixed(7))+' mm '+effect[side]+'.';
+}

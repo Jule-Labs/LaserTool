@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 // Keep transport wrapper details out of actionable user-facing errors.
 async function invoke(channel,...args){try{return await ipcRenderer.invoke(channel,...args);}catch(error){throw new Error(String(error.message||error).replace(/^Error invoking remote method '[^']+': (?:Error: )?/,''));}}
 contextBridge.exposeInMainWorld('laserTool', {
+  usb:(action,name)=>invoke('usb',action,name),
+  onUSB:callback=>ipcRenderer.on('usb-line',(_event,line)=>callback(line)),
   lab:(action,payload)=>invoke('lab',action,payload),
   onCommand:callback=>{ipcRenderer.on('workshop-command',(_event,id)=>callback(id))},
   heartbeat:()=>ipcRenderer.send('ui-heartbeat'),

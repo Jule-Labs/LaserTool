@@ -40,7 +40,16 @@ func fromIntegers(paths clipper.Paths) []Contour {
 	}
 	return out
 }
-func Offset(contours []Contour, kerf float64) (out []Contour, err error) {
+func Offset(contours []Contour, kerf float64) ([]Contour, error) {
+	return OffsetSide(contours, kerf, "")
+}
+
+// OffsetSide uses signed nesting compensation for legacy layers. Fixed
+// sides apply to each loop independently of winding and containment.
+func OffsetSide(contours []Contour, kerf float64, side string) (out []Contour, err error) {
+	if side != "" && ((side != "inside" && side != "outside") || !(kerf > 0)) {
+		return nil, fmt.Errorf("invalid kerf side or width")
+	}
 	defer func() {
 		if recover() != nil {
 			out = nil
@@ -67,7 +76,7 @@ func Offset(contours []Contour, kerf float64) (out []Contour, err error) {
 			}
 		}
 		delta := kerf * precision / 2
-		if contours[i].Depth%2 == 1 {
+		if side == "inside" || (side == "" && contours[i].Depth%2 == 1) {
 			delta = -delta
 		}
 		offset := clipper.NewClipperOffset()
@@ -90,15 +99,8 @@ func Offset(contours []Contour, kerf float64) (out []Contour, err error) {
 		return nil, err
 	}
 	// Reject lost holes even if an unrelated split happened to preserve total count.
-	before, after := map[int]int{}, map[int]int{}
-	for _, c := range contours {
-		before[c.Depth]++
-	}
-	for _, c := range out {
-		after[c.Depth]++
-	}
-	for depth, n := range before {
-		if after[depth] != n {
+	for i, c := range contours {
+		if c.Depth != out[i].Depth {
 			return nil, fmt.Errorf("kerf changes hole topology")
 		}
 	}

@@ -9,7 +9,11 @@ export function extent(lines) {
   if(!count)throw Error('No vector paths on included layers');
   return {left,right,top,bottom,count,width:right-left,height:top-bottom};
 }
+function checkSchedule(layout){
+ if(layout.repeat?.count>1||layout.layers.some(l=>l.include&&l.repeat?.count>1))throw Error('DAT cannot express workshop repeats and cooling. Use GRBL export or remove repeats.')
+}
 export function plan(doc,layout) {
+  checkSchedule(layout)
   const objects=[];
   for(const layer of layout.layers){
     if(!layer.include)continue;
@@ -59,6 +63,7 @@ export function trajectory(lines,frame=false){
 }
 
 export function fromWorkshop(result,layout) {
+  checkSchedule(layout)
   if(!result.rehearsalAllowed)throw Error('Resolve the workshop Preview errors first, including unassigned operations.');
   const objects=[];
   let count=0,paths=0;

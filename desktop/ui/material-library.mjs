@@ -1,6 +1,7 @@
+import { cutSummary } from './kerf.mjs';
 import { freshId } from './project.mjs';
 import { validateMaterialLibrary, materialLabel } from './materials.mjs';
-const summary=o=>`${o.kind} · ${o.speed??'—'} mm/min · ${o.power??'—'}% · ${o.passes} pass${o.passes===1?'':'es'}`;
+const summary=o=>`${o.kind} · ${o.speed??'—'} mm/min · ${o.power??'—'}% · ${o.passes} pass${o.passes===1?'':'es'}`+cutSummary(o);
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function installMaterialLibrary({editor,getLayer,canEdit,canManage}){
  const $=id=>document.getElementById(id),dialog=$('presetsDialog'),operationDialog=$('operationDialog');

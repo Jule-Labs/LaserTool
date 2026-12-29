@@ -1,8 +1,16 @@
+import { cutOptions } from './kerf.mjs';
 import {settings} from './miyachi-fields.mjs';
 import {validateExperiment} from './experiment-data.mjs';
 import { validateStock } from './stock.mjs';
 // Versioned offline project model shared by the renderer and Electron main.
 // No manufacturing or transport authority lives here.
+function repeats(value,layer=false){
+ if(value===undefined)return {}
+ const sweep=value?.sweep??0
+ if(sweep!==0&&(!layer||!Number.isFinite(sweep)||sweep<1||sweep>100000||!value.air))throw Error('Use 1–100000 mm/min for an air sweep.')
+ if(!value||!Number.isInteger(value.count)||value.count<1||value.count>100||!Number.isFinite(value.seconds)||value.seconds<0||value.seconds>3600||Math.abs(value.seconds*1000-Math.round(value.seconds*1000))>1e-7||typeof value.air!=='boolean'||value.air&&!value.seconds&&!sweep)throw Error('Use 1–100 runs and 0–3600 seconds between runs. Cooling air needs a positive delay.')
+ return value.count===1?{}:{repeat:{...(sweep?{sweep}:{}),count:value.count,seconds:value.seconds,air:value.air}}
+}
 export const PALETTE = ['#8ed6b0','#6cb9f0','#efb16c','#d29beb','#ec8e95','#c5d879','#78d9d2','#b8b9f4'];
 const coordinate = n => Number.isFinite(n) && Math.abs(n) <= 1e7;
 const identifier = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(s);
@@ -21,7 +29,7 @@ export function validateProject(project, doc) {
     if (!op || !['unassigned','cut','score','fill','fill-line'].includes(op.kind) || !(op.speed === null || (Number.isFinite(op.speed) && op.speed > 0 && op.speed <= 100000)) || !(op.power === null || (Number.isFinite(op.power) && op.power >= 0 && op.power <= 100)) || !Number.isInteger(op.passes) || op.passes < 1 || op.passes > 100) throw new Error('Invalid line operation: use speed > 0 mm/min, power 0–100%, and 1–100 passes');
     if (!Number.isFinite(op.kerf) || Math.abs(op.kerf)>5 || !['source','evenodd','nonzero'].includes(op.fillRule) || !Number.isFinite(op.interval) || op.interval<0.01 || op.interval>10 || !Number.isFinite(op.scanAngle) || op.scanAngle< -180 || op.scanAngle>180 || !Number.isFinite(op.overscan) || op.overscan<0 || op.overscan>100) throw new Error('Invalid kerf or fill parameters');
     if(typeof op.airAssist!=='boolean'||!['fill-first','outline-first'].includes(op.order)||![op.outlineSpeed,op.outlinePower].every(n=>n===null||Number.isFinite(n))||op.outlineSpeed!==null&&(op.outlineSpeed<=0||op.outlineSpeed>100000)||op.outlinePower!==null&&(op.outlinePower<0||op.outlinePower>100)||!Number.isInteger(op.outlinePasses)||op.outlinePasses<1||op.outlinePasses>100)throw new Error('Invalid air assist or outline stage settings');
-    return { ...settings(layer.miyachi,false), id: layer.id, name: layer.name.trim(), color: layer.color, visible: layer.visible, locked: layer.locked, include: layer.include, operation: { kind: op.kind, speed: op.speed, power: op.power, passes: op.passes, kerf:op.kerf, fillRule:op.fillRule, interval:op.interval, scanAngle:op.scanAngle, overscan:op.overscan, airAssist:op.airAssist, order:op.order, outlineSpeed:op.outlineSpeed, outlinePower:op.outlinePower, outlinePasses:op.outlinePasses } };
+    return { ...repeats(layer.repeat,true), ...settings(layer.miyachi,false), id: layer.id, name: layer.name.trim(), color: layer.color, visible: layer.visible, locked: layer.locked, include: layer.include, operation: { kind: op.kind, speed: op.speed, power: op.power, passes: op.passes, kerf:op.kerf, ...cutOptions(op), fillRule:op.fillRule, interval:op.interval, scanAngle:op.scanAngle, overscan:op.overscan, airAssist:op.airAssist, order:op.order, outlineSpeed:op.outlineSpeed, outlinePower:op.outlinePower, outlinePasses:op.outlinePasses } };
   });
   const groups = project.groups.map(g => {
     if (!g || !identifier(g.id) || groupIds.has(g.id) || !nameValid(g.name) || !layerIds.has(g.layerId) || !coordinate(g.dx) || !coordinate(g.dy) || !Number.isFinite(g.repairTolerance) || g.repairTolerance<0 || g.repairTolerance>1 || !Array.isArray(g.items) || !g.items.length || g.items.length > 10000) throw new Error('Invalid group or placement');
@@ -52,7 +60,7 @@ export function validateProject(project, doc) {
   if(typeof stock.enabled!=='boolean'||![stock.x,stock.y].every(coordinate)||!Number.isFinite(stock.width)||stock.width<=0||stock.width>400||!Number.isFinite(stock.height)||stock.height<=0||stock.height>415)throw new Error('Stock must fit within 400 × 415 mm travel');
   if(project.experiment!==undefined&&project.version<6)throw new Error('Material-test observations require study version 6.');
   const experiment=project.experiment===undefined?undefined:validateExperiment(project.experiment,op=>validateProject({version:5,layers:[{...newLayer('Result',0,'result'),operation:op}],groups:[]},{paths:[]}).layers[0].operation);
-  return { ...settings(project.miyachi,true), version: experiment?6:5, ...(experiment?{experiment}:{}), layers, groups, placement:{...placement},stock:validateStock(stock) };
+  return { ...repeats(project.repeat), ...settings(project.miyachi,true), version: experiment?6:5, ...(experiment?{experiment}:{}), layers, groups, placement:{...placement},stock:validateStock(stock) };
 }
 export function upgradeV1(layout, doc) {
   // Caller first validates v1's complete, unique source-index coverage.

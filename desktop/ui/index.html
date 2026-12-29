@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>LaserTool 0.19.0 · Workshop</title>
+  <title>LaserTool 0.26.0-alpha.2 · Workshop</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="miyachi.css">
   <link rel="stylesheet" href="posts.css"><link rel="stylesheet" href="draw.css"><link rel="stylesheet" href="workshop.css"><link rel="stylesheet" href="dat-studio.css">
-</head>
+<link rel="stylesheet" href="usb.css"></head>
 <body>
   <header><div class="brand"><span class="mark">L</span> LaserTool <span class="muted">/</span> <span class="project">Untitled study</span></div><div class="post-strip">
     <select id="postChoice" aria-label="Active post processor" disabled></select>
@@ -21,7 +21,8 @@
       <div class="toolbar"><div><strong>Workspace</strong><span class="muted"> / offline artwork</span></div><div><button id="zoomOut" aria-label="Zoom out">−</button><button id="fit">Fit bed</button><button id="fitAll">Bed + artwork</button><button id="zoomIn" aria-label="Zoom in">+</button></div></div>
         <div class="file-row"><button id="newStudy">New study</button><button id="importDxf" class="primary">Import DXF</button><button id="importSvg">Import SVG</button><button id="openDat">Open DAT…</button><button id="openMiyachi" aria-haspopup="dialog">Miyachi · Red dot</button><button id="appendArtwork">Add artwork…</button><button id="openStudy">Open study</button><button id="saveStudy" disabled>Save study…</button><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button><button id="fitArtwork">Fit artwork</button><button id="moveLayout" title="Translate the whole layout to the bed corner; retain size and relative spacing">Move layout to bed</button></div>
       <div id="diagnosticFocus" class="diagnostic-focus" hidden><span id="diagnosticFocusText" role="status"></span><button id="clearDiagnosticFocus">Clear highlight</button></div>
-      <div class="canvas-wrap"><canvas id="bed" tabindex="0" aria-label="Offline artwork canvas, dimensions in millimetres"></canvas><span class="canvas-label">STUDY BED 400 × 415 mm</span></div>
+      <div class="canvas-wrap"><canvas id="bed" tabindex="0" aria-label="Offline artwork canvas, dimensions in millimetres"></canvas><span class="canvas-label">STUDY BED 400 × 415 mm</span>
+      <div id="bedPhotoTools" hidden><span id="photoTime"></span><input id="photoAlpha" type="range" min="0" max="100" value="75" aria-label="Snapshot opacity"><button id="photoPlace" aria-pressed="false">Place centre</button><button id="photoClear">Remove</button></div></div>
       <div class="canvas-footer"><span>Drag empty space to box-select · Shift-drag pans · arrows nudge</span><span id="position">X 60.0 · Y 60.0 mm</span></div>
       <section class="operations">
 
@@ -44,7 +45,7 @@
     </section>
     <aside>
       <div class="machine-card">
-        <label for="machineChoice">Active machine</label><span>0.19.0</span>
+        <label for="machineChoice">Active machine</label><span>0.26.0-alpha.2</span>
         <select id="machineChoice" disabled></select><button id="machineEdit">Setup…</button>
         <strong id="machineField"></strong>
       </div>
@@ -57,10 +58,10 @@
         <div class="compact-row"><button id="addLayer">Add layer</button><button id="removeLayer">Remove empty</button><button id="layerUp" aria-label="Move layer up">↑</button><button id="layerDown" aria-label="Move layer down">↓</button></div>
         <div class="layer-editor"><label>Name <input id="layerName" maxlength="80"></label><label>Color <input id="layerColor" type="color" value="#8ed6b0"></label><button id="renameLayer">Apply name/color</button></div>
         <div class="layer-flags"><label><input id="layerVisible" type="checkbox" checked> Visible in editor</label><label><input id="layerLocked" type="checkbox"> Lock part editing</label><label><input id="layerInclude" type="checkbox" checked> Include in preview/output</label></div>
-        <p class="muted small-note">Visibility and locking do not change output inclusion. Hardware output is unavailable.</p>
+        <p class="muted small-note">Visibility and locking do not change output inclusion. Review included paths before running a job.</p>
         <div class="section-heading"><h2>Operation settings</h2></div>
-        <div class="operation-fields"><label>Intent <select id="operationKind"><option value="unassigned">Unassigned</option><option value="cut">Cutting · follow outlines</option><option value="score">Scoring · follow outlines</option><option value="fill">Engraving · fill</option><option value="fill-line">Engraving + outline</option></select></label><label>Speed (mm/min) <input id="operationSpeed" type="number" min="0.01" max="100000" placeholder="Required for rehearsal"></label><label>Power (%) <input id="operationPower" type="number" min="0" max="100" placeholder="Required for rehearsal"></label><label>Passes <input id="operationPasses" type="number" min="1" max="100" value="1"></label><label>Kerf width (mm) <input id="operationKerf" type="number" min="-5" max="5" step="0.01" value="0"></label><label>Fill rule <select id="operationFillRule"><option value="source">Source rule</option><option value="evenodd">Even-odd holes</option><option value="nonzero">Nonzero winding</option></select></label><label>Scan interval (mm) <input id="operationInterval" type="number" min="0.01" max="10" step="0.01" value="0.1"></label><label>Scan angle (°) <input id="operationScanAngle" type="number" min="-180" max="180" value="0"></label><label>Overscan (mm) <input id="operationOverscan" type="number" min="0" max="100" step="0.1" value="0"></label><label><input id="operationAirAssist" type="checkbox"> Air assist on</label><label>Combined order <select id="operationOrder"><option value="fill-first">Fill then outline</option><option value="outline-first">Outline then fill</option></select></label><label>Outline speed (mm/min) <input id="operationOutlineSpeed" type="number" min="0.01" max="100000"></label><label>Outline power (%) <input id="operationOutlinePower" type="number" min="0" max="100"></label><label>Outline passes <input id="operationOutlinePasses" type="number" value="1" min="1" max="100"></label><button id="applyOperation">Apply operation</button></div>
-        <p class="muted small-note">No material recipes are supplied. Combined operations have separate outline settings; the order is editable. Air on/off uses simulator M8/M9; physical Falcon mapping is unverified. Positive kerf expands outer edges and shrinks holes by half the entered width. Fill is unidirectional; preview includes laser-off overscan. Review compensated geometry before export.</p>
+        <div class="operation-fields"><label>Intent <select id="operationKind"><option value="unassigned">Unassigned</option><option value="cut">Cutting · follow outlines</option><option value="score">Scoring · follow outlines</option><option value="fill">Engraving · fill</option><option value="fill-line">Engraving + outline</option></select></label><label>Speed (mm/min) <input id="operationSpeed" type="number" min="0.01" max="100000" placeholder="Required for rehearsal"></label><label>Power (%) <input id="operationPower" type="number" min="0" max="100" placeholder="Required for rehearsal"></label><label>Passes <input id="operationPasses" type="number" min="1" max="100" value="1"></label><label>Full kerf (mm) <input id="operationKerf" type="number" min="0" max="5" step="any" value="0"></label><label>Beam side <select id="operationKerfSide"></select></label><label><input id="operationReverseCut" type="checkbox"> Reverse travel</label><label>Fill rule <select id="operationFillRule"><option value="source">Source rule</option><option value="evenodd">Even-odd holes</option><option value="nonzero">Nonzero winding</option></select></label><label>Scan interval (mm) <input id="operationInterval" type="number" min="0.01" max="10" step="0.01" value="0.1"></label><label>Scan angle (°) <input id="operationScanAngle" type="number" min="-180" max="180" value="0"></label><label>Overscan (mm) <input id="operationOverscan" type="number" min="0" max="100" step="0.1" value="0"></label><label><input id="operationAirAssist" type="checkbox"> Air assist on</label><label>Combined order <select id="operationOrder"><option value="fill-first">Fill then outline</option><option value="outline-first">Outline then fill</option></select></label><label>Outline speed (mm/min) <input id="operationOutlineSpeed" type="number" min="0.01" max="100000"></label><label>Outline power (%) <input id="operationOutlinePower" type="number" min="0" max="100"></label><label>Outline passes <input id="operationOutlinePasses" type="number" value="1" min="1" max="100"></label><button id="applyOperation">Apply operation</button></div>
+        <p class="muted small-note">No material recipes are supplied. Combined operations have separate outline settings; the order is editable. Air on/off uses simulator M8/M9; physical Falcon mapping is unverified. Automatic nesting uses closed contours on this layer only. Reverse travel keeps the same beam side. Fill is unidirectional; preview includes laser-off overscan. Review compensated geometry before export.</p>
         <div class="compact-row"><label>LightBurn kerf offset <input id="kerfOffset" type="number" step="0.01" value="0"></label><button id="convertKerf">Copy as full width × 2</button></div>
         <details class="preset-panel"><summary>Materials &amp; operation presets</summary>
           <div class="material-library-grid">
@@ -86,14 +87,16 @@
         <button id="buildPreview" class="primary wide">Build toolpath preview</button><button id="cancelPreview" class="wide" hidden>Cancel planning</button>
         <p id="previewSummary" role="status">No preview built.</p>
         <button id="showPreview" class="wide" disabled>Open preview</button>
-        <div class="compact-row"><button id="loadLab" disabled>Load into run lab</button><button id="loadFrame" disabled>Load frame simulation</button><button id="exportPlan" disabled>Export plan JSON</button><button id="exportGcode" disabled>Export G-code…</button></div><p class="small-note muted">Experimental export assumes GRBL M4 laser mode, S-max 1000 and G54 XY millimetres. Verify origin and machine behavior externally. Only the private simulator can receive output. No physical controller connection.</p>
+        <div class="compact-row"><button id="loadLab" disabled>Load into run lab</button><button id="loadFrame" disabled>Load frame simulation</button><button id="exportPlan" disabled>Export plan JSON</button><button id="exportGcode" disabled>Export G-code…</button></div><p class="small-note muted">Experimental export assumes GRBL M4 laser mode, S-max 1000 and G54 XY millimetres. Verify origin and machine behavior externally. The experimental Windows USB panel uses machine coordinates.</p>
         <ul id="previewDiagnostics" class="diagnostics"></ul>
       </section>
       <section id="labPanel" role="tabpanel" aria-labelledby="labTab" hidden>
         <h3>Virtual run lab</h3><p class="muted">Rehearse a reviewed plan. Hardware remains disabled.</p>
         <h4 class="lab-section-title">Simulator connection</h4>
         <button id="virtualCncConnect" class="wide">Start private VirtualCNC (macOS/Linux)</button><button id="labConnect" class="wide">Connect in-memory lab</button>
-        <div class="status-card" id="labStatusCard"><span class="eyebrow" id="labPlanKind">VIRTUAL RUN</span><strong id="labState" role="status">Disconnected</strong><progress id="labProgressBar" max="1" value="0" aria-label="Acknowledged plan lines"></progress><p id="labProgress"></p><p id="labReason" class="muted"></p><small id="labIdentity"></small></div>
+        <div class="status-card" id="labStatusCard"><span class="eyebrow" id="labPlanKind">VIRTUAL RUN</span><strong id="labState" role="status">Disconnected</strong><progress id="labProgressBar" max="1" value="0" aria-label="Acknowledged plan lines"></progress><div id="labExecution" hidden>
+<div id="labElapsed"></div><div id="labCoordinates"></div><div id="labOutput"></div>
+</div><p id="labProgress"></p><p id="labReason" class="muted"></p><small id="labIdentity"></small></div>
         <div class="compact-row lab-run-actions"><button id="labStart" class="primary">Start simulation</button><button id="labPause">Pause</button><button id="labResume">Resume</button><button id="labAbort" class="stop-action">Abort</button></div>
         <div class="lab-next"><span class="eyebrow">NEXT STEP</span><p id="labNextStep" role="status">Connect a simulator, then review and load a plan from Preview.</p><button id="labPreview">Go to Preview</button></div>
         <p id="virtualCncStatus" class="muted small-note"></p>
@@ -114,9 +117,9 @@
         <div class="compact-row"><button id="optics">Lens tables…</button><button id="datLab">DAT inspector…</button></div><div class="compact-row"><button id="machinePens">Pen settings &amp; red dot…</button><button id="machineFiles">Controller files…</button></div>
         <p class="muted">Use Layers for workshop operations. Set the individual Miyachi pen profiles in Pen settings.</p>
       </div>
-      <div id="falconTools"><p class="muted">Enclosure interlock: not connected / monitoring unavailable. Air intensity is adjusted on the cutter. Finish behavior: stay at final point. Custom start/end code is deferred.</p>
+      <button id="usbOpen" class="wide" aria-haspopup="dialog">USB GRBL…</button><div id="falconTools"><p class="muted">Enclosure interlock: not connected / monitoring unavailable. Air intensity is adjusted on the cutter. Finish behavior: stay at final point. Custom start/end code is deferred.</p>
       <h3>Falcon simulator</h3><div class="compact-row"><button id="openMachineSetup">Machine setup…</button></div>
-      <h3>Connection diagnostics</h3><p class="muted">Compare the private simulator with your reported Falcon profile. Physical devices are listed by name only; access remains disabled.</p><div class="compact-row"><button id="refreshConnections">Refresh diagnostics</button><button id="exportConnections">Export report…</button></div><p id="connectionSummary" class="small-note">Refresh to inspect this host and simulator.</p><p id="connectionError" class="error" role="alert"></p><p id="connectionInventory" class="muted small-note"></p><ul id="connectionPorts" class="diagnostics"></ul><p id="connectionVirtualCNC" class="muted small-note"></p><p id="connectionState" class="small-note"></p><details><summary>Profile comparison and captured settings</summary><ul id="connectionChecks" class="diagnostics"></ul><pre id="connectionObserved"></pre><p class="muted small-note">Matches apply to the simulator. Actual travel, reference, air commands and material behavior remain unverified.</p></details>
+      <h3>Connection diagnostics</h3><p class="muted">Compare the private simulator with your reported Falcon profile. This diagnostics panel lists devices without opening them.</p><div class="compact-row"><button id="refreshConnections">Refresh diagnostics</button><button id="exportConnections">Export report…</button></div><p id="connectionSummary" class="small-note">Refresh to inspect this host and simulator.</p><p id="connectionError" class="error" role="alert"></p><p id="connectionInventory" class="muted small-note"></p><ul id="connectionPorts" class="diagnostics"></ul><p id="connectionVirtualCNC" class="muted small-note"></p><p id="connectionState" class="small-note"></p><details><summary>Profile comparison and captured settings</summary><ul id="connectionChecks" class="diagnostics"></ul><pre id="connectionObserved"></pre><p class="muted small-note">Matches apply to the simulator. Actual travel, reference, air commands and material behavior remain unverified.</p></details>
       <p id="connectionTransport" class="muted small-note"></p>
       <h3>Connection-state sandbox</h3><p class="muted">A separate in-memory controller for inspecting GRBL states. Use Run lab to rehearse a loaded plan.</p>
       <div class="status-card"><span class="eyebrow">CONNECTION</span><strong id="state" role="status">Starting simulator…</strong><dl><dt>Firmware</dt><dd id="firmware">—</dd><dt>Controller state</dt><dd id="raw">Unknown</dd><dt>Reference</dt><dd>Unknown</dd><dt>Output</dt><dd class="safe">Disabled</dd></dl></div>
@@ -124,14 +127,81 @@
       <button id="status" class="wide" disabled>Query simulated status</button>
       <p id="error" class="error" role="alert"></p>
       <div class="section-heading"><h2>Fault scenarios</h2></div><div class="button-row faults"><button id="alarm" disabled>Alarm</button><button id="reset" disabled>Reset</button><button id="drop" disabled>Disconnect cable</button></div>
-      <div class="run-gate"><strong>Hardware controls unavailable</strong><p>No physical home, jog, frame or laser controls exist. Virtual framing is available in Preview.</p><button disabled class="wide">Start job — disabled</button></div>
+      <div class="run-gate"><strong>Simulation only</strong><p>Windows Falcon controls are under Workshop → USB GRBL.</p></div>
       <details open><summary>Simulation diagnostics</summary><pre id="log" aria-label="Simulation diagnostics">Waiting for connection.</pre></details>
       </div></section>
     </aside>
   </main>
-  <dialog id="previewDialog"><div class="preview-heading"><h2>Offline toolpath rehearsal</h2><button id="closePreview">Close</button></div><p class="muted">Includes hidden layers when output inclusion is on. Only the private simulator may receive this plan. Physical operation remains disabled. Dashed paths are unpowered movement.</p><div class="compact-row"><button id="previewFitJob">Fit motion</button><button id="previewFitArtwork">Fit artwork</button><button id="previewFitOutput">Fit cut/engrave</button><button id="previewFitBed">Bed + job</button><label class="small-note"><input id="showTravel" type="checkbox" checked> Show travel</label><label class="small-note"><input id="showFrame" type="checkbox"> Show unpowered frame / return route</label><span class="muted small-note">Scroll to zoom · drag to pan</span></div><details id="previewReview"><summary>Compare outlines &amp; bounds</summary><div class="compact-row"><label><input id="showPlanned" type="checkbox" checked> Planned paths · layer colors</label><label><input id="showOriginal" type="checkbox"> Original outlines · cyan</label><label><input id="showExcluded" type="checkbox"> Excluded artwork · pink dotted</label><label><input id="showBounds" type="checkbox"> Bounds rectangles</label></div><div id="previewBoundsSummary" class="review-bounds"></div><p class="muted small-note">Originals precede repair, kerf and fill. Excluded artwork is context only. Cut/engrave bounds include planned paths even at zero power. Motion includes transfers and overscan; frame includes the declared start/return. Bed-coordinate mode has unknown initial travel.</p></details><div id="previewFocus" class="diagnostic-focus" hidden><span id="previewFocusText" role="status"></span><button id="clearPreviewFocus">Clear highlight</button></div><canvas id="previewCanvas" aria-label="Backend-generated offline toolpath preview"></canvas><div class="compact-row"><button id="playPreview">Play</button><input id="previewProgress" type="range" min="0" max="1000" value="1000" aria-label="Preview progress"><span id="previewPosition"></span></div><p id="previewIdentity" class="muted"></p></dialog>
-  <footer><span>Local workspace · millimetres</span><span>Workshop / 0.19.0</span></footer>
-  <script src="renderer.js"></script>
+  <dialog id="previewDialog"><div class="preview-heading"><h2>Offline toolpath rehearsal</h2><button id="closePreview">Close</button></div><p class="muted">Includes hidden layers when output inclusion is on. Only the private simulator may receive this plan. Physical operation remains disabled. Dashed paths are unpowered movement.</p><div class="compact-row"><button id="previewFitJob">Fit motion</button><button id="previewFitArtwork">Fit artwork</button><button id="previewFitOutput">Fit cut/engrave</button><button id="previewFitBed">Bed + job</button><label class="small-note"><input id="showTravel" type="checkbox" checked> Show travel</label><label class="small-note"><input id="showFrame" type="checkbox"> Show unpowered frame / return route</label><span class="muted small-note">Scroll to zoom · drag to pan</span></div><details id="previewReview"><summary>Compare outlines &amp; bounds</summary><div class="compact-row"><label><input id="showPlanned" type="checkbox" checked> Planned paths · layer colors</label><label><input id="showCutDirection" type="checkbox"> Cut direction</label><label><input id="showOriginal" type="checkbox"> Original outlines · cyan</label><label><input id="showExcluded" type="checkbox"> Excluded artwork · pink dotted</label><label><input id="showBounds" type="checkbox"> Bounds rectangles</label></div><div id="previewBoundsSummary" class="review-bounds"></div><p class="muted small-note">Originals precede repair, kerf and fill. Excluded artwork is context only. Cut/engrave bounds include planned paths even at zero power. Motion includes transfers and overscan; frame includes the declared start/return. Bed-coordinate mode has unknown initial travel.</p></details><div id="previewFocus" class="diagnostic-focus" hidden><span id="previewFocusText" role="status"></span><button id="clearPreviewFocus">Clear highlight</button></div><canvas id="previewCanvas" aria-label="Backend-generated offline toolpath preview"></canvas><div class="compact-row"><button id="playPreview">Play</button><input id="previewProgress" type="range" min="0" max="1000" value="1000" aria-label="Preview progress"><span id="previewPosition"></span></div><p id="previewIdentity" class="muted"></p></dialog>
+  <footer><span>Local workspace · millimetres</span><span>Workshop / 0.26.0-alpha.2</span></footer>
+  <dialog class="tool-dialog" id="usbDialog" aria-labelledby="usbTitle">
+<div class="dialog-heading"><h2 id="usbTitle">Falcon 2 · USB</h2><button id="usbDone">Done</button></div>
+<div class="compact-row"><select id="usbPorts" aria-label="Serial port"></select><button id="usbRefresh">Refresh</button><button id="usbConnect" class="primary">Connect</button><button id="usbInspect">Inspect</button><button id="usbPause" hidden>Pause</button><button id="usbStop">Cancel jog &amp; disconnect</button></div>
+<div class="compact-row"><strong id="usbState">Disconnected</strong><span id="usbPosition"></span></div>
+<div class="usbColumns">
+<div>
+<div class="bedViews" role="group" aria-label="Bed view">
+<button id="bedMap" aria-pressed="true">Toolpath</button>
+<button id="bedCamera" aria-pressed="false">Camera</button>
+</div>
+<div id="bedPlan">
+<canvas id="usbMap" width="640" height="664" aria-label="Falcon machine coordinates and planned movement"></canvas>
+<div class="usbLegend">400 × 415 mm · Origin bottom left<br>Yellow head · Blue route · Dashed travel</div>
+</div>
+<section id="cameraPanel" hidden aria-label="Bed camera">
+<div class="cameraFrame">
+<video id="bedVideo" muted playsinline disablepictureinpicture aria-label="Uncalibrated view of the laser bed"></video>
+<canvas id="markerOverlay" hidden></canvas><span id="cameraBadge" role="status">Off</span>
+</div>
+<div class="compact-row"><select id="cameraDevice" aria-label="Video source"><option value="">Default camera</option></select><button id="cameraToggle">Start camera</button></div>
+<p id="cameraInfo" role="status">Local video only · No audio or recording</p>
+<details id="calibration">
+<summary>Calibrate &amp; position artwork</summary>
+<div class="compact-row"><button id="cameraPDF">Save A4 tiles</button><button id="cameraSVG">Save full SVG</button><button id="detectBed">Detect markers</button></div>
+<p>Print at 100%. Trim and join the four tiles with the front left corner at machine X0 Y0. Keep the 400 × 415 mm target flat at workpiece height. Show the whole bed.</p>
+<p id="calibrationResult" role="status"></p>
+<label><input id="planeCheck" type="checkbox"> Target removed, workpiece at the same height and camera unchanged</label>
+<div class="compact-row"><button id="captureBed" class="primary" disabled>Use bed snapshot</button><button id="clearCalibration">Forget calibration</button></div>
+</details>
+</section>
+<progress id="usbProgress" value="0" max="1"></progress>
+<div id="usbSummary" role="status">No route prepared</div>
+</div>
+<div>
+<strong id="usbProfile"></strong><p id="usbInfo" role="status"></p>
+<div class="compact-row"><label>Mode <select id="usbTask"><option value="dry">Motion only</option><option value="laser">Engrave · live output</option></select></label></div>
+<section id="laserPanel" hidden>
+<h3>Line engraving · experimental</h3>
+<p>All included score paths · absolute machine XY · one pass · return to start. Trial limits 1–10%, 2400–6000 mm/min, air assist off.</p>
+<label>Transfer <select id="laserDelivery"><option value="contour">Continuous contours</option><option value="">Verified groups</option></select></label>
+<p id="laserPlan">Review the job before arming.</p>
+<p id="laserFlow"></p>
+<details id="laserQuality" hidden><summary id="laserStats"></summary>
+<canvas id="laserDetail" width="800" height="420" aria-label="Engraving timing by segment"></canvas>
+<p>Blue ≥ 10 ms · Amber &lt; 10 ms at nominal speed. Circles show where Verified groups would stop inside a stroke.</p>
+<p id="laserTiming"></p></details>
+<div class="compact-row"><button id="laserReview">Review job</button><button id="laserArm" disabled>Arm laser…</button><button id="laserStart" disabled>Start engraving</button></div>
+<p class="usbConfirm">Switching windows will not stop an engraving. Stay at the hardware stop. Pause drains queued moves (up to 10 mm). Abort attempts a reset and may lose position. USB loss can prevent shutdown. No enclosure interlock is monitored.</p>
+</section>
+<div id="motionPanel">
+<label class="usbConfirm"><input type="checkbox" id="usbArm"> I’m at the machine with laser power physically isolated, the path clear and the stop within reach. I’ll home before positioning.</label>
+<fieldset id="usbControls">
+<div class="compact-row"><label>Step <select id="usbStep"><option>0.1</option><option selected>1</option><option>10</option><option>50</option><option>100</option><option value="hold">Hold</option></select> mm</label><label>Speed <input id="usbFeed" type="number" min="60" max="3000" value="300"> mm/min</label></div>
+<div class="compact-row"><button data-step="X-1">X −</button><button data-step="X1">X +</button><button data-step="Y-1">Y −</button><button data-step="Y1">Y +</button><button id="usbHome">Home…</button></div>
+<div class="compact-row"><select id="usbMode" aria-label="Move mode"><option value="absolute">Move to</option><option value="relative">Move by</option></select>
+<label>X <input id="usbX" type="number" step="0.1"></label><label>Y <input id="usbY" type="number" step="0.1"></label><button id="usbGo">Go</button></div>
+<div class="compact-row"><button id="usbSet">Set origin</button><button id="usbReturn">Go to origin</button><span id="usbOrigin">Session only</span></div>
+<h3>Frame &amp; dry run</h3>
+<div class="compact-row"><select id="usbStart" aria-label="Start from"><option value="bed">Absolute coordinates</option><option value="current">Current position</option><option value="origin">User origin</option></select><select id="usbAnchor" aria-label="Job anchor"></select></div>
+<label>Motion <select id="usbDelivery"><option value="steps">Stop at targets</option><option value="buffered">Buffered groups</option><option value="stream">Continuous test</option></select></label>
+<div class="compact-row"><select id="usbKind" aria-label="Route"><option value="frame">Selection bounds</option><option value="trace">Selection contours</option><option value="dry">Full planned job</option></select><button id="usbPrepare">Review</button><button id="usbRun" class="primary">Run</button></div>
+</fieldset>
+<p class="muted">Hold repeats short steps for up to 5 s. Release to finish the current step. Keep this window focused. Homing uses the controller’s speed and requires the physical stop to interrupt.</p></div>
+</div></div>
+<details><summary>Controller responses</summary><pre id="usbLog"></pre></details><p class="dialog-error error"></p></dialog>
+<script type="module" src="usb.mjs"></script>
+<script type="module" src="usb-camera.mjs"></script>
+<script src="renderer.js"></script>
   <script type="module" src="connections.js"></script>
   <script src="dialogs.js"></script>
   <script type="module" src="artwork.js"></script><script type="module" src="dat-studio.mjs"></script>

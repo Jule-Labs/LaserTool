@@ -1,0 +1,46 @@
+import {_electron as electron} from 'playwright'
+import assert from 'node:assert/strict'
+import {mkdirSync} from 'node:fs'
+import path from 'node:path'
+import {randomUUID} from 'node:crypto'
+const dir=path.resolve('build/camera-'+randomUUID())
+mkdirSync(dir,{recursive:true})
+const app=await electron.launch({args:['--use-fake-device-for-media-stream','.'],env:{...process.env,LASERTOOL_USER_DATA:dir,LASERTOOL_TEST_HIDDEN:'1'}})
+const p=await app.firstWindow()
+p.setDefaultTimeout(7500)
+p.on('pageerror',console.error)
+try{
+ await p.waitForFunction(()=>!document.getElementById('objects').disabled)
+ await p.selectOption('#machineChoice','grbl')
+ await p.evaluate(()=>document.getElementById('usbOpen').click())
+ await p.click('#bedCamera')
+ assert.equal(await p.innerText('#cameraBadge'),'Off')
+ await p.click('#cameraToggle')
+ await p.waitForTimeout(1400)
+ console.log(await p.innerText('#cameraBadge'),await p.innerText('#cameraInfo'))
+ await p.waitForFunction(()=>document.querySelector('#cameraBadge').textContent==='Live')
+ await p.evaluate(()=>{window.previousTrack=document.querySelector('#bedVideo').srcObject.getVideoTracks()[0]})
+ assert.equal(await p.evaluate(()=>document.querySelector('#bedVideo').srcObject.getAudioTracks().length),0)
+ assert.equal(await p.evaluate(async()=>{try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());return 'allowed'}catch(e){return e.name}}),'NotAllowedError')
+ await p.selectOption('#usbTask','laser')
+ await p.screenshot({path:'build/camera-live.png'})
+ await p.evaluate(()=>document.querySelector('#bedVideo').pause())
+ await p.waitForFunction(()=>document.querySelector('#cameraBadge').textContent==='Stalled')
+ await p.evaluate(()=>document.querySelector('#bedVideo').play())
+ await p.waitForFunction(()=>document.querySelector('#cameraBadge').textContent==='Live')
+ await p.click('#bedMap')
+ assert.equal(await p.evaluate(()=>window.previousTrack.readyState),'ended')
+ await p.click('#bedCamera')
+ await p.evaluate(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('busy','NotReadableError')}})
+ await p.click('#cameraToggle')
+ assert.match(await p.innerText('#cameraInfo'),/Close other camera apps/)
+ await p.evaluate(()=>{navigator.mediaDevices.getUserMedia=()=>new Promise(resolve=>{window.finish=()=>resolve({getTracks:()=>[{stop(){window.released=true}}]})})})
+ await p.click('#cameraToggle')
+ await p.click('#usbDone')
+ await p.evaluate(()=>window.finish())
+ await p.waitForFunction(()=>window.released)
+ console.log('Camera stream, stall recovery, microphone denial, map switch, busy device and late release passed')
+}finally{
+ await p.screenshot({path:'build/camera-end.png'}).catch(()=>{})
+ await app.evaluate(({app})=>app.exit(0)).catch(()=>{})
+}

@@ -9,13 +9,14 @@ import (
 // Lab deliberately has no transport implementation. Its fake controller buffers
 // responses separately so fragmentation and completion lag exercise the parser.
 type Lab struct {
-	Sender                  *Sender
-	head                    [2]float64
-	jogFrom                 [2]float64
-	jogElapsed, jogDuration float64
-	stall                   bool
-	finishingTicks          int
-	tick                    int
+	Sender                       *Sender
+	head                         [2]float64
+	jogFrom                      [2]float64
+	jogElapsed, jogDuration      float64
+	stall                        bool
+	finishingTicks, stalledTicks int
+	blocks                       []block
+	elapsed                      float64
 }
 
 func NewLab() *Lab { return &Lab{Sender: New(), head: [2]float64{10, 10}} }
@@ -23,6 +24,9 @@ func (l *Lab) Action(action, id, code string) (Snapshot, error) {
 	return l.ActionWithJog(action, id, code, nil)
 }
 func (l *Lab) ActionWithJog(action, id, code string, jog *JogRequest) (Snapshot, error) {
+	return l.Request(action, id, code, jog, nil)
+}
+func (l *Lab) Request(action, id, code string, jog *JogRequest, start *[2]float64) (Snapshot, error) {
 	s := l.Sender
 	var err error
 	switch action {
@@ -41,6 +45,7 @@ func (l *Lab) ActionWithJog(action, id, code string, jog *JogRequest) (Snapshot,
 		s.Jog = nil
 		s.Connect()
 		l.stall = false
+		l.stalledTicks = 0
 		l.finishingTicks = 0
 	case "jog":
 		if !canJog(s) {
@@ -71,8 +76,29 @@ func (l *Lab) ActionWithJog(action, id, code string, jog *JogRequest) (Snapshot,
 		s.Reason = "In-memory jog cancelled; load a new plan."
 	case "load":
 		err = s.Load(id, code)
+		if err == nil {
+			origin := l.head
+			if start != nil {
+				origin = *start
+			}
+			l.blocks, s.Rehearsal, err = compileRehearsal(s.lines, origin)
+			if err != nil {
+				s.clear()
+				s.State = "Connected / unready"
+				s.Reason = err.Error()
+			} else {
+				l.elapsed = 0
+				s.Jog = nil
+				l.finishingTicks = 0
+				l.stall = false
+				l.stalledTicks = 0
+			}
+		}
 	case "start":
 		err = s.Start()
+		if err == nil {
+			l.head = s.Rehearsal.Position
+		}
 	case "pause":
 		err = s.Pause()
 	case "resume":
@@ -115,8 +141,20 @@ func (l *Lab) ActionWithJog(action, id, code string, jog *JogRequest) (Snapshot,
 			}
 			break
 		}
-		l.tick++
-		s.Advance(100)
+		if l.stall && s.State == "Finishing" {
+			l.stalledTicks++
+			if l.stalledTicks > 30 {
+				s.Interrupt("Virtual controller stopped responding before final Idle.")
+			}
+		} else {
+			l.stalledTicks = 0
+		}
+		// Full planner slots apply backpressure until the current motion completes.
+		blocked := !l.stall && s.Rehearsal != nil && s.Rehearsal.Queued == plannerSlots
+		if !blocked && s.State != "Paused" && s.State != "Pausing" {
+			s.Advance(100)
+		}
+		l.advancePlanner()
 		for i := 0; i < 5; i++ {
 			output := s.NextWrite()
 			if len(output) == 0 {
@@ -127,26 +165,20 @@ func (l *Lab) ActionWithJog(action, id, code string, jog *JogRequest) (Snapshot,
 				continue
 			}
 			if bytes.Equal(output, []byte{'!'}) {
-				s.Feed([]byte("<Hold:1|MPos:0,0,0>\r\n"))
-				s.Feed([]byte("<Hold:0|MPos:0,0,0>\r\n"))
+				s.Feed([]byte(fmt.Sprintf("<Hold:1|MPos:%.3f,%.3f,0>\r\n", l.head[0], l.head[1])))
+				s.Feed([]byte(fmt.Sprintf("<Hold:0|MPos:%.3f,%.3f,0>\r\n", l.head[0], l.head[1])))
 				continue
 			}
 			if bytes.Equal(output, []byte{'~'}) {
-				s.Feed([]byte("<Run|MPos:0,0,0>\r\n"))
+				s.Feed([]byte(fmt.Sprintf("<Run|MPos:%.3f,%.3f,0>\r\n", l.head[0], l.head[1])))
 				continue
 			}
-			if l.stall {
-				continue
-			}
-			for range bytes.Count(output, []byte{'\n'}) {
-				s.Feed([]byte("[MSG:async ok is not an ack]\r\n<Run|MPos:0,0,0>\r\no"))
-				s.Feed([]byte("k\r\n"))
-			}
+
 		}
-		if s.State == "Finishing" {
+		if s.State == "Finishing" && !l.stall && s.Rehearsal.Executed == s.Total {
 			l.finishingTicks++
 			if l.finishingTicks >= 3 {
-				s.Feed([]byte("<Idle|MPos:0,0,0|FS:0,0>\r\n"))
+				s.Feed([]byte(fmt.Sprintf("<Idle|MPos:%.3f,%.3f,0|FS:0,0>\r\n", l.head[0], l.head[1])))
 				l.finishingTicks = 0
 			}
 		} else {
@@ -158,6 +190,18 @@ func (l *Lab) ActionWithJog(action, id, code string, jog *JogRequest) (Snapshot,
 	if len(s.priority) == 1 && s.priority[0] == 0x18 {
 		s.NextWrite()
 		s.Feed([]byte("Grbl 1.1f ['$' for help]\r\n"))
+	}
+	if r := s.Rehearsal; r != nil {
+		if s.State != "Running" && s.State != "Finishing" {
+			r.Power = 0
+		}
+		if !s.Active() && s.State != "Prepared (virtual)" {
+			r.Queued = 0
+			r.Air = false
+			l.blocks = nil
+		}
+	} else {
+		l.blocks = nil
 	}
 	return s.Snapshot, err
 }

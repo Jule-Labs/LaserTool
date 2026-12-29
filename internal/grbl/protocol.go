@@ -122,6 +122,7 @@ type pendingLine struct {
 	SentAt       int64
 }
 type Snapshot struct {
+	Rehearsal                *Rehearsal     `json:"rehearsal,omitempty"`
 	Jog                      *JogState      `json:"jog,omitempty"`
 	Transport                string         `json:"transport,omitempty"`
 	Identity                 []string       `json:"identity,omitempty"`
@@ -165,6 +166,7 @@ func (s *Sender) log(message string) {
 	}
 }
 func (s *Sender) clear() {
+	s.Rehearsal = nil
 	s.lines = nil
 	s.pending = nil
 	s.OutstandingBytes = 0

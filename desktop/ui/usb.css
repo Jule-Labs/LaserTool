@@ -1,0 +1,62 @@
+#usbDialog {width:min(610px,92vw); max-height:90vh; overflow:auto}
+#usbDialog .compact-row {margin:12px 0;align-items:center}
+#usbDialog input {width:auto;vertical-align:middle}
+#usbDialog select {width:160px}
+#usbState {color:var(--accent,#61d9c6);font-size:18px}
+#usbPosition {font:14px monospace}
+#usbLog {height:140px;overflow:auto;white-space:pre-wrap;background:#101918;color:#cbdfdc;padding:10px;border-radius:6px;user-select:text}
+#usbInfo {min-height:2.6em}
+#usbStop {margin-left:auto;border-color:#de966e}
+#usbDialog {width:min(900px,96vw);padding:16px;max-height:96vh;font-size:13px}
+#usbDialog .compact-row{margin:8px 0;gap:7px;flex-wrap:wrap}
+#usbDialog .usbColumns{display:grid;grid-template-columns: minmax(230px, 2fr) minmax(395px, 3fr);gap:20px}
+#usbMap {width:100%;height:auto;background:#101918;border:1px solid #536e64}
+#usbDialog fieldset {border:0;min-width:0;padding:0;margin:0}
+#usbDialog input[type=number]{width:75px}
+#usbDialog select{width:auto;max-width:195px}
+#usbDialog label{display:inline-block}
+#usbDialog .usbConfirm{padding:9px;background:#423724;color:#ffdfa8;border-radius:6px;line-height:1.35}
+#usbDialog #usbInfo{min-height:2.4em;margin:4px 0}
+#usbDialog h3{margin:12px 0 4px}
+#usbProgress {width:100%;accent-color:#6cd6af}
+#usbDialog details{margin-top:8px}
+#usbDialog .usbLegend,#usbSummary,#usbOrigin{font-size:12px;line-height:1.5;color:#b1c9bf}
+#usbDialog [data-step]{min-width:52px;touch-action:none}
+#usbDialog #usbStop:enabled{color:#ffcca3}
+@media(max-width:740px){#usbDialog .usbColumns{display:flex;flex-direction:column-reverse}#usbMap{max-width:320px}}
+#usbDialog [hidden]{display:none!important}
+#laserPanel {border-left:3px solid #e5ac65;padding-left:13px}
+#laserPanel p {line-height:1.45;margin:8px 0}
+#laserPlan {font-weight:600}
+#laserStart:enabled,#usbDialog:has(#laserPanel:not([hidden])) #usbStop:enabled {background:#9e342b;color:white;border-color:#ff9783}
+#usbDialog:has(#cameraPanel:not([hidden])){width:min(1160px,96vw)}
+#usbDialog:has(#cameraPanel:not([hidden])) .usbColumns{grid-template-columns:minmax(0,1.35fr) minmax(390px,1fr)}
+.bedViews{display:flex;gap:3px;padding:3px;background:#0b1412;border-radius:8px;margin-bottom:8px}
+.bedViews button{flex:1;background:transparent;color:#a6bcb5;border:1px solid transparent}
+.bedViews button[aria-pressed=true]{background:#244339;color:#c5f6df;border-color:#487e69}
+.cameraFrame{position:relative;background:#08100e;border:1px solid #38594e;border-radius:8px;overflow:hidden}
+#bedVideo{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;max-height:48vh}
+#cameraBadge{position:absolute;top:10px;left:10px;background:#101918ed;border-radius:5px;padding:5px 9px;color:#ffdea6}
+#cameraBadge[data-live=true]{color:#86ecc0}
+#cameraBadge::before{content:'●';margin-right:6px}
+#usbDialog #cameraDevice{min-width:100px;max-width:none;flex:1;width:0}
+#cameraInfo{color:#b1c9bf;line-height:1.45;margin:6px 0 10px}
+#cameraInfo[data-error=true]{color:#ffcca3}
+#cameraToggle{white-space:nowrap}
+#markerOverlay{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#08100e;pointer-events:none}
+.cameraFrame:has(#markerOverlay:not([hidden])) #cameraBadge{display:none}
+#calibration summary{cursor:pointer;color:#a8e8d1;font-weight:600}
+#calibration p{line-height:1.4;margin:8px 0}
+#calibrationResult{color:#8fe8bf}
+#calibrationResult[data-error=true]{color:#ffcca3}
+#bedPhotoTools:not([hidden]){display:flex;align-items:center;gap:6px;position:absolute;bottom:10px;left:50%;transform:translateX(-50%);flex-wrap:wrap;width:max-content;max-width:96%;padding:6px 9px;background:#10211ff2;color:#d9ede2;font-size:12px;border-radius:8px;z-index:2}
+#bedPhotoTools[hidden]{display:none}
+#bedPhotoTools input{width:80px;accent-color:#87dbbc}
+#photoPlace[aria-pressed=true]{background:#86e5be;color:#10211f}
+#bed.placingPhoto{cursor:crosshair!important}
+
+.cameraFrame:has(#markerOverlay:not([hidden]))::after{content:'Detection snapshot';position:absolute;top:8px;left:8px;background:#10211fe8;color:#ffe1a3;font-size:12px;padding:4px 7px;border-radius:4px}
+#laserQuality{margin:8px 0}
+#laserQuality summary{cursor:pointer;color:inherit;font-weight:600}
+#laserDetail{display:block;width:100%;max-height:215px;object-fit:contain;background:#10202a;border-radius:6px;margin-top:8px}
+#laserFlow:empty{display:none}

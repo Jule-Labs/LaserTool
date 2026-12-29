@@ -63,8 +63,14 @@ function request(action) {
 }
 app.whenReady().then(() => {
   if(!primaryInstance)return;
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
-  session.defaultSession.setPermissionCheckHandler(() => false);
+  // Local workshop camera only. Never grant microphone, screen or subframe access.
+  const cameraPage=(wc,permission,details)=>permission==='media'&&!!window&&!window.isDestroyed()&&
+    wc===window.webContents&&details.isMainFrame&&details.requestingUrl===page&&wc.getURL()===page
+  session.defaultSession.setPermissionRequestHandler((wc,permission,callback,details)=>{
+    callback(cameraPage(wc,permission,details)&&details.mediaTypes?.length===1&&details.mediaTypes[0]==='video')
+  })
+  session.defaultSession.setPermissionCheckHandler((wc,permission,_origin,details)=>
+    cameraPage(wc,permission,details)&&details.mediaType==='video')
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !details.url.startsWith('file://') }));
   startBackend();
   runStore=new LocalStore(path.join(app.getPath('userData'),'offline-v3'));const recorded=new Set(),runs=new Map();
@@ -96,6 +102,7 @@ app.whenReady().then(() => {
   window = new BrowserWindow({ show: !hiddenTests, width: 1280, height: 840, minWidth: 960, minHeight: 680, backgroundColor: '#101918', title: 'LaserTool · Offline workshop', webPreferences: { backgroundThrottling: !hiddenTests, preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true } });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
+  require('./usb.cjs')(ipcMain,window,page,backendPath(),powerMonitor);
   require('./menu.cjs')(window);
   const fileHooks=installFiles(ipcMain, () => window, page, backendPath(), lab);fileHooks();
   window.on('close',()=>lifecycle.event('window'));

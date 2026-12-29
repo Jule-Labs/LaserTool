@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 const targets = [['darwin', 'arm64'], ['darwin', 'x64'], ['linux', 'x64'], ['win32', 'x64']]
+  .filter(([platform])=>!process.argv.includes('--windows-only')||platform==='win32')
   .filter(([platform])=>!process.argv.includes('--mac-only')||platform==='darwin');
 const root = process.cwd();
 // A separate output directory lets reviewers keep an older app/study open.
@@ -25,7 +26,7 @@ for (const [platform, arch] of targets) {
   const built = crossBuild.targets.find(target => target.platform === platform && target.arch === arch);
   assert.equal(createHash('sha256').update(readFileSync(`build/${platform}-${arch}/${name}`)).digest('hex'), built.sha256, 'Backend differs from cross-build evidence');
   cpSync(`build/${platform}-${arch}/${name}`, path.join(backend, name));
-  const outputs = await packager({ electronZipDir:process.env.LASERTOOL_ELECTRON_ZIPS, dir: stage, out: outputRoot, name: 'LaserTool', platform, arch, electronVersion: pkg.devDependencies.electron, overwrite: true, asar: true, extraResource: [backend], appBundleId: 'dev.jule.lasertool.stage0', executableName: 'LaserTool', download: { cacheRoot: path.join(root, '.cache/electron') } });
+  const outputs = await packager({ electronZipDir:process.env.LASERTOOL_ELECTRON_ZIPS, dir: stage, out: outputRoot, name: 'LaserTool', platform, arch, electronVersion: pkg.devDependencies.electron, overwrite: true, asar: true, extraResource: [backend], appBundleId: 'dev.jule.lasertool.stage0', extendInfo: { NSCameraUsageDescription: 'Show the laser bed in the USB workshop when you start the camera.' }, executableName: 'LaserTool', download: { cacheRoot: path.join(root, '.cache/electron') } });
   const output = outputs[0];
   const resources = platform === 'darwin' ? path.join(output, 'LaserTool.app/Contents/Resources') : path.join(output, 'resources');
   const executable = platform === 'darwin' ? path.join(output, 'LaserTool.app/Contents/MacOS/LaserTool') : path.join(output, `LaserTool${platform === 'win32' ? '.exe' : ''}`);

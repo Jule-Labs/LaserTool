@@ -43,3 +43,25 @@ test('v3 migration preserves placement and kerf while new workflow fields are ex
  const p=project();p.version=3;delete p.stock;for(const l of p.layers)for(const k of ['airAssist','order','outlineSpeed','outlinePower','outlinePasses'])delete l.operation[k];p.layers[0].operation.kerf=.2;
  const result=validateProject(p,doc);assert.equal(result.version,5);assert.deepEqual(result.placement,p.placement);assert.equal(result.stock.enabled,false);assert.equal(result.layers[0].operation.kerf,.2);assert.equal(result.layers[0].operation.airAssist,false);
 });
+
+import { setCut, sideOf, cutHint } from '../desktop/ui/kerf.mjs';
+test('cut side survives studies, including signed legacy widths and mode changes',()=>{
+ const p=project(),op=p.layers[0].operation;
+ op.kind='cut';
+ for(const side of ['auto','reverse','inside','outside']){
+  setCut(op,side,.2,true);
+  const loaded=validateProject(p,doc).layers[0].operation;
+  assert.equal(sideOf(loaded),side);
+  assert.equal(loaded.kerf,side==='reverse'?-.2:.2);
+  assert.equal(loaded.reverseCut,true);
+  assert.match(cutHint(side,.2),/0\.1 mm/);
+ }
+ op.kind='score';
+ assert.throws(()=>validateProject(p,doc));
+ setCut(op,'inside',.2,true);
+ assert.equal(op.kerf,0);
+ assert.ok(!op.reverseCut&&!op.kerfSide);
+ op.kind='cut';
+ for(const bad of [{kerfSide:'left',kerf:.1},{kerfSide:'inside',kerf:-1},{reverseCut:'false'}])
+  assert.throws(()=>validateProject({...p,layers:[{...p.layers[0],operation:{...op,...bad}},p.layers[1]]},doc));
+});

@@ -61,7 +61,7 @@ function createRunRouter(binary,onFailure=()=>{},onSnapshot=()=>{},options={}){
   interrupt(reason){
    if(closed||latched)return structuredClone(latest);
    epoch++;latched=true;loading=false;release();
-   return publish({...latest,state:'Interrupted / state unknown',outstandingBytes:0,commandedOffAcknowledged:false,referenceVerified:false,reason:String(reason).slice(0,1000)+' Reconnect explicitly and load a fresh plan; nothing will replay.',log:[...(latest.log||[]),String(reason).slice(0,240)].slice(-120)});
+   return publish({...latest,rehearsal:undefined,state:'Interrupted / state unknown',outstandingBytes:0,commandedOffAcknowledged:false,referenceVerified:false,reason:String(reason).slice(0,1000)+' Reconnect explicitly and load a fresh plan; nothing will replay.',log:[...(latest.log||[]),String(reason).slice(0,240)].slice(-120)});
   },
   async request(action,payload){
    if(closed)throw new Error('Run router closed');

@@ -11,6 +11,8 @@ const { connectionReport } = require('./connections.cjs');
 // Older applications discard unknown fields. Keep the Go layout version
 // unchanged but protect Miyachi metadata with a newer outer file version.
 function studyVersion(layout) {
+  if(layout.layers.some(l=>l.operation.kerfSide||l.operation.reverseCut))return 10;
+  if(layout.repeat||layout.layers.some(l=>l.repeat))return 9;
   if(!layout.groups.length||layout.groups.some(g=>g.construction||g.hidden||g.locked||g.children||g.items.some(i=>i.draw)))return 8;
   return layout.miyachi || layout.layers.some(l=>l.miyachi) ? 7 : layout.version;
 }
@@ -78,11 +80,22 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
     if(action==='dirty'){if(typeof payload!=='boolean')throw new Error('Invalid dirty flag');dirty=payload;if(!dirty)await store.clearRecovery();return null;}
     // A background recovery write must not make the user's next file action fail.
     if(autosaving&&action!=='autosave')await autosaving;
+    // Profile reads at startup can overlap the material library load.
+    if(action==='get-posts')return readProfiles();
     if(busy)throw new Error('A file operation is already in progress');busy=true;
     let finishAutosave;if(action==='autosave')autosaving=new Promise(resolve=>{finishAutosave=resolve;});
     try{
       const {validateProject,upgradeV1,upgradeV2,validatePreset,newProject,newLayer}=await model;
       if(typeof action==='string'&&action.startsWith('optics-'))return await (await optics).run(action,payload);
+      if(action==='camera-target'){
+        if(!['pdf','svg'].includes(payload))throw Error('Unknown target format')
+        const {tiles,svg}=await import('./ui/bed-markers.mjs')
+        const out=await dialog.showSaveDialog(getWindow(),{title:'Save 400 × 415 mm camera target',defaultPath:'LaserTool-bed.'+payload,filters:[{name:'Calibration target',extensions:[payload]}]})
+        if(out.canceled)return false
+        if(path.extname(out.filePath).toLowerCase()!=='.'+payload)throw Error('Use the selected file extension.')
+        await atomicWrite(out.filePath,payload==='pdf'?tiles():svg())
+        return true
+      }
       if(action==='dat-lab'){
         datLab??=(await import('./dat-lab.mjs')).inspector();
         const {mode,side}=payload;
@@ -103,14 +116,14 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         }
         return datLab.run(payload);
       }
-      if(action==='get-posts'||action==='save-posts'||action==='post-process'){
+      if(action==='save-posts'||action==='post-process'){
         const {normalize}=await import('./ui/post-model.mjs');
         if(action==='save-posts'){
           const config=normalize(payload);
           await store.write(key,config,32768);return config;
         }
         const config=await readProfiles();
-      if(action==='get-posts')return config;
+
         const post=config.profiles.find(p=>p.id===config.active);
         if(post.id!==payload.id)throw Error('Post selection changed. Reopen setup.');
         if(!active)throw Error('Open a study or artwork first');
@@ -299,7 +312,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
       if(action==='recover'){
         if(!await discard())return null;
         const saved=await store.restore(payload);
-        if(saved.format!=='LaserTool-offline-study'||![3,4,5,6,7,8].includes(saved.version)||saved.units!=='mm')throw new Error('Unsupported recovery file');
+        if(saved.format!=='LaserTool-offline-study'||![3,4,5,6,7,8,9,10].includes(saved.version)||saved.units!=='mm')throw new Error('Unsupported recovery file');
         const doc=await parse(saved.sources),layout=validateProject(saved.layout,doc);
         await store.clearRecovery();active={sources:saved.sources,doc,name:saved.recovery?.name||'Recovered study'};dirty=true;recoveredFrom=payload===store.recoveryId?null:payload;
         return {doc,layout,name:saved.recovery?.name||'Recovered study',dirty:true};
@@ -321,7 +334,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const file=filePaths[0];let sources,layout,version=1,name=path.basename(file);
         if(action==='open'){
           const saved=JSON.parse(await readBounded(file,STUDY_LIMIT));
-          if(saved.format!=='LaserTool-offline-study'||![1,2,3,4,5,6,7,8].includes(saved.version)||saved.units!=='mm')throw new Error('Unsupported study format/version');
+          if(saved.format!=='LaserTool-offline-study'||![1,2,3,4,5,6,7,8,9,10].includes(saved.version)||saved.units!=='mm')throw new Error('Unsupported study format/version');
           sources=saved.version>=3?saved.sources:[{name:saved.source?.name,format:'dxf',text:saved.source?.text}];layout=saved.layout;version=saved.version;
           if(!layout)throw new Error('Missing study layout');
         }else if(action==='place-import'){sources=[pendingImport];pendingImport=null}else sources=[await sourceFile(file)];
@@ -353,7 +366,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const result=await worker(action==='lab-frame'?'--frame-lab':'--export-gcode',{sources:active.sources,layout,field:await machine()});
         const jobId=result.planId+(action==='lab-frame'?'-frame':'');
         lab.describePlan({planId:jobId,studyName:active.name||active.sources[0].name,sourceHash:plan.sourceHash,mode:action==='lab-frame'?'frame':'job',placement:layout.placement,stock:layout.stock,stats:plan.stats,experiment:layout.experiment?{title:layout.experiment.title,material:layout.experiment.material}:null,layers:layout.layers.filter(l=>l.include).map(l=>({id:l.id,name:l.name,operation:l.operation}))});
-        return await lab.request('load',{jobId,code:result.gcode});
+        return await lab.request('load',{jobId,code:result.gcode,start:layout.placement.mode==='relative'?[layout.placement.x,layout.placement.y]:undefined});
       }
       if(action==='export-plan' ||action==='export-gcode'){
         if(!active)throw new Error('Import artwork first');

@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { goEnv } from './toolchain.mjs';
 export const targets = [ ['darwin', 'arm64'], ['darwin', 'x64'], ['linux', 'x64'], ['win32', 'x64'] ];
-const selected = process.argv.includes('--host') ? [[process.platform, process.arch]] : targets;
+const selected = process.argv.includes('--host') ? [[process.platform, process.arch]] : process.argv.includes('--windows-only') ? targets.filter(([platform])=>platform==='win32') : targets;
 const version = execFileSync('go', ['version'], { encoding: 'utf8', env: goEnv }).trim();
 const env = { ...goEnv, CGO_ENABLED: '0' };
 const proof = { host: `${process.platform}/${process.arch}`, go: version, node: process.version, builtAt: new Date().toISOString(), cgo: false, targets: [] };

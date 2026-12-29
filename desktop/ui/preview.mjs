@@ -18,7 +18,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed) {
     for(const s of segments){
       const a=screen(s.a),b=screen(s.b);const done=target>=s.end;const partial=!done&&target>s.start;
       const visible=$('showPlanned').checked&&(!s.travel||$('showTravel').checked);
-      ctx.strokeStyle=s.travel?'#9eaaa1':s.color;ctx.globalAlpha=done?(.8):.14;ctx.setLineDash(s.travel?[3,5]:[]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);if(visible)ctx.stroke();
+      ctx.strokeStyle=s.sweep?'#55e4eb':s.travel?'#9eaaa1':s.color;ctx.globalAlpha=done?(.8):.14;ctx.setLineDash(s.travel?[3,5]:[]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);if(visible)ctx.stroke();
       if(partial){const t=(target-s.start)/(s.end-s.start),p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};ctx.globalAlpha=.95;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(p.x,p.y);if(visible)ctx.stroke();position=p;active=s;}
       else if(done){position=b;active=s;}
     }
@@ -31,13 +31,37 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed) {
     }
     ctx.setLineDash([]);ctx.lineWidth=1;
     if($('showBounds').checked){for(const [kind,color] of [['artwork','#63d7e8'],['output','#b4edcb'],['motion','#efb16c'],['frame','#73c4eb']]){const b=result.reviewBounds?.[kind];if(!b)continue;const q=screen({x:b[0],y:b[3]});ctx.strokeStyle=color;ctx.setLineDash([8,4]);ctx.strokeRect(q.x,q.y,(b[2]-b[0])*scale,(b[3]-b[1])*scale);}ctx.setLineDash([]);}
+    if($('showCutDirection').checked && $('showPlanned').checked){
+      ctx.save();
+      ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.shadowBlur=3;ctx.shadowColor='#000';
+      for(const path of result.paths){
+        if(path.kind!=='line'||path.operation.kind!=='cut'||path.pass>1||path.programRun>1||path.layerRun>1)continue;
+        // A single chevron on the longest segment also works for flattened curves.
+        let longest=0,a,b;
+        for(let i=1;i<path.points.length;i++){
+          const u=path.points[i-1],v=path.points[i],len=Math.hypot(v.x-u.x,v.y-u.y);
+          if(len>longest){a=u;b=v;longest=len;}
+        }
+        if(!longest)continue;
+        const u=screen(a),v=screen(b);
+        ctx.save();ctx.translate((u.x+v.x)/2,(u.y+v.y)/2);
+        ctx.rotate(Math.atan2(v.y-u.y,v.x-u.x));
+        ctx.beginPath();ctx.moveTo(-4,-5);ctx.lineTo(4,0);ctx.lineTo(-4,5);ctx.stroke();ctx.restore();
+      }
+      ctx.restore();
+    }
     if(focus)drawDiagnostic(ctx,screen,focus);
-    $('previewPosition').textContent=`${Math.round(progress*100)}%${active?` · ${active.travel?'transfer':active.name} · pass ${active.pass}`:''}`;
+    $('previewPosition').textContent=`${Math.round(progress*100)}%${active?` · ${active.cooling?'Cooling '+Math.ceil(active.end-target)+' s'+(active.cooling.air?' · air on':''):active.sweep?'Air sweep':active.travel?'transfer':active.name+' · pass '+active.pass}${active.run?' · program '+active.run+' · layer run '+active.cycle:''}`:''}`;
   }
   function prepare(){
     segments=[];total=0;bounds={minX:0,minY:0,maxX:bed.width,maxY:bed.height};jobBounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};zoom=1;pan={x:0,y:0};let last=null;
-    function segment(a,b,p,travel){const length=Math.hypot(b.x-a.x,b.y-a.y);segments.push({a,b,start:total,end:total+length,color:p.color,name:p.name,pass:p.pass,travel});total+=length;}
-    for(const p of result.paths){if(last&&Math.hypot(last.x-p.points[0].x,last.y-p.points[0].y)>1e-8)segment(last,p.points[0],p,true);for(let i=0;i<p.points.length;i++){const point=p.points[i];jobBounds.minX=Math.min(jobBounds.minX,point.x);jobBounds.minY=Math.min(jobBounds.minY,point.y);jobBounds.maxX=Math.max(jobBounds.maxX,point.x);jobBounds.maxY=Math.max(jobBounds.maxY,point.y);bounds.minX=Math.min(bounds.minX,point.x);bounds.minY=Math.min(bounds.minY,point.y);bounds.maxX=Math.max(bounds.maxX,point.x);bounds.maxY=Math.max(bounds.maxY,point.y);if(i)segment(p.points[i-1],point,p,p.kind==='travel');}last=p.points.at(-1);}
+    function segment(a,b,p,travel){const length=60*Math.hypot(b.x-a.x,b.y-a.y)/(travel?p.travelFeed||3000:p.operation.speed||3000);segments.push({a,b,sweep:p.sweep,run:p.programRun,cycle:p.layerRun,start:total,end:total+length,color:p.color,name:p.name,pass:p.pass,travel});total+=length;}
+    for(const p of result.paths){if(last&&Math.hypot(last.x-p.points[0].x,last.y-p.points[0].y)>1e-8)segment(last,p.points[0],p,true);for(let i=0;i<p.points.length;i++){const point=p.points[i];jobBounds.minX=Math.min(jobBounds.minX,point.x);jobBounds.minY=Math.min(jobBounds.minY,point.y);jobBounds.maxX=Math.max(jobBounds.maxX,point.x);jobBounds.maxY=Math.max(jobBounds.maxY,point.y);bounds.minX=Math.min(bounds.minX,point.x);bounds.minY=Math.min(bounds.minY,point.y);bounds.maxX=Math.max(bounds.maxX,point.x);bounds.maxY=Math.max(bounds.maxY,point.y);if(i)segment(p.points[i-1],point,p,p.kind==='travel');}last=p.points.at(-1);
+      if(p.cooling){
+        segments.push({a:last,b:last,run:p.programRun,cycle:p.layerRun,start:total,end:total+p.cooling.seconds,cooling:p.cooling,travel:true,color:'#55cbd5'});
+        total+=p.cooling.seconds;
+      }
+    }
     for(const p of result.stockOutline||[]){bounds.minX=Math.min(bounds.minX,p.x);bounds.minY=Math.min(bounds.minY,p.y);bounds.maxX=Math.max(bounds.maxX,p.x);bounds.maxY=Math.max(bounds.maxY,p.y);}
     for(const p of result.frame||[]){bounds.minX=Math.min(bounds.minX,p.x);bounds.minY=Math.min(bounds.minY,p.y);bounds.maxX=Math.max(bounds.maxX,p.x);bounds.maxY=Math.max(bounds.maxY,p.y);}
     allBounds={...bounds};if(!Number.isFinite(jobBounds.minX))jobBounds=allBounds;
@@ -49,7 +73,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed) {
     try{
       const next=await window.laserTool.study('preview',getLayout());if(token!==revision)return;
       clearFocus();result=next;prepare();const s=result.stats;
-      $('previewSummary').textContent=`${s.layers} included layers · ${s.outlines} outlines · ${s.traversals} traversals. ${s.contours} contours. Line length ${s.lengthMm.toFixed(1)} mm; transfers ${s.travelMm.toFixed(1)} mm ${result.placement.mode==='relative'?'(from declared current position)':'(starting position unknown)'}. Feed-only estimate ${s.estimatedMinutes.toFixed(2)} min, excludes acceleration. ${result.rehearsalAllowed?'Rehearsal available.':'Resolve errors to animate; static review available.'}`;
+      $('previewSummary').textContent=`${s.layers} included layers · ${s.outlines} outlines · ${s.traversals} traversals. ${s.contours} contours. Line length ${s.lengthMm.toFixed(1)} mm; transfers ${s.travelMm.toFixed(1)} mm ${result.placement.mode==='relative'?'(from declared current position)':'(starting position unknown)'}. ${s.coolingSeconds?Number(s.coolingSeconds.toFixed(3))+" s cooling included. ":""}${s.sweepSeconds?s.sweepSeconds.toFixed(1)+" s air sweeps. ":""}Nominal estimate ${s.estimatedMinutes.toFixed(2)} min, excludes acceleration. ${result.rehearsalAllowed?'Rehearsal available.':'Resolve errors to animate; static review available.'}`;
       $('previewDiagnostics').replaceChildren(...result.diagnostics.map(d=>{const li=document.createElement('li');li.className=d.level;li.dataset.code=d.code;li.textContent=d.message;diagnosticActions(li,d);return li;}));
       $('showPreview').disabled=false;$('exportPlan').disabled=false;$('exportGcode').disabled=!result.rehearsalAllowed;$('loadLab').disabled=!result.rehearsalAllowed;$('loadFrame').disabled=!result.rehearsalAllowed;$('playPreview').disabled=!result.rehearsalAllowed;$('previewProgress').value=1000;
       $('previewIdentity').textContent=`Snapshot ${result.id.slice(0,16)} · Hardware disabled · Animation speed is illustrative. Estimate excludes acceleration and controller limits. Dashed gray lines are transfers. ${result.placement.mode==='relative'?'Initial travel starts at the declared head position.':'Initial travel is unknown in bed-coordinate mode.'}`;
@@ -71,7 +95,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed) {
     if(row.children.length)li.append(row);
   }
   $('clearPreviewFocus').onclick=()=>{clearFocus();draw();};
-  for(const id of ['showFrame','showTravel','showOriginal','showExcluded','showBounds','showPlanned'])$(id).onchange=draw;
+  for(const id of ['showFrame','showCutDirection','showTravel','showOriginal','showExcluded','showBounds','showPlanned'])$(id).onchange=draw;
   function fitView(b){bounds={...b};zoom=1;pan={x:0,y:0};draw();}
   $('previewFitJob').onclick=()=>{if(result)fitView(jobBounds);};
   for(const [id,key] of [['previewFitArtwork','artwork'],['previewFitOutput','output']])$(id).onclick=()=>{const b=result?.reviewBounds?.[key];if(b)fitView({minX:b[0],minY:b[1],maxX:b[2],maxY:b[3]});};

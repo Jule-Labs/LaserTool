@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110mm" height="100mm" viewBox="0 0 110 100">
+  <g id="Moonfox" fill="none" stroke="#146374" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M26 52 Q30 57 34 53"/>
+    <path d="M38 43 L41 48 L44 43"/>
+    <path d="M48 53 Q52 57 56 52"/>
+    <path d="M58 33 L56 46 L50 41 Z"/>
+    <path d="M84 12 L85.5 18 L90 20 L85.5 22 L84 28 L82.5 22 L78 20 L82.5 18 Z"/>
+    <path d="M76 13 C64 25 79 40 92 30 C85 46 60 38 65 21 Q68 14 76 13 Z"/>
+    <path d="M45 18 L46 22 L50 23 L46 24 L45 28 L44 24 L40 23 L44 22 Z"/>
+    <path d="M28 19 H34"/>
+    <path d="M31 16 V22"/>
+    <path d="M24 33 L26 46 L32 41 Z"/>
+    <path d="M23 49 Q36 45 39 63 L43 63 Q46 45 59 49"/>
+    <path d="M60.82 43 C78 39 97 52 96 69 C95 86 76 90 55 88 C30 86 15 77 13 61 C34 75.5 61 65 76 74"/>
+    <path d="M68 70 C73 64 84 64 87 70 C90 77 81 82 72 82"/>
+    <path d="M39 63 L41 66 L43 63"/>
+    <path d="M41 69 C34 65 28 59 16 57 L21 54 L17 53 L23 49 Q19 39 21 25 Q31 31 35 39 Q41 37 47 39 Q52 30 61 25 Q63 38 59 49 L65 53 L61 54 L66 57 C54 59 47 65 41 69 Z"/>
+    <path d="M41 69.35 L49 75 L42 76 L51 83 L40 81 L43 86"/>
+  </g>
+</svg>

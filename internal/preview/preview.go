@@ -23,6 +23,8 @@ type Operation struct {
 	OutlineSpeed  *float64 `json:"outlineSpeed"`
 	OutlinePower  *float64 `json:"outlinePower"`
 	OutlinePasses int      `json:"outlinePasses"`
+	KerfSide      string   `json:"kerfSide,omitempty"`
+	ReverseCut    bool     `json:"reverseCut,omitempty"`
 	Kerf          float64  `json:"kerf"`
 	FillRule      string   `json:"fillRule"`
 	Interval      float64  `json:"interval"`
@@ -34,6 +36,7 @@ type Operation struct {
 	Passes        int      `json:"passes"`
 }
 type Layer struct {
+	Repeat    *Repeat   `json:"repeat,omitempty"`
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
 	Color     string    `json:"color"`
@@ -72,6 +75,7 @@ type Stock struct {
 	Height  float64         `json:"height"`
 }
 type Project struct {
+	Repeat    *Repeat   `json:"repeat,omitempty"`
 	Stock     *Stock    `json:"stock,omitempty"`
 	Placement Placement `json:"placement"`
 	Version   int       `json:"version"`
@@ -106,6 +110,11 @@ type Diagnostic struct {
 	Message string            `json:"message"`
 }
 type Path struct {
+	Sweep         bool `json:"sweep,omitempty"`
+	connector     bool
+	ProgramRun    int             `json:"programRun,omitempty"`
+	LayerRun      int             `json:"layerRun,omitempty"`
+	Cooling       *Cooling        `json:"cooling,omitempty"`
 	SourceIndices []int           `json:"sourceIndices,omitempty"`
 	Closed        bool            `json:"closed"`
 	TravelFeed    float64         `json:"travelFeed"`
@@ -121,6 +130,8 @@ type Path struct {
 	Points        []artwork.Point `json:"points"`
 }
 type Stats struct {
+	SweepSeconds     float64 `json:"sweepSeconds,omitempty"`
+	CoolingSeconds   float64 `json:"coolingSeconds,omitempty"`
 	Contours         int     `json:"contours"`
 	EstimatedMinutes float64 `json:"estimatedMinutes"`
 	Outlines         int     `json:"outlines"`
@@ -181,10 +192,16 @@ func validate(p Project, doc *artwork.Document) error {
 			return fmt.Errorf("invalid stock envelope")
 		}
 	}
+	if !p.Repeat.valid() || p.Repeat != nil && p.Repeat.Sweep != 0 {
+		return fmt.Errorf("invalid program repeat")
+	}
 	layers := map[string]bool{}
 	groups := map[string]bool{}
 	items, points := 0, 0
 	for _, l := range p.Layers {
+		if !l.Repeat.valid() {
+			return fmt.Errorf("invalid layer repeat")
+		}
 		op := l.Operation
 		if op.Order != "" && op.Order != "fill-first" && op.Order != "outline-first" {
 			return fmt.Errorf("invalid stage order")
@@ -201,6 +218,12 @@ func validate(p Project, doc *artwork.Document) error {
 			return fmt.Errorf("invalid operation")
 		}
 
+		if (op.ReverseCut || op.KerfSide != "") && op.Kind != "cut" {
+			return fmt.Errorf("cut direction requires a cut layer")
+		}
+		if op.KerfSide != "" && ((op.KerfSide != "inside" && op.KerfSide != "outside") || op.Kerf <= 0) {
+			return fmt.Errorf("invalid kerf side or width")
+		}
 		if !finite(op.Kerf) || math.Abs(op.Kerf) > 5 || !finite(op.Interval) || op.Interval < .01 || op.Interval > 10 || !finite(op.ScanAngle) || math.Abs(op.ScanAngle) > 180 || !finite(op.Overscan) || op.Overscan < 0 || op.Overscan > 100 || (op.FillRule != "source" && op.FillRule != "evenodd" && op.FillRule != "nonzero") {
 			return fmt.Errorf("invalid kerf/fill settings")
 		}
@@ -481,6 +504,7 @@ func Build(req Request) (Result, error) {
 		}
 		if last != nil && distance(*last, p.Points[0]) > 1e-10 {
 			travel := p
+			travel.connector = true
 			travel.Kind = "travel"
 			travel.TravelFeed = 0
 			travel.Powered = false
@@ -709,13 +733,19 @@ func Build(req Request) (Result, error) {
 			for i, p := range plans {
 				contours[i] = p.c
 			}
-			offset, e := geometry.Offset(contours, l.Operation.Kerf)
+			offset, e := geometry.OffsetSide(contours, l.Operation.Kerf, l.Operation.KerfSide)
 			if e != nil {
 				add("error", "kerf", fmt.Sprintf("Layer %q: %s", l.Name, e))
 			} else {
 				for i := range plans {
 					plans[i].c = offset[i]
 				}
+			}
+		}
+		// Reverse after offset so travel never changes which material is kept.
+		if l.Operation.ReverseCut {
+			for i := range plans {
+				plans[i].c.Points = geometry.Reverse(plans[i].c.Points)
 			}
 		}
 		// Containment order applies across all parts in this cutting stage.
@@ -823,6 +853,9 @@ func Build(req Request) (Result, error) {
 		if d.Level == "error" {
 			r.RehearsalAllowed = false
 		}
+	}
+	if err := r.expand(req.Layout); err != nil {
+		return Result{}, err
 	}
 	r.review(req, doc)
 	return r, nil

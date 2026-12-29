@@ -6,6 +6,7 @@ export function installLab(onActive){
   const state=value.state;
   if(state==='Connecting to VirtualCNC')return 'Starting a private simulator. Wait for the connection to finish before loading a plan.';
   if(state==='Prepared (virtual)')return 'Plan loaded. Start the simulation when you have reviewed its placement and settings.';
+  if(state==='Finishing'&&value.rehearsal)return value.rehearsal.queued?'All commands accepted. The virtual head is still moving.':'Waiting for the final Idle report.'
   if(state==='Running'||state==='Finishing')return 'Simulation in progress. Pause or Abort remains available.';
   if(state==='Pausing')return 'Waiting for the simulator to stop. Resume becomes available after pause is confirmed.';
   if(state==='Paused')return 'Simulation paused. Resume continues this virtual run; Abort discards it.';
@@ -15,8 +16,26 @@ export function installLab(onActive){
   if(state==='Disconnected')return 'Connect a simulator, then review and load a plan from Preview.';
   return 'Reconnect explicitly, then review and load a plan again. Interrupted runs never resume automatically.';
  }
- function render(value){snapshot=value;$('virtualCncConnect').disabled=busy||!!active();$('virtualCncStatus').textContent=value.transport?`${value.transport} · physical simulator head ${value.machine?.pos.slice(0,2).map(n=>n.toFixed(2)).join(', ')||'unavailable'} mm · hardware disabled`:'';statusText('labState',value.state);$('labProgress').textContent=`${value.acknowledged}/${value.total} lines acknowledged · ${value.outstandingBytes}/${value.capacity} bytes outstanding`;$('labReason').textContent=value.reason;$('labIdentity').textContent=value.jobId?`Snapshot ${value.jobId.slice(0,16)} · virtual session ${value.session}`:'No immutable plan loaded';$('labLog').textContent=value.log.join('\n');const nextActive=!!active();if(nextActive!==lastActive){lastActive=nextActive;onActive(nextActive);}
-  const mode=value.context?.mode,frame=mode==='frame';$('labPlanKind').textContent=value.jobId?(frame?'UNPOWERED FRAME REHEARSAL':mode==='job'?'JOB SIMULATION':'LOADED VIRTUAL PLAN'):'VIRTUAL RUN';$('labStart').textContent=frame?'Start frame simulation':'Start simulation';statusText('labNextStep',guidance(value));$('labPreview').disabled=busy||!!active();$('labStatusCard').dataset.tone=active()?'active':value.state==='Complete (virtual)'?'complete':['Disconnected','Connected / unready','Prepared (virtual)'].includes(value.state)?'idle':'interrupted';$('labProgressBar').max=Math.max(1,value.total);$('labProgressBar').value=value.acknowledged;$('labProgressBar').hidden=!value.total;
+ const time=seconds=>seconds<60?seconds.toFixed(1)+' s':Math.floor(seconds/60)+'m '+Math.floor(seconds%60)+'s'
+ function execution(value){
+  const r=value.rehearsal,bar=$('labProgressBar')
+  $('labExecution').hidden=!r
+  bar.setAttribute('aria-label',r?'Simulated motion time':'Acknowledged plan lines')
+  bar.max=r?.duration||Math.max(1,value.total)
+  bar.value=r?.duration?r.seconds:r?.executed??value.acknowledged
+  bar.hidden=!value.total
+  if(r){
+   $('labExecution').dataset.marking=String(r.power>0)
+   statusText('labElapsed',time(r.seconds)+' / '+time(r.duration)+' nominal · '+r.queued+' queued')
+   statusText('labCoordinates','XY '+r.position.map(n=>n.toFixed(2)).join(', ')+' mm · '+r.executed+'/'+value.total+' executed')
+   statusText('labOutput',value.state==='Prepared (virtual)'?
+     r.poweredMoves+' marking moves · peak '+r.peak.toFixed(1)+'% · air '+(r.airUsed?'requested':'off'):
+     'Virtual command '+r.power.toFixed(1)+'% · air '+(r.air?'on':'off'))
+  }
+  window.dispatchEvent(new CustomEvent('rehearsal-position',{detail:r&&active()?r:null}))
+ }
+ function render(value){snapshot=value;$('virtualCncConnect').disabled=busy||!!active();$('virtualCncStatus').textContent=value.transport?`${value.transport} · physical simulator head ${value.machine?.pos.slice(0,2).map(n=>n.toFixed(2)).join(', ')||'unavailable'} mm · hardware disabled`:'';statusText('labState',value.state==='Finishing'&&value.rehearsal?.queued?'Executing queued moves':value.state);$('labProgress').textContent=`${value.acknowledged}/${value.total} lines acknowledged · ${value.outstandingBytes}/${value.capacity} bytes outstanding`;$('labReason').textContent=value.reason;$('labIdentity').textContent=value.jobId?`Snapshot ${value.jobId.slice(0,16)} · virtual session ${value.session}`:'No immutable plan loaded';$('labLog').textContent=value.log.join('\n');const nextActive=!!active();if(nextActive!==lastActive){lastActive=nextActive;onActive(nextActive);}
+  const mode=value.context?.mode,frame=mode==='frame';$('labPlanKind').textContent=value.jobId?(frame?'UNPOWERED FRAME REHEARSAL':mode==='job'?'JOB SIMULATION':'LOADED VIRTUAL PLAN'):'VIRTUAL RUN';$('labStart').textContent=frame?'Start frame simulation':'Start simulation';statusText('labNextStep',guidance(value));$('labPreview').disabled=busy||!!active();$('labStatusCard').dataset.tone=active()?'active':value.state==='Complete (virtual)'?'complete':['Disconnected','Connected / unready','Prepared (virtual)'].includes(value.state)?'idle':'interrupted';execution(value);
   // Normal-state instructions live in Next step. Keep interruption/fault reasons
   // prominent without letting repetitive explanations push Pause/Abort off screen.
   $('labReason').hidden=['Disconnected','Connected / unready','Prepared (virtual)','Running','Pausing','Paused','Finishing','Jogging (virtual)','Complete (virtual)'].includes(value.state);

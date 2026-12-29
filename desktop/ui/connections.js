@@ -7,7 +7,7 @@ async function report(exportFile=false){
   const value=await window.laserTool.study(exportFile?'export-connection-report':'connection-report');
   if(!value)return;
   if(exportFile){$('connectionSummary').textContent=`Saved ${value.name}`;return;}
-  $('connectionSummary').textContent=`${value.host.platform} / ${value.host.arch} · ${value.ports.length} listed port(s) · hardware access disabled`;
+  $('connectionSummary').textContent=`${value.host.platform} / ${value.host.arch} · ${value.ports.length} listed port(s) · inventory only`;
   $('connectionPorts').replaceChildren(...value.ports.map(p=>{const li=document.createElement('li');li.textContent=`${p.path} · ${p.identity} · opening disabled`;return li;}));
   $('connectionInventory').textContent=value.inventoryStatus==='unavailable'?`Inventory unavailable: ${value.inventoryError}`:value.ports.length?'Names only; no device was opened or queried.':'No supported serial port names found. No device was opened or queried.';
   $('connectionVirtualCNC').textContent=!value.virtualCNC.supported?'External VirtualCNC is unavailable on this OS; use the in-memory lab.':value.virtualCNC.installed?'Local VirtualCNC is installed. Start it from Run lab.':'Local VirtualCNC build was not found. The in-memory lab remains available.';

@@ -61,3 +61,6 @@ func (nativeWindows) write(h uintptr, b []byte) (int, error) {
 	return int(n), err
 }
 func (nativeWindows) close(h uintptr) error { return syscall.CloseHandle(syscall.Handle(h)) }
+
+// OpenUSB is used only by the restricted Windows GRBL worker.
+func OpenUSB(name string) (Port, error) { return openNative(name) }

@@ -127,7 +127,7 @@ func TestWindowsConfigurationIsExplicitAndVerifiedWithoutSendingBytes(t *testing
 	if f.d.Flags != 1 || f.d.BaudRate != 115200 || f.d.ByteSize != 8 || f.d.Parity != 0 || f.d.StopBits != 0 || f.d.XonChar == f.d.XoffChar || f.d.XonLimit != 20 || f.d.XoffLimit != 30 {
 		t.Fatal(f.d)
 	}
-	if f.t != (winTimeouts{ReadInterval: 0xffffffff, WriteConstant: 250}) {
+	if f.t != (winTimeouts{ReadInterval: 0xffffffff, ReadMultiplier: 0xffffffff, ReadConstant: 8, WriteConstant: 250}) {
 		t.Fatal(f.t)
 	}
 	if !reflect.DeepEqual(f.calls, []string{"open", "get-state", "set-state", "verify-state", "set-timeouts", "verify-timeouts"}) {

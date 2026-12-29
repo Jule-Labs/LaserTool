@@ -32,3 +32,10 @@ test('marquee contains complete groups, and bed edges tolerate only numerical no
   assert.equal(outsideBed({minX:-1e-10,minY:0,maxX:400,maxY:415},bed),false);
   assert.equal(outsideBed({minX:-0.001,minY:0,maxX:400,maxY:415},bed),true);
 });
+test('workshop title, machine panel and footer show the packaged version', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = file => readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  const { version } = JSON.parse(read('package.json'));
+  const html = read('desktop/ui/index.html');
+  for (const fragment of ['LaserTool '+version+' · Workshop','<span>'+version+'</span>','Workshop / '+version+'</span>']) assert.ok(html.includes(fragment),fragment);
+});

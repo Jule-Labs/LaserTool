@@ -35,7 +35,7 @@ func Capabilities() map[string]any {
 		api = "Win32 communications API"
 	}
 	return map[string]any{
-		"physicalEnabled":      HardwareEnabled,
+		"usbDiagnostics": runtime.GOOS == "windows", "boundedJog": runtime.GOOS == "windows", "physicalEnabled": HardwareEnabled,
 		"platform":             runtime.GOOS,
 		"nativeAPI":            api,
 		"nativeImplementation": "present, gated; physical runtime unqualified",

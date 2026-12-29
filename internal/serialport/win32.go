@@ -78,9 +78,11 @@ func openWindows(api winAPI, name string) (Port, error) {
 	if got.Length != 28 || got.BaudRate != d.BaudRate || got.Flags&0x7fff != d.Flags || got.ByteSize != 8 || got.Parity != 0 || got.StopBits != 0 {
 		return fail("verify serial configuration", fmt.Errorf("driver did not retain requested settings"))
 	}
-	t := winTimeouts{ReadInterval: 0xffffffff, WriteConstant: 250}
+	// Win32 COMMTIMEOUTS special case: return available bytes immediately,
+	// otherwise wake on the first byte. Bound silent reads for cancellation.
+	t := winTimeouts{ReadInterval: 0xffffffff, ReadMultiplier: 0xffffffff, ReadConstant: 8, WriteConstant: 250}
 	if err = api.setTimeouts(h, &t); err != nil {
-		return fail("set polling read/write timeouts", err)
+		return fail("set first-byte read/write timeouts", err)
 	}
 	var timeoutGot winTimeouts
 	if err = api.getTimeouts(h, &timeoutGot); err != nil {

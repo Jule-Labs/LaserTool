@@ -1,5 +1,7 @@
+import {installBedCamera} from './bed-camera.mjs'
 import {workshop} from './workshop.mjs';
 import {drawing} from './drawing.mjs';
+import {installRelief} from './relief.mjs';
 import {installLayers} from './layer-table.mjs';
 import {installPosts} from './posts.mjs';
 import {installMiyachi} from './miyachi-ui.mjs';
@@ -7,6 +9,7 @@ import {installMaterialTests} from './material-test-ui.mjs';
 import {drawDiagnostic} from './diagnostics.mjs';
 import { stockPoints } from './stock.mjs';
 import { installStockEditor } from './stock-editor.mjs';
+import { cutSummary } from './kerf.mjs';
 import { installOperationEditor } from './operation-editor.mjs';
 import { installMaterialLibrary } from './material-library.mjs';
 import { installNesting } from './nesting-ui.mjs';
@@ -28,7 +31,14 @@ const editable = g => !g.hidden&&!g.locked&&layer(g).visible && !layer(g).locked
 const visibleGroups = () => layout.groups.filter(g => !g.hidden&&layer(g).visible);
 const editableSelection = () => new Set(layout.groups.flatMap((g,i) => editable(g) ? [i] : []));
 const preview = previewUI(() => layout, () => imported && !fileBusy && !labActive, value => { fileBusy=value; refresh(); }, navigateDiagnostic,bed);
-let diagnosticFocus=null;
+let bedCamera;
+let diagnosticFocus=null,virtualHead=null;
+window.addEventListener('rehearsal-position',({detail})=>{
+ if(!detail&&!virtualHead)return
+ if(detail&&virtualHead&&detail.position[0]===virtualHead.position[0]&&detail.position[1]===virtualHead.position[1]&&detail.power===virtualHead.power)return
+ virtualHead=detail
+ draw()
+})
 let baseline = null, recoveryTimer, labActive=false;
 let example = false, imported = false, fileBusy = false, dirty = false, name = 'Untitled study';
 let selected = new Set([0]), undo = [], redo = [], scale = 1, offset = { x: 0, y: 0 }, drag, view = 'bed';
@@ -96,6 +106,7 @@ function draw() {
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
   const screen = p => ({ x: offset.x + p.x * scale, y: offset.y - p.y * scale });
   const origin = screen({ x: 0, y: bed.height }); ctx.fillStyle = '#1d2d25'; ctx.fillRect(origin.x, origin.y, bed.width * scale, bed.height * scale);
+  bedCamera?.paint(ctx,origin,scale,layout.placement.mode)
   ctx.lineWidth = 1; ctx.strokeStyle = '#30473a'; ctx.beginPath();
   const grid=Math.max(bed.width,bed.height)<=160?10:50;
   for (let x = 0; x <= bed.width; x += grid) { const a = screen({ x, y: 0 }), b = screen({ x, y: bed.height }); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
@@ -128,6 +139,13 @@ function draw() {
     $('position').textContent = `X ${b.minX.toFixed(2)} · Y ${b.minY.toFixed(2)} mm`;
   } else $('position').textContent = 'No selection';
   studio?.paint(screen);
+  if(virtualHead){
+   const [x,y]=virtualHead.position,q=screen({x,y})
+   ctx.save();ctx.strokeStyle=virtualHead.power>0?'#ffc069':'#76dcff'
+   ctx.lineWidth=2;ctx.beginPath();ctx.arc(q.x,q.y,7,0,Math.PI*2)
+   ctx.moveTo(q.x-12,q.y);ctx.lineTo(q.x+12,q.y);ctx.moveTo(q.x,q.y-12);ctx.lineTo(q.x,q.y+12);ctx.stroke()
+   ctx.restore()
+  }
 }
 function refresh() {
 
@@ -203,7 +221,39 @@ async function fileAction(action,payload) {
   finally { fileBusy = false; refresh(); }
 }
 const layerTable=installLayers(()=>layout,edit);
+installRelief((slices,config)=>{
+ if(!imported||fileBusy||labActive)throw Error('Open an editable study first.')
+ if(layout.layers.length+slices.length>64)throw Error('Too many layers. Reduce the slice count.')
+ edit(()=>{
+  selected=new Set()
+  for(const {level,items} of slices){
+   const layer=newLayer('Relief '+level+' / '+config.levels,layout.layers.length)
+   layer.operation.kind='score';layer.operation.speed=config.feed;layer.operation.power=config.power
+   layer.include=false
+   layout.layers.push(layer)
+   selected.add(layout.groups.length)
+   layout.groups.push({id:freshId(),name:layer.name,layerId:layer.id,dx:0,dy:0,repairTolerance:0,items})
+  }
+ })
+ if($('artworkError').textContent)throw Error($('artworkError').textContent)
+ activeLayerId=layout.layers.at(-1).id
+ refresh();fitAll()
+ $('placementStatus').textContent='Relief layers added at XY 0,0. Output is off. Position all selected slices together, then assign settings in Layers & repeats.'
+});
+let usbMachine=false
+window.addEventListener('usb-artwork',event=>{
+ const d=event.detail
+ if(!usbMachine){d.error='Select the GRBL post processor before reviewing a route.';return}
+ if(!imported||fileBusy||labActive){d.error='Open a study and finish any active operation first.';return}
+ if(d.mode==='dry'){
+  d.layout=structuredClone(layout)
+ }else{
+  d.paths=selection().filter(g=>!g.construction&&editable(g)).flatMap(g=>paths(g).map(({path,points})=>({points,closed:path.closed})))
+ }
+})
 posts=installPosts(()=>layout,p=>{
+  bedCamera?.clear()
+  usbMachine=p.kind==='grbl'
   Object.assign(bed,p.field);
   if(example&&!dirty&&!undo.length&&!redo.length){
     layout.stock.width=bed.width;
@@ -368,8 +418,8 @@ function refreshLayers() {
   if(!$('operationDialog').open){
     if(operationEditor)operationEditor.write(active.operation);
   }
-  $('operationSummary').textContent=`${active.operation.kind==='unassigned'?'No operation assigned':active.operation.kind} · ${active.operation.speed??'—'} mm/min · ${active.operation.power??'—'}% · ${active.operation.passes} pass${active.operation.passes===1?'':'es'}${active.operation.airAssist?' · air on':''}`;
-  for(const id of ['layerList','layerName','layerColor','renameLayer','layerVisible','layerLocked','layerInclude','operationKind','operationSpeed','operationPower','operationPasses','operationKerf','operationFillRule','operationInterval','operationScanAngle','operationOverscan','operationAirAssist','operationOrder','operationOutlineSpeed','operationOutlinePower','operationOutlinePasses','kerfOffset','convertKerf','applyOperation','confirmOperation']) $(id).disabled=!imported||(fileBusy || labActive);
+  $('operationSummary').textContent=`${active.operation.kind==='unassigned'?'No operation assigned':active.operation.kind} · ${active.operation.speed??'—'} mm/min · ${active.operation.power??'—'}% · ${active.operation.passes} pass${active.operation.passes===1?'':'es'}${active.operation.airAssist?' · air on':''}`+cutSummary(active.operation);
+  for(const id of ['layerList','layerName','layerColor','renameLayer','layerVisible','layerLocked','layerInclude','operationKind','operationSpeed','operationPower','operationPasses','operationKerf','operationKerfSide','operationReverseCut','operationFillRule','operationInterval','operationScanAngle','operationOverscan','operationAirAssist','operationOrder','operationOutlineSpeed','operationOutlinePower','operationOutlinePasses','kerfOffset','convertKerf','applyOperation','confirmOperation']) $(id).disabled=!imported||(fileBusy || labActive);
   $('removeLayer').disabled=!imported||(fileBusy || labActive)||layout.layers.length===1||layout.groups.some(g=>g.layerId===activeLayerId);
   $('layerUp').disabled=!imported||(fileBusy || labActive)||layout.layers[0].id===activeLayerId;
   $('layerDown').disabled=!imported||(fileBusy || labActive)||layout.layers.at(-1).id===activeLayerId;
@@ -479,5 +529,16 @@ tree=workshop({...drawingAPI,choose(i,additive){
   refresh();
   document.querySelector('[data-entity="'+i+'"]')?.focus({preventScroll:true});
 }});
+bedCamera=installBedCamera({fit,draw,canvas,ready:()=>usbMachine&&bed.width===400&&bed.height===415&&imported&&!fileBusy&&!labActive,
+ absolute:()=>layout.placement.mode==='bed',
+ setAbsolute:()=>edit(()=>{layout.placement.mode='bed'}),
+ place(event){
+  const groups=selection()
+  if(!groups.length||!groups.every(editable))throw Error('Select unlocked artwork first.')
+  const p=point(event),c=selectionCenter(),b=bounds(groups)
+  const dx=(p.x-offset.x)/scale-c.x,dy=(offset.y-p.y)/scale-c.y
+  if(b.minX+dx<0||b.minY+dy<0||b.maxX+dx>bed.width||b.maxY+dy>bed.height)throw Error('Choose a position inside the bed.')
+  edit(()=>translate(groups,dx,dy))
+ }})
 refresh(); fit();
 })();

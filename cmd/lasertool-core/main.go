@@ -24,6 +24,18 @@ type response struct {
 }
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "--usb-grbl" {
+		port, err := serialport.OpenUSB(os.Args[2])
+		if err == nil {
+			err = grbl.RunUSB(port, os.Stdin, os.Stdout)
+			port.Close()
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "--transport-info" {
 		json.NewEncoder(os.Stdout).Encode(serialport.Capabilities())
 		return
@@ -47,13 +59,14 @@ func main() {
 				Action string           `json:"action"`
 				JobID  string           `json:"jobId"`
 				Code   string           `json:"code"`
+				Start  *[2]float64      `json:"start"`
 				Jog    *grbl.JogRequest `json:"jog"`
 			}
 			if err := json.Unmarshal(scanner.Bytes(), &req); err != nil {
 				output.Encode(map[string]any{"id": req.ID, "error": "invalid lab request"})
 				continue
 			}
-			snapshot, err := lab.ActionWithJog(req.Action, req.JobID, req.Code, req.Jog)
+			snapshot, err := lab.Request(req.Action, req.JobID, req.Code, req.Jog, req.Start)
 			res := map[string]any{"id": req.ID, "snapshot": snapshot}
 			if err != nil {
 				res["error"] = err.Error()

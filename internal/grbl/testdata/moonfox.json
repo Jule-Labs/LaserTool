@@ -1,0 +1,242 @@
+{
+  "format": "LaserTool-offline-study",
+  "version": 5,
+  "units": "mm",
+  "sources": [
+    {
+      "name": "Moonfox.svg",
+      "format": "svg",
+      "text": ""
+    }
+  ],
+  "layout": {
+    "version": 5,
+    "layers": [
+      {
+        "id": "moonfox",
+        "name": "Complete",
+        "color": "#8ed6b0",
+        "visible": true,
+        "locked": false,
+        "include": true,
+        "operation": {
+          "kind": "score",
+          "speed": 2400,
+          "power": 10,
+          "passes": 1,
+          "kerf": 0,
+          "fillRule": "source",
+          "interval": 0.1,
+          "scanAngle": 0,
+          "overscan": 0,
+          "airAssist": false,
+          "order": "fill-first",
+          "outlineSpeed": null,
+          "outlinePower": null,
+          "outlinePasses": 1
+        }
+      }
+    ],
+    "groups": [
+      {
+        "id": "paths",
+        "name": "Complete",
+        "layerId": "moonfox",
+        "items": [
+          {
+            "index": 0,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 1,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 2,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 3,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 4,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 5,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 6,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 7,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 8,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 9,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 10,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 11,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 12,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 13,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 14,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "index": 15,
+            "dx": 0,
+            "dy": 0,
+            "matrix": [
+              1,
+              0,
+              0,
+              1
+            ]
+          }
+        ],
+        "dx": 137,
+        "dy": 138.47134399414062,
+        "repairTolerance": 0
+      }
+    ],
+    "placement": {
+      "mode": "bed",
+      "anchor": "bottom-left",
+      "x": 0,
+      "y": 0
+    },
+    "stock": {
+      "enabled": false,
+      "x": 0,
+      "y": 0,
+      "width": 400,
+      "height": 400
+    }
+  }
+}

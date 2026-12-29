@@ -331,3 +331,59 @@ func TestMachineField(t *testing.T) {
 		t.Fatal("accepted empty field")
 	}
 }
+
+func TestKerfSidesAndTravel(t *testing.T) {
+	for _, tc := range []struct {
+		side               string
+		width, outer, hole float64
+	}{
+		{"", .2, 9.9, 30.1}, {"", -.2, 10.1, 29.9}, {"outside", .2, 9.9, 29.9}, {"inside", .2, 10.1, 30.1},
+	} {
+		q := ringRequest()
+		op := &q.Layout.Layers[0].Operation
+		op.KerfSide, op.Kerf = tc.side, tc.width
+		r, e := Build(q)
+		if e != nil || !r.RehearsalAllowed || len(r.Paths) != 3 || r.Paths[0].SourceIndex != 1 {
+			t.Fatal(tc, e, r.Diagnostics)
+		}
+		op.ReverseCut = true
+		rev, e := Build(q)
+		if e != nil || !rev.RehearsalAllowed || rev.ID == r.ID || len(rev.Paths) != 3 {
+			t.Fatal(tc, e, rev.Diagnostics)
+		}
+		for i, path := range r.Paths {
+			if path.Kind == "travel" {
+				continue
+			}
+			minX := math.Inf(1)
+			for j, p := range path.Points {
+				minX = math.Min(p.X, minX)
+				if p != rev.Paths[i].Points[len(path.Points)-1-j] {
+					t.Fatal("travel changed geometry", tc)
+				}
+			}
+			if math.Abs(minX-[]float64{tc.hole, 0, tc.outer}[i]) > 1e-6 {
+				t.Fatal(tc, minX)
+			}
+		}
+	}
+}
+func TestInvalidCutSide(t *testing.T) {
+	for _, tc := range []struct {
+		kind, side string
+		width      float64
+	}{{"cut", "unknown", .2}, {"score", "inside", .2}, {"cut", "outside", -.2}, {"cut", "inside", 0}} {
+		q := ringRequest()
+		op := &q.Layout.Layers[0].Operation
+		op.Kind, op.KerfSide, op.Kerf = tc.kind, tc.side, tc.width
+		if r, e := Build(q); e == nil && r.RehearsalAllowed {
+			t.Fatal(tc)
+		}
+	}
+	q := request()
+	op := &q.Layout.Layers[0].Operation
+	op.KerfSide, op.Kerf = "outside", .2
+	if r, e := Build(q); e == nil && r.RehearsalAllowed {
+		t.Fatal("open outline accepted")
+	}
+}

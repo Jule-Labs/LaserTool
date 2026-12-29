@@ -49,6 +49,15 @@ func Encode(plan Result) (string, error) {
 			move("G0", first.X, first.Y, "")
 			positioned = true
 		}
+		if path.Sweep {
+			if path.Kind != "travel" || path.Powered || path.TravelFeed < 1 || path.TravelFeed > 100000 || !finite(path.TravelFeed) {
+				return "", fmt.Errorf("invalid air sweep")
+			}
+			if !air {
+				b.WriteString("M5 S0\nM8\n")
+				air = true
+			}
+		}
 		if path.Kind != "travel" && path.Operation.AirAssist != air {
 			air = path.Operation.AirAssist
 			if air {
@@ -79,6 +88,27 @@ func Encode(plan Result) (string, error) {
 			} else {
 				move("G1", p.X, p.Y, " F"+format(*path.Operation.Speed))
 			}
+		}
+		if c := path.Cooling; c != nil {
+			if !finite(c.Seconds) || (c.Seconds < .001 && !(path.Sweep && c.Seconds == 0)) || c.Seconds > 3600 {
+				return "", fmt.Errorf("invalid cooling time")
+			}
+			b.WriteString("M5 S0\n")
+			if c.Air {
+				if !air {
+					b.WriteString("M8\n")
+				}
+			} else {
+				b.WriteString("M9\n")
+			}
+			// Short chunks also work on controllers with a small dwell counter.
+			for ms := int(math.Round(c.Seconds * 1000)); ms > 0; ms -= 60000 {
+				fmt.Fprintf(&b, "G4 P%s\n", format(float64(min(ms, 60000))/1000))
+			}
+			if c.Air {
+				b.WriteString("M9\n")
+			}
+			air = false
 		}
 	}
 	b.WriteString("M5 S0\nM9\nG90\nM5 S0\n")

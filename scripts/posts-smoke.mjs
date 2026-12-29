@@ -68,7 +68,7 @@ try{
  await p.click('#addLayer');await p.click('#editLayers');
  const rows=p.locator('#layerTable tbody tr'),last=rows.last();
  assert.ok(await rows.count()>=2);
- await last.locator('select').selectOption('fill');
+ await last.locator('select[name=kind]').selectOption('fill');
  for(const [key,value] of Object.entries({speed:'2350',power:'43',interval:'0.17',passes:'3'}))await last.locator('[name='+key+']').fill(value);
  await last.locator('[name=airAssist]').check();await last.locator('[name=include]').uncheck();
  await p.click('#applyLayers');await p.click('#editLayers');
