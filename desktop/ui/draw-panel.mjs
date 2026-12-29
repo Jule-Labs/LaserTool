@@ -314,7 +314,9 @@ export function shapePanel(s, commit, preview, local = (v) => v) {
 }
 export function menu(commands, activate, title = 'Drawing tools') {
   const d = $('drawDialog');
-  panel(title, [['search', '', 'Find a tool or command']], () => false);
+  const needsAnchor=title==='Node tools'&&commands.some(c=>c[2]==='Select an anchor')
+  panel(title, [['search', '', 'Find a tool or command']], () => false, undefined,
+    needsAnchor?'Close this panel and click an anchor on the canvas to enable anchor editing.':'');
   $('acceptDraw').hidden = true;
   const area = $('drawFields'),
     q = area.querySelector('input');
@@ -340,7 +342,7 @@ export function menu(commands, activate, title = 'Drawing tools') {
       b.type = 'button';
       b.textContent = name;
       b.disabled = !!reason;
-      if (reason) {
+      if (reason && !(needsAnchor && reason==='Select an anchor')) {
         const small = document.createElement('small');
         small.textContent = reason;
         b.append(small);

@@ -210,7 +210,7 @@ export function installLightBurn(fileAction,bed){
   $('lbBounds').textContent='Source XY '+f(b.minX)+', '+f(b.minY)+' → 0, 0 mm · '+f(w)+' × '+f(h)+' mm'+(w>bed.width||h>bed.height?' · Outside selected bed':'')
   $('lbLayers').textContent=layout.layers.map(l=>l.name+(l.visible?'':' (hidden)')).join(' · ')
   $('lbWarnings').textContent=source.warnings.join(' · ')
-  $('lbInfo').textContent=layout.groups.length+' shapes · '+layout.layers.length+(layout.layers.length===1?' layer':' layers')+' · dashed outlines are hidden. Source mirror flags set the initial view.'
+  $('lbInfo').textContent=layout.groups.length+(layout.groups.length===1?' shape · ':' shapes · ')+layout.layers.length+(layout.layers.length===1?' layer':' layers')+' · dashed outlines are hidden. Source mirror flags set the initial view.'
   $('lbConfirm').disabled=false
  }
  $('lbFile').onchange=async()=>{

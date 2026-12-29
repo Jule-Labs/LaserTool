@@ -192,8 +192,13 @@ export function drawing(api) {
         Object.assign(old, { items: g.items, shape });
         select([old]);
       } else {
-        if (api.pristine() && !opts.remove && !opts.guide && !opts.construction && !name)
+        if (api.pristine() && !opts.remove && !opts.guide && !opts.construction && !name) {
           layout().groups = [];
+          if(layer.name==='Square'){
+            layer.name='Artwork';
+            layer.operation.kind='unassigned';
+          }
+        }
         if (opts.remove) layout().groups = groups.filter((g) => !opts.remove.includes(g));
         if (opts.guide) opts.guide.construction = true;
         layout().groups.push(g);

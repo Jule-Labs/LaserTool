@@ -35,6 +35,8 @@
   const opSummary=document.createElement('p');opSummary.id='operationSummary';opSummary.className='operation-summary';operationHeading.after(opSummary);
   const opButtons=document.createElement('div');opButtons.className='compact-row';opSummary.after(opButtons);
   dialog('operationDialog','Layer operation','Apply operation saves these settings to the active layer. Closing without applying discards field edits.',[operationFields,kerfRow,operationNote]);opener('operationDialog','Edit operation…',opButtons);
+  $('layerRows').before(opButtons,opSummary)
+  operationHeading.remove()
   const preset=document.querySelector('.preset-panel');preset.querySelector('summary').remove();
   const presetBody=document.createElement('div');presetBody.className='preset-panel';presetBody.append(...preset.children);preset.remove();
   dialog('presetsDialog','Materials & operation presets','Keep each material batch with its own cutting, engraving and scoring recipes.',[presetBody]);opener('presetsDialog','Materials…',opButtons);

@@ -111,7 +111,7 @@ export function installRelief(add){
  <div class="compact-row"><label>Along <select id="sectionAxis"><option>X</option><option>Y</option></select></label>
  <input type="range" min="0" max="0" id="sectionPosition" aria-label="Section position"></div>
  <p id="sectionReadout" role="status"></p>
- <canvas id="sectionPlot" width="760" height="174" style="width:100%;height:auto" aria-label="Depth below the top reference plane"></canvas>
+ <canvas id="sectionPlot" width="760" height="174" aria-label="Depth below the top reference plane"></canvas>
  <p class="muted">Depth increases downward from zero. Gold shows the target, teal shows planned passes or measured means, and gray marks missing samples. Local origin at bottom left.</p></details>
  <p role="status" id="depthInfo"></p>
  <p class="muted">Each slice creates a score layer with output off. Set speed and power after measuring removal on a sample. No Z motion or automatic focus adjustment.</p>

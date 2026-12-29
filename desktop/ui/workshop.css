@@ -142,3 +142,8 @@ header{height:50px;min-height:50px;padding:0 16px;gap:14px;flex-wrap:nowrap}
 #studyImage{border-left:3px solid #68caaa;padding:8px 10px;margin-bottom:8px;background:#1f352e;font-size:12px;overflow-wrap:anywhere}
 #studyImage .compact-row{margin:6px 0}
 #imageEnable{width:auto}
+#layersPanel .operation-summary{margin:5px 0 8px;padding:4px 8px;font-size:12px}
+#openOperationDialog{max-width:185px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.preview-blocker:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#443925;color:#ffe1a8;padding:8px 10px;border-radius:6px;margin:6px 0;font-size:13px}
+#modalBlocker span{flex:1}
+#sectionPlot{width:100%;height:auto}

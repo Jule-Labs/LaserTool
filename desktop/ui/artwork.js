@@ -442,6 +442,7 @@ function refreshLayers() {
   if(!$('operationDialog').open){
     if(operationEditor)operationEditor.write(active.operation);
   }
+  $('openOperationDialog').textContent='Edit '+active.name+'…'
   $('operationSummary').textContent=`${active.operation.kind==='unassigned'?'No operation assigned':active.operation.kind} · ${active.operation.speed??'—'} mm/min · ${active.operation.power??'—'}% · ${active.operation.passes} pass${active.operation.passes===1?'':'es'}${active.operation.airAssist?' · air on':''}`+cutSummary(active.operation);
   for(const id of ['layerList','layerName','layerColor','renameLayer','layerVisible','layerLocked','layerInclude','operationKind','operationSpeed','operationPower','operationPasses','operationKerf','operationKerfSide','operationReverseCut','operationFillRule','operationInterval','operationScanAngle','operationOverscan','operationAirAssist','operationOrder','operationOutlineSpeed','operationOutlinePower','operationOutlinePasses','kerfOffset','convertKerf','applyOperation','confirmOperation']) $(id).disabled=!imported||(fileBusy || labActive);
   $('removeLayer').disabled=!imported||(fileBusy || labActive)||layout.layers.length===1||layout.groups.some(g=>g.layerId===activeLayerId);
@@ -482,7 +483,30 @@ $('arrangeSelected').onclick=()=>{
   if(!$('artworkError').textContent){$('placementStatus').textContent='Selected parts arranged at original scale with rectangular clearance. Unselected parts stayed fixed and their rectangular envelopes were checked for overlap. Group holes with their outer part before arranging.';fit();}
 };
 $('applyStock').onclick=()=>edit(()=>{layout.stock={enabled:$('stockEnabled').checked,width:Number($('stockWidth').value),height:Number($('stockHeight').value),x:Number($('stockX').value),y:Number($('stockY').value)};});
-$('applyPlacement').onclick=()=>edit(()=>{if($('headX').value===''||$('headY').value==='')throw new Error('Enter declared head coordinates.');layout.placement={mode:$('placementMode').value,anchor:$('placementAnchor').value,x:Number($('headX').value),y:Number($('headY').value)};});
+function applyPlacement(){
+ const x=$('headX').valueAsNumber,y=$('headY').valueAsNumber
+ if(![x,y].every(n=>Number.isFinite(n)&&Math.abs(n)<=1e7)){
+  refresh()
+  $('previewSummary').textContent='Invalid head coordinates. Restored the last valid position.'
+  return
+ }
+ edit(()=>{layout.placement={mode:$('placementMode').value,anchor:$('placementAnchor').value,x,y}})
+}
+for(const id of ['placementMode','placementAnchor','headX','headY']){
+ const field=$(id)
+ field.oninput=()=>{
+  preview.invalidate();lab?.invalidate()
+  posts?.refresh(imported,true)
+  $('previewSummary').textContent='Placement changed. Finish editing, then rebuild Preview.'
+ }
+ field.onchange=applyPlacement
+ field.onblur=()=>{
+  const p=layout.placement
+  if(field.value!==String(({placementMode:p.mode,placementAnchor:p.anchor,headX:p.x,headY:p.y})[id]))applyPlacement()
+  else posts?.refresh(imported,fileBusy||labActive)
+ }
+}
+$('applyPlacement').onclick=applyPlacement
 $('repairGaps').onclick=()=>edit(()=>{if($('repairTolerance').value==='')throw new Error('Enter a gap tolerance.');const t=Number($('repairTolerance').value);for(const g of selection())g.repairTolerance=t;});
 $('clearRepair').onclick=()=>edit(()=>{for(const g of selection())g.repairTolerance=0;});
 function selectionCenter(){const b=bounds(selection());return {x:(b.minX+b.maxX)/2,y:(b.minY+b.maxY)/2};}

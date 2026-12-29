@@ -112,7 +112,7 @@ Keep the sender, controller interrogation and live camera in LaserTool. CamCraft
 | **LT-20 · Contour nesting** | A benchmark sheet of concave parts is available | Report stock utilization, clearance and solve time against the existing solver. Keep nesting into holes opt-in with release-order checks. |
 | **LT-21 · Rotary and additional controllers** | A specific machine, operator and fixtures are available | One tested adapter and a virtual equivalent, with documented supported operations and recovery. No compatibility claim by product family alone. |
 | **LT-22 · Curve efficiency** | [Alpha 4 file export](docs/arc-export.md) verified offline | Moonfox went from 834 G1 moves to 100 lines and 70 arcs. Verify controller acceptance, motion and finish before considering live arc streaming. |
-| **LT-23 · Usability** | Alongside each milestone | Keep advanced tools in contextual panels. Add keyboard navigation, unit-aware inputs, recovery and actionable errors. Test a small screen and an empty study. |
+| **LT-23 · Usability** | Alongside each milestone | Alpha 2 surfaces active-layer editing, explains blocked playback and invalidates previews on placement input. Keep advanced tools in contextual panels. Add keyboard navigation, unit-aware inputs, recovery and actionable errors. Test a small screen and an empty study. |
 
 ## 4. How to decide what ships
 
