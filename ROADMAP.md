@@ -64,7 +64,7 @@ Keep the sender, controller interrogation and live camera in LaserTool. CamCraft
 
 ### 0.27 · Know what can run
 
-- [ ] **LT-04 · Capability report.** Show the selected machine, transport, firmware, bed and origin in one place. Give each operation a status for preview, export and live execution. A blocked job links to its exact failing layer and the supported alternative. No silent omissions.
+- [x] **LT-04 · Capability report.** Show the selected machine, transport, firmware, bed and origin in one place. Give each operation a status for preview, export and live execution. A blocked job links to its exact failing layer and the supported alternative. No silent omissions.
 - [ ] **LT-05 · Single plan for review and execution.** Keep stable IDs for moves, cooling, air changes, passes and run boundaries. Compare exported and simulated motion including power state, coordinate mode and timing. Reject unsupported operations before arming.
 - [ ] **LT-06 · Motion evidence.** Save a redacted diagnostic bundle with build, profile, plan hash, measured duration, pauses, Idle samples, queue high-water mark and final state. Make the current flow diagnostics available after disconnect. Keep photos and source artwork opt-in.
 - [ ] **LT-07 · Mac connection diagnosis.** Distinguish an absent USB device, an enumerated device without a serial port, a busy port and a controller that fails inspection. Test direct and hub configurations. Do not promise a software fix for a device the OS cannot enumerate.

@@ -94,3 +94,7 @@ header{height:50px;min-height:50px;padding:0 16px;gap:14px;flex-wrap:nowrap}
 #kerfHint {margin:8px 0;color:var(--accent, #8ed6b0);font-size:13px}
 #layerTable select[name=kerfSide] {min-width:155px}
 #layerTable select:disabled {opacity:.45}
+#capabilityReport {margin:8px 0;padding:9px;border:1px solid #456259;border-radius:6px;font-size:12px}
+#capabilityReport summary {cursor:pointer;font-weight:600}
+#capabilityReport p {line-height:1.45;margin:7px 0}
+#capabilityReport button.review-layer {display:block;text-align:left;white-space:normal;height:auto;width:100%;margin-top:5px;line-height:1.4;overflow-wrap:anywhere}

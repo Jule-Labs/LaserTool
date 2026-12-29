@@ -30,7 +30,8 @@ const layer = g => layout.layers.find(l => l.id === g.layerId);
 const editable = g => !g.hidden&&!g.locked&&layer(g).visible && !layer(g).locked;
 const visibleGroups = () => layout.groups.filter(g => !g.hidden&&layer(g).visible);
 const editableSelection = () => new Set(layout.groups.flatMap((g,i) => editable(g) ? [i] : []));
-const preview = previewUI(() => layout, () => imported && !fileBusy && !labActive, value => { fileBusy=value; refresh(); }, navigateDiagnostic,bed);
+let reviewedProfile;
+const preview = previewUI(() => layout, () => imported && !fileBusy && !labActive, value => { fileBusy=value; refresh(); }, navigateDiagnostic,bed,()=>reviewedProfile);
 let bedCamera;
 let diagnosticFocus=null,virtualHead=null;
 window.addEventListener('rehearsal-position',({detail})=>{
@@ -252,6 +253,7 @@ window.addEventListener('usb-artwork',event=>{
  }
 })
 posts=installPosts(()=>layout,p=>{
+  reviewedProfile=p;
   bedCamera?.clear()
   usbMachine=p.kind==='grbl'
   Object.assign(bed,p.field);

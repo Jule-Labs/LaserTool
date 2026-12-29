@@ -32,6 +32,10 @@ try {
   await p.click('#previewTab');
   await p.click('#buildPreview');
   await p.waitForFunction(()=>!document.getElementById('exportGcode').disabled);
+  await p.click('#capabilityReport summary');
+  assert.match(await p.innerText('#capabilityReport'),/USB review possible/);
+  assert.match(await p.innerText('#capabilityReport'),/Not inspected/);
+  await p.click('#capabilityReport summary');
   assert.equal(await p.isChecked('#previewArcs'),false);
   for(const name of ['lines.nc','preview.nc']){
     await save(name);
@@ -44,6 +48,9 @@ try {
   assert.match(fit,/^G2 /m);
   assert.match(fit,/^G3 /m);
   assert.equal(readFileSync(dir+'/preview.nc','utf8'),fit);
+  await p.click('#capabilityReport summary');
+  await p.locator('.review-layer').first().click();
+  assert.equal(await p.getAttribute('#layersTab','aria-selected'),'true');
   assert.deepEqual(errors,[]);
   console.log('Both arc exports match. Bytes',lines.length,fit.length);
 } finally {

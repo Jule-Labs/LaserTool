@@ -1,12 +1,13 @@
+import {renderCapabilities} from './job-review.mjs';
 import {arcSummary} from './arc-export.mjs';
 import {diagnosticView,drawDiagnostic,hasDiagnosticLocation} from './diagnostics.mjs';
 // Only renders the immutable backend result. Never derives paths from the editor.
-export function previewUI(getLayout, canBuild, setBusy, navigate,bed) {
+export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile) {
   const $=id=>document.getElementById(id), canvas=$('previewCanvas'),ctx=canvas.getContext('2d');
   let focus=null;
   let result=null,revision=0,frame=null,segments=[],total=0,bounds=null,allBounds=null,jobBounds=null,zoom=1,pan={x:0,y:0},drag=null;
   function stop(){if(frame!==null)cancelAnimationFrame(frame);frame=null;$('playPreview').textContent='Play';}
-  function invalidate(){$('previewArcs').checked=false;clearFocus();revision++;stop();result=null;segments=[];$('previewDialog').close();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent='Preview needs rebuilding after edits.';$('previewDiagnostics').replaceChildren();}
+  function invalidate(){$('capabilityReport').hidden=true;$('capabilityReport').replaceChildren();$('previewArcs').checked=false;clearFocus();revision++;stop();result=null;segments=[];$('previewDialog').close();$('showPreview').disabled=true;$('exportPlan').disabled=true;$('exportGcode').disabled=true;$('loadLab').disabled=true;$('loadFrame').disabled=true;$('previewSummary').textContent='Preview needs rebuilding after edits.';$('previewDiagnostics').replaceChildren();}
   function draw(){
     if(!result||!bounds||!$('previewDialog').open)return;
     const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
@@ -73,7 +74,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed) {
     if(!canBuild())return;invalidate();const token=revision;setBusy(true);stop();$('previewSummary').textContent='Building from embedded artwork…';const started=performance.now();$('cancelPreview').hidden=false;$('cancelPreview').disabled=false;const timer=setInterval(()=>{$('previewSummary').textContent=`Building from embedded artwork… ${((performance.now()-started)/1000).toFixed(1)} s`;},500);
     try{
       const next=await window.laserTool.study('preview',getLayout());if(token!==revision)return;
-      clearFocus();result=next;prepare();const s=result.stats;
+      clearFocus();result=next;prepare();renderCapabilities(result,getLayout(),getProfile(),navigate);const s=result.stats;
       $('previewSummary').textContent=`${s.layers} included layers · ${s.outlines} outlines · ${s.traversals} traversals. ${s.contours} contours. Line length ${s.lengthMm.toFixed(1)} mm; transfers ${s.travelMm.toFixed(1)} mm ${result.placement.mode==='relative'?'(from declared current position)':'(starting position unknown)'}. ${s.coolingSeconds?Number(s.coolingSeconds.toFixed(3))+" s cooling included. ":""}${s.sweepSeconds?s.sweepSeconds.toFixed(1)+" s air sweeps. ":""}Nominal estimate ${s.estimatedMinutes.toFixed(2)} min, excludes acceleration. ${result.rehearsalAllowed?'Rehearsal available.':'Resolve errors to animate; static review available.'}`;
       $('previewDiagnostics').replaceChildren(...result.diagnostics.map(d=>{const li=document.createElement('li');li.className=d.level;li.dataset.code=d.code;li.textContent=d.message;diagnosticActions(li,d);return li;}));
       $('showPreview').disabled=false;$('exportPlan').disabled=false;$('exportGcode').disabled=!result.rehearsalAllowed;$('loadLab').disabled=!result.rehearsalAllowed;$('loadFrame').disabled=!result.rehearsalAllowed;$('playPreview').disabled=!result.rehearsalAllowed;$('previewProgress').value=1000;

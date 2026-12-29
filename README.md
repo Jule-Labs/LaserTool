@@ -1,6 +1,6 @@
 # LaserTool
 
-**Jule Labs · 0.26.0-alpha.4 · Alpha · GPL-3.0-only**
+**Jule Labs · 0.27.0-alpha.1 · Alpha · GPL-3.0-only**
 
 [Roadmap](ROADMAP.md) · [Kerf and travel](docs/kerf.md) · [Cooling and relief](docs/cooling-relief.md)
 
