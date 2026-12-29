@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>LaserTool 0.26.0-alpha.2 · Workshop</title>
+  <title>LaserTool 0.26.0-alpha.3 · Workshop</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="miyachi.css">
   <link rel="stylesheet" href="posts.css"><link rel="stylesheet" href="draw.css"><link rel="stylesheet" href="workshop.css"><link rel="stylesheet" href="dat-studio.css">
@@ -45,7 +45,7 @@
     </section>
     <aside>
       <div class="machine-card">
-        <label for="machineChoice">Active machine</label><span>0.26.0-alpha.2</span>
+        <label for="machineChoice">Active machine</label><span>0.26.0-alpha.3</span>
         <select id="machineChoice" disabled></select><button id="machineEdit">Setup…</button>
         <strong id="machineField"></strong>
       </div>
@@ -133,7 +133,7 @@
     </aside>
   </main>
   <dialog id="previewDialog"><div class="preview-heading"><h2>Offline toolpath rehearsal</h2><button id="closePreview">Close</button></div><p class="muted">Includes hidden layers when output inclusion is on. Only the private simulator may receive this plan. Physical operation remains disabled. Dashed paths are unpowered movement.</p><div class="compact-row"><button id="previewFitJob">Fit motion</button><button id="previewFitArtwork">Fit artwork</button><button id="previewFitOutput">Fit cut/engrave</button><button id="previewFitBed">Bed + job</button><label class="small-note"><input id="showTravel" type="checkbox" checked> Show travel</label><label class="small-note"><input id="showFrame" type="checkbox"> Show unpowered frame / return route</label><span class="muted small-note">Scroll to zoom · drag to pan</span></div><details id="previewReview"><summary>Compare outlines &amp; bounds</summary><div class="compact-row"><label><input id="showPlanned" type="checkbox" checked> Planned paths · layer colors</label><label><input id="showCutDirection" type="checkbox"> Cut direction</label><label><input id="showOriginal" type="checkbox"> Original outlines · cyan</label><label><input id="showExcluded" type="checkbox"> Excluded artwork · pink dotted</label><label><input id="showBounds" type="checkbox"> Bounds rectangles</label></div><div id="previewBoundsSummary" class="review-bounds"></div><p class="muted small-note">Originals precede repair, kerf and fill. Excluded artwork is context only. Cut/engrave bounds include planned paths even at zero power. Motion includes transfers and overscan; frame includes the declared start/return. Bed-coordinate mode has unknown initial travel.</p></details><div id="previewFocus" class="diagnostic-focus" hidden><span id="previewFocusText" role="status"></span><button id="clearPreviewFocus">Clear highlight</button></div><canvas id="previewCanvas" aria-label="Backend-generated offline toolpath preview"></canvas><div class="compact-row"><button id="playPreview">Play</button><input id="previewProgress" type="range" min="0" max="1000" value="1000" aria-label="Preview progress"><span id="previewPosition"></span></div><p id="previewIdentity" class="muted"></p></dialog>
-  <footer><span>Local workspace · millimetres</span><span>Workshop / 0.26.0-alpha.2</span></footer>
+  <footer><span>Local workspace · millimetres</span><span>Workshop / 0.26.0-alpha.3</span></footer>
   <dialog class="tool-dialog" id="usbDialog" aria-labelledby="usbTitle">
 <div class="dialog-heading"><h2 id="usbTitle">Falcon 2 · USB</h2><button id="usbDone">Done</button></div>
 <div class="compact-row"><select id="usbPorts" aria-label="Serial port"></select><button id="usbRefresh">Refresh</button><button id="usbConnect" class="primary">Connect</button><button id="usbInspect">Inspect</button><button id="usbPause" hidden>Pause</button><button id="usbStop">Cancel jog &amp; disconnect</button></div>

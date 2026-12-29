@@ -34,3 +34,38 @@ test('Offset grows the outside and rejects collapsed geometry', () => {
   assert.equal(Math.abs(area(offset(1)[0].points)), 144);
   assert.throws(() => offset(-6), /collapsed/);
 });
+
+import { spline, moveHandle, curve, dist, geometry } from '../desktop/ui/draw-geometry.mjs';
+test('unequal spline spans interpolate every anchor with aligned tangents and bounded handles',()=>{
+  const points=[point(1,1),point(1.1,1),point(50,60),point(90,3),point(95,4)];
+  for(const closed of [true,false]){
+    const ns=spline(points,closed);
+    const path=curve(ns,closed);
+    for(const [i,n] of ns.entries()){
+      assert.ok(path.points.some(p=>dist(p,points[i])<1e-8));
+      if(!closed && (i===0||i===ns.length-1))continue;
+      assert.ok(Math.abs((n.x-n.in.x)*(n.out.y-n.y)-(n.y-n.in.y)*(n.out.x-n.x))<1e-9);
+      assert.ok(dist(n,n.in)<=dist(n,ns[(i+ns.length-1)%ns.length])/3+1e-9);
+    }
+    assert.equal(path.closed,closed);
+  }
+  assert.throws(()=>spline([points[0],points[0]]));
+  assert.throws(()=>spline(points.slice(0,2),true));
+});
+test('handle drag preserves opposite reach, Shift mirrors and Alt isolates',()=>{
+ const node={x:2,y:2,in:point(1,2),out:point(3,2)};
+ moveHandle(node,'out',point(2,5),false,false);
+ assert.deepEqual(node.in,point(2,1));
+ moveHandle(node,'out',point(5,2),true,false);
+ assert.deepEqual(node.in,point(2,1));
+ moveHandle(node,'out',point(5,2),false,true);
+ assert.deepEqual(node.in,point(-1,2));
+});
+test('all bundled faces follow a spline and reject overflow',()=>{
+ const guide=curve(spline([point(1,1),point(30,8),point(70,1)]),false).points;
+ for(const font of ['inter','ibm-plex-mono','roboto-slab']){
+   const s={kind:'Text',text:'ABC',font,height:4,tracking:0,spacing:1,align:'Center',guide};
+   assert.ok(geometry(s).length>=3);
+   assert.throws(()=>geometry({...s,height:100}),/overflow/);
+ }
+});

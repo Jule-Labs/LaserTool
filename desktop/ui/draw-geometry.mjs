@@ -128,6 +128,40 @@ function flatten(a, b, ps, depth = 0) {
   flatten(x, y, ps, depth + 1);
   flatten(y, z, ps, depth + 1);
 }
+// Interpolate every click. Adjacent spans share the tangent bisector,
+// but use their own chord lengths so a long span cannot pull a short one away.
+export function spline(points, closed = false) {
+  check(points.length >= (closed ? 3 : 2), 'Add another point.');
+  const count = points.length;
+  return points.map((p, i) => {
+    const prev = i || closed ? points[(i + count - 1) % count] : null;
+    const next = i < count - 1 || closed ? points[(i + 1) % count] : null;
+    const before = prev && dist(prev,p), after = next && dist(p,next);
+    check((!prev || before > 1e-6) && (!next || after > 1e-6), 'Separate coincident anchors.');
+    const zero = point(0,0);
+    const incoming = prev ? mul(sub(p,prev),1/before) : zero;
+    const outgoing = next ? mul(sub(next,p),1/after) : zero;
+    const tangent = mul(add(incoming,outgoing),prev && next ? 1/6 : 1/3);
+    const node = point(p.x,p.y);
+    if (dist(tangent,zero) > 1e-9) {
+      if (prev) node.in = sub(p,mul(tangent,before));
+      if (next) node.out = add(p,mul(tangent,after));
+    }
+    return node;
+  });
+}
+
+// Keep the other handle's reach when rotating a smooth tangent.
+export function moveHandle(node, key, q, independent, symmetric) {
+  const opposite = key === 'in' ? 'out' : 'in';
+  const length = dist(node,q);
+  if (length < 1e-8) { delete node[key]; return; }
+  node[key] = point(q.x,q.y);
+  if (independent || !node[opposite]) return;
+  const reach = symmetric ? length : dist(node,node[opposite]);
+  node[opposite] = add(node,mul(sub(node,q),reach/length));
+}
+
 export function curve(nodes, closed) {
   const ps = [nodes[0]];
   for (let i = 1; i < nodes.length + (closed ? 1 : 0); i++) {

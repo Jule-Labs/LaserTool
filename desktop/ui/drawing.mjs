@@ -14,7 +14,7 @@ import {
   polar,
   geometry,
   curve,
-  splitCubic,
+  splitCubic, spline, moveHandle,
   rad,
 } from './draw-geometry.mjs';
 import { rail, tools, menu, panel, shapeDefaults, shapePanel } from './draw-panel.mjs';
@@ -22,7 +22,7 @@ import { worldPoint, scaleGroups, freshId } from './project.mjs';
 import { commands, traceFile } from './draw-actions.mjs';
 const $ = (id) => document.getElementById(id);
 const shapes = ['Line', 'Rectangle', 'Ellipse', 'Polygon', 'Star', 'Arc', 'Text', 'QR', 'Barcode'];
-const chain = ['Pen', 'Polyline', 'Arc'];
+const chain = ['Pen', 'Spline', 'Polyline', 'Arc'];
 const round = (n) => +n.toFixed(3);
 const safeGeom = (s) => {
   try {
@@ -140,9 +140,14 @@ export function drawing(api) {
   }
   function activate(name) {
     if (blocked()) return;
+    if (name === 'Text on path') {
+      cancel();
+      return commands(actions).find(([label]) => label === name)[1]();
+    }
     if (name === 'More') return showMenu();
     if (name === 'Trace') return $('drawImage').click();
     tool = name;
+    lastClick = null;
     cancel();
     $('artworkError').textContent = '';
     canvas.style.cursor =
@@ -263,7 +268,7 @@ export function drawing(api) {
   function snapPoint(p, e) {
     target = null;
     const first = draft.at(-1) || gesture?.a;
-    if (e.shiftKey && first && ['Polyline', 'Line', 'Pen', 'Polygon', 'Star', 'Measure'].includes(tool)) {
+    if (e.shiftKey && first && ['Polyline', 'Spline', 'Line', 'Pen', 'Polygon', 'Star', 'Measure'].includes(tool)) {
       return polar(first, dist(first, p), Math.round(angle(first, p) / snap.increment) * snap.increment);
     }
     if (!snap.enabled || e.ctrlKey || e.metaKey || ['Pan', 'Zoom', 'Freehand'].includes(tool)) return p;
@@ -345,6 +350,11 @@ export function drawing(api) {
       return finishShape(arcThrough(...draft));
     }
     check(draft.length >= 2, 'Add another point.');
+    if (tool === 'Spline') {
+      const shape = { kind: 'Path', nodes: spline(draft,closed), closed };
+      create(geometry(shape),shape);
+      return activate('Nodes');
+    }
     return finishShape({ kind: 'Path', nodes: draft, closed });
   }
   function nodeShape(g) {
@@ -497,6 +507,21 @@ export function drawing(api) {
           second = { kind: 'Path', closed: false, nodes: ns.slice(i) };
           s.nodes = ns.slice(0, i + 1);
         }
+      } else if (action === 'Handle coordinates') {
+        check(nodes.size === 1,'Select one anchor.');
+        const anchor = ns[i];
+        const keys = ['in','out'].filter(key=>anchor[key]);
+        check(keys.length,'Use Smooth or Curve segment to create handles first.');
+        const update = values => {
+          const next = copy(s);
+          for (const key of keys) next.nodes[i][key] = point(values[key+'X'],values[key+'Y']);
+          return next;
+        };
+        return panel('Handle coordinates',keys.flatMap(key=>[
+          [key+'X',anchor[key].x,key+' X (mm)'],
+          [key+'Y',anchor[key].y,key+' Y (mm)'],
+        ]), values=>nodeCommit(g,update(values)), values=>setGhost(geometry(update(values))),
+        'Absolute artwork coordinates. Each handle is independent.');
       } else if (action === 'Position') {
         const p = ns[i];
         return panel(
@@ -543,6 +568,7 @@ export function drawing(api) {
     menu(
       [
         'Position',
+        'Handle coordinates',
         'Smooth',
         'Symmetric',
         'Corner',
@@ -698,8 +724,7 @@ export function drawing(api) {
           n = s.nodes[g.index];
         if (g.handle === 'anchor') for (const i of nodes) s.nodes[i] = shiftNode(s.nodes[i], d);
         else {
-          n[g.handle] = q;
-          if (!e.altKey) n[g.handle === 'in' ? 'out' : 'in'] = sub(n, sub(q, n));
+          moveHandle(n,g.handle,q,e.altKey,e.shiftKey);
         }
         g.next = s;
         ghost = safeGeom(s);
@@ -735,7 +760,11 @@ export function drawing(api) {
         ghost = safeGeom(g.s);
       }
     }
-    if (draft.length) {
+    if (draft.length && tool === 'Spline') {
+      const close = draft.length >= 3 && dist(q,draft[0]) <= range();
+      const anchors = close || dist(q,draft.at(-1)) <= 1e-6 ? draft : [...draft,q];
+      ghost = anchors.length < 2 ? [] : safeGeom({kind:'Path',nodes:spline(anchors,close),closed:close});
+    } else if (draft.length) {
       const ns = gesture?.mode === 'chain' && tool === 'Pen' ? draft : [...draft, q];
       ghost =
         tool === 'Arc' && draft.length === 2
@@ -878,7 +907,11 @@ export function drawing(api) {
         dot(n, nodes.has(i) ? '#ffc16b' : '#b5f9d1', 4);
       });
     }
-    if (draft.length) anchors(draft);
+    if (draft.length) {
+      if (tool === 'Spline' && draft.length >= 2 && !ghost.length)
+        for (const p of safeGeom({kind:'Path',nodes:spline(draft),closed:false})) stroke(p.points,'#ffce83');
+      anchors(draft);
+    }
     if (tool === 'Nodes' && selection().length === 1 && selection()[0].items.length === 1)
       anchors((gesture?.next || nodeShape(selection()[0])).nodes);
     if (target) {
@@ -1027,6 +1060,7 @@ export function drawing(api) {
       else if (k === 'backspace' && draft.length)
         fn = () => {
           draft.pop();
+          lastClick = null;
           ghost = [];
           status();
           draw();

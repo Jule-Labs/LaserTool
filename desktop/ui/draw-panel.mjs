@@ -5,7 +5,7 @@ export const tools = {
   Nodes: [
     'N',
     'M4 17Q5 3 19 6M2 15h4v4H2zM17 4h4v4h-4z',
-    'Drag nodes · Double-click edge to insert · Shift selects',
+    'Drag handles · Alt separates · Shift mirrors · Double-click edge to insert',
   ],
   Pan: [
     'H',
@@ -22,6 +22,11 @@ export const tools = {
     'P',
     'M3 19L7 4l10 14 4-13M5 2h4v4H5zM15 16h4v4h-4z',
     'Click points · Enter finishes · Click first to close',
+  ],
+  Spline: [
+    'C',
+    'M3 17C7-10 15 34 21 6M2 16h3v3H2zM10 10h3v3h-3zM19 4h3v3h-3z',
+    'Click through points · Enter to edit handles · Click first to close · Backspace undoes a point',
   ],
   Pen: [
     'B',
@@ -43,6 +48,7 @@ export const tools = {
     'Drag center to tip · Edit points in Properties',
   ],
   Text: ['T', 'M4 7V4H20V7M12 4V20M8 20H16', 'Click a baseline or drag a text box'],
+  'Text on path': ['', 'M2 18Q12 6 22 18M6 9V4M3 4H9M16 9V4M13 4H19', 'Select text and a guide, or just a guide for new text'],
   QR: [
     'Q',
     'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4M14 21v-2M20 14h1',
@@ -218,7 +224,10 @@ export function panel(title, fields, apply, preview, description = '') {
     const l = document.createElement('label');
     l.textContent = label || labels[key] || key;
     const input = document.createElement(select ? 'select' : multi ? 'textarea' : 'input');
-    if (select) for (const option of select) input.add(new Option(option, option));
+    if (select) for (const option of select) {
+      const faces = {inter:'Inter', 'ibm-plex-mono':'IBM Plex Mono', 'roboto-slab':'Roboto Slab'};
+      input.add(new Option(key === 'font' ? faces[option] : option, option));
+    }
     else if (!multi) input.type = type === 'boolean' ? 'checkbox' : type === 'number' ? 'number' : 'text';
     if (type === 'boolean') {
       l.className = 'drawCheck';
@@ -286,6 +295,7 @@ export function shapePanel(s, commit, preview, local = (v) => v) {
       $('drawInfo').textContent =
         'Preview · ' +
         payload(shape) +
+        (shape.guide ? ' · Text follows a copy of the curve. The original guide is excluded from output.' : '') +
         (['QR', 'Barcode'].includes(s.kind) ? ' · Use a fill operation for solid bars or modules.' : '');
     return [shape, ps];
   }

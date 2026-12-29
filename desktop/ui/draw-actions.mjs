@@ -20,7 +20,7 @@ import {
   sub,
 } from './draw-geometry.mjs';
 import { freshId, rotateGroups } from './project.mjs';
-import { panel, shapePanel } from './draw-panel.mjs';
+import { panel, shapePanel, shapeDefaults } from './draw-panel.mjs';
 const $ = (id) => document.getElementById(id);
 const center = (b) => point((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
 const shifted = (g, p) => {
@@ -312,16 +312,20 @@ export function commands(api) {
   function textGuide() {
     const g = groups.find((g) => g.shape?.kind === 'Text'),
       guide = groups.find((v) => v !== g);
-    check(g && guide.items.length === 1, 'Select editable text and one guide contour.');
-    const s = { ...g.shape, guide: outlines(guide)[0].points };
+    check(n === (g ? 2 : 1) && guide?.items.length === 1 && guide.shape?.kind !== 'Text' &&
+      groups.every(editable), 'Select an unlocked curve, optionally with one editable text object.');
+    const points = outlines(guide)[0].points;
+    const s = { ...(g?.shape || shapeDefaults('Text',point(points[0].x,points[0].y))), guide: points };
     shapePanel(
       s,
-      (next, ps) =>
+      (next, ps) => {
         create(ps, next, 'Text on path', {
           guide,
-          remove: [g],
-          layer: layout().layers.find((l) => l.id === g.layerId),
-        }),
+          remove: g ? [g] : undefined,
+          layer: g ? layout().layers.find((l) => l.id === g.layerId) : active(),
+        });
+        activate('Select');
+      },
       (_, ps) => preview(ps),
     );
   }
@@ -485,7 +489,7 @@ export function commands(api) {
     ['Transform / skew / pivot', () => arrange('Transform'), some],
     ['Radial array', () => arrange('Radial array'), some],
     ['Array along guide', () => arrange('Along guide'), pair],
-    ['Text on path', textGuide, pair],
+    ['Text on path', textGuide, n === 1 ? '' : pair],
     ['Convert copy to paths', () => create(flat(), null, 'Outlines'), some],
     [
       'Offset / outline',

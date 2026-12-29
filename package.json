@@ -1,6 +1,6 @@
 {
   "name": "lasertool",
-  "version": "0.26.0-alpha.2",
+  "version": "0.26.0-alpha.3",
   "private": true,
   "description": "Offline laser artwork editor and toolpath simulator",
   "main": "desktop/main.cjs",
