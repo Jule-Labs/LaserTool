@@ -12,13 +12,15 @@ At review time the [public repository](https://github.com/Jule-Labs/LaserTool) h
 
 - [x] **LT-01 · Preserve the baseline.** Review tracked changes and new files for local machine details, credentials, vendor assets and licensing. Build from a clean copy including the generated drawing library. Commit the reviewed 0.26 source and this plan. Keep a single honest catch-up commit unless an earlier snapshot is independently reproducible. Record earlier milestones in a changelog.
 - [ ] **LT-02 · Make every build traceable.** Packaged builds record Git revision and dirty status in About and run evidence when built from a checkout. One reviewed commit per working increment. Run CI on each branch and push reviewed milestones. Tag only builds reproduced from a clean commit. Publish checksums, test evidence, known limitations and the tested hardware matrix. Do not tag earlier binaries retroactively.
-- [ ] **LT-03 · Prove recovery.** On a clean Mac and Windows runner, build the drawing bundle, run Go and JS tests, run virtual USB, camera and CAM smoke tests, open an older study and save/reopen version 9 and 10 studies. Verify the app against the recorded commit. Retain the current and previous qualified builds locally.
+- [ ] **LT-03 · Prove recovery.** The offline verification script records source and binary hashes, platform and workflow results. On a clean Mac and Windows runner, build the drawing bundle, run Go and JS tests, run virtual USB, camera and CAM smoke tests, open an older study and save/reopen version 9 and 10 studies. Verify the app against the recorded commit. Retain the current and previous qualified builds locally.
 
 ### Source milestones
 
 - 0.20–0.22 introduced experimental Windows GRBL inspection, jogging and continuous unpowered motion.
 - 0.23–0.25 added supervised engraving workflows, camera tools and buffered contour work.
 - 0.26 added [cooling and relief](docs/cooling-relief.md) and [kerf direction](docs/kerf.md).
+- 0.27 added [workshop review, measurement, tabs and workpiece registration](docs/workshop-review.md).
+- 0.28 alpha 1 adds [raster jobs and scan calibration](docs/raster.md), [LightBurn vector import](docs/lightburn-import.md) and named process variants.
 
 ## 2. Competitive review
 

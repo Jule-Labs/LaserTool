@@ -118,3 +118,7 @@ Abort attempts a GRBL soft reset during active motion, disconnects and never aut
 ### Cooling and relief CAM
 
 [Layers & repeats and Relief CAM](docs/cooling-relief.md) cover whole-layer runs, whole-program runs, timed cooling, beam-off air sweeps and editable depth-map slices. Scheduled jobs are supported by the GRBL file post and offline simulation. Direct USB engraving and DAT reject repeat schedules.
+
+### Offline release checks
+
+After installing dependencies and building the drawing library, run `node scripts/verify-offline.mjs` from the repository root in a desktop session. This builds the host backend and runs the Go and JavaScript suites plus isolated Electron workflows, including simulated USB and camera tests. Inspect `build/offline-evidence.json` for the checkout revision, dirty flag, backend and drawing hashes, platform and individual outcomes. A missing revision or a dirty tree cannot identify a reproducible commit. This command checks the source checkout. Packaged apps and real hardware need separate testing.
