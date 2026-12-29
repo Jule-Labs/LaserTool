@@ -21,12 +21,12 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
     let position=null,active=null;
     for(const s of segments){
       const a=screen(s.a),b=screen(s.b);const done=target>=s.end;const partial=!done&&target>s.start;
-      const visible=$('showPlanned').checked&&(!s.travel||$('showTravel').checked);
-      ctx.strokeStyle=s.sweep?'#55e4eb':s.travel?'#9eaaa1':timing.color(s);ctx.globalAlpha=done?(.8):.14;ctx.setLineDash(s.travel?[3,5]:[]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);if(visible)ctx.stroke();
+      const visible=$('showPlanned').checked&&(s.tab||!s.travel||$('showTravel').checked);
+      ctx.lineWidth=s.tab?3:1;ctx.strokeStyle=s.tab?'#ffcd61':s.sweep?'#55e4eb':s.travel?'#9eaaa1':timing.color(s);ctx.globalAlpha=done?(.8):.14;ctx.setLineDash(s.travel&&!s.tab?[3,5]:[]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);if(visible)ctx.stroke();
       if(partial){const t=(target-s.start)/(s.end-s.start),p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};ctx.globalAlpha=.95;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(p.x,p.y);if(visible)ctx.stroke();position=p;active=s;}
       else if(done){position=b;active=s;}
     }
-    ctx.globalAlpha=1;ctx.setLineDash([]);
+    ctx.lineWidth=1;ctx.globalAlpha=1;ctx.setLineDash([]);
     if(position&&$('showPlanned').checked){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(position.x,position.y,4,0,Math.PI*2);ctx.fill();}
     if($('showFrame').checked&&result.frame?.length){ctx.strokeStyle='#73c4eb';ctx.setLineDash([6,5]);ctx.beginPath();result.frame.forEach((p,i)=>{const q=screen(p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});ctx.stroke();ctx.setLineDash([]);}
     for(const p of result.originals||[]){
@@ -55,7 +55,7 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
       ctx.restore();
     }
     if(focus)drawDiagnostic(ctx,screen,focus);
-    $('previewPosition').textContent=`${Math.round(progress*100)}%${active?` · ${active.cooling?'Cooling '+Math.ceil(active.end-target)+' s'+(active.cooling.air?' · air on':''):active.sweep?'Air sweep':active.travel?'transfer':active.name+' · pass '+active.pass}${active.run?' · program '+active.run+' · layer run '+active.cycle:''}`:''}`;
+    $('previewPosition').textContent=`${Math.round(progress*100)}%${active?` · ${active.cooling?'Cooling '+Math.ceil(active.end-target)+' s'+(active.cooling.air?' · air on':''):active.tab?'Holding tab · beam off':active.sweep?'Air sweep':active.travel?'transfer':active.name+' · pass '+active.pass}${active.run?' · program '+active.run+' · layer run '+active.cycle:''}`:''}`;
   }
   function prepare(){
     segments=[];total=0;bounds={minX:0,minY:0,maxX:bed.width,maxY:bed.height};jobBounds={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};zoom=1;pan={x:0,y:0};
@@ -80,6 +80,8 @@ export function previewUI(getLayout, canBuild, setBusy, navigate,bed,getProfile)
       const next=await window.laserTool.study('preview',getLayout());if(token!==revision)return;
       clearFocus();result=next;prepare();renderCapabilities(result,getLayout(),getProfile(),navigate);const s=result.stats;
       $('previewSummary').textContent=`${s.layers} included layers · ${s.outlines} outlines · ${s.traversals} traversals. ${s.contours} contours. Line length ${s.lengthMm.toFixed(1)} mm; transfers ${s.travelMm.toFixed(1)} mm ${result.placement.mode==='relative'?'(from declared current position)':'(starting position unknown)'}. ${s.coolingSeconds?Number(s.coolingSeconds.toFixed(3))+" s cooling included. ":""}${s.sweepSeconds?s.sweepSeconds.toFixed(1)+" s air sweeps. ":""}Nominal estimate ${s.estimatedMinutes.toFixed(2)} min, excludes acceleration. ${result.rehearsalAllowed?'Rehearsal available.':'Resolve errors to animate; static review available.'}`;
+      const gaps=result.paths.filter(p=>p.tab).length;
+      if(gaps)$('previewSummary').textContent+=' '+gaps+' tab crossings · gold gaps · tabs retained on every pass.';
       $('previewDiagnostics').replaceChildren(...result.diagnostics.map(d=>{const li=document.createElement('li');li.className=d.level;li.dataset.code=d.code;li.textContent=d.message;diagnosticActions(li,d);return li;}));
       $('showPreview').disabled=false;$('exportPlan').disabled=false;$('exportGcode').disabled=!result.rehearsalAllowed;$('loadLab').disabled=!result.rehearsalAllowed;$('loadFrame').disabled=!result.rehearsalAllowed;$('playPreview').disabled=!result.rehearsalAllowed;$('previewProgress').value=1000;
       $('previewIdentity').textContent=`Snapshot ${result.id.slice(0,16)} · Hardware disabled · Animation speed is illustrative. Estimate excludes acceleration and controller limits. Dashed gray lines are transfers. ${result.placement.mode==='relative'?'Initial travel starts at the declared head position.':'Initial travel is unknown in bed-coordinate mode.'}`;

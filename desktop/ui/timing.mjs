@@ -9,7 +9,7 @@ export function timeline(paths) {
       const distance=Math.hypot(b.x-a.x,b.y-a.y);
       const feed=travel?p.travelFeed||3000:p.operation.speed||3000;
       const duration=60*distance/feed;
-      segments.push({...common,id:index+'.'+key,a,b,sweep:p.sweep,start:total,end:total+duration,
+      segments.push({...common,id:index+'.'+key,a,b,tab:p.tab,sweep:p.sweep,start:total,end:total+duration,
         color:p.color,travel,powered:!travel&&p.powered,feed});
       if(travel)transfer+=distance;
       if(p.sweep)sweepSeconds+=duration;

@@ -13,11 +13,15 @@ export function cutOptions(op) {
     throw new Error('Invalid travel direction.');
   if ((reverseCut || kerfSide) && op.kind !== 'cut')
     throw new Error('Kerf side and travel direction require a cut layer.');
-  return {...(kerfSide ? {kerfSide} : {}), ...(reverseCut ? {reverseCut} : {})};
+  const tabs=op.tabs;
+  if (tabs!==undefined && (op.kind!=='cut'||!Number.isInteger(tabs?.count)||tabs.count<1||tabs.count>64||
+      !Number.isFinite(tabs.width)||tabs.width<.05||tabs.width>50))
+    throw new Error('Use 1–64 tabs and a beam-off length of 0.05–50 mm on a cut layer.');
+  return {...(tabs?{tabs:{count:tabs.count,width:tabs.width}}:{}),...(kerfSide ? {kerfSide} : {}), ...(reverseCut ? {reverseCut} : {})};
 }
 
 export function setCut(op,side,width,reverseTravel) {
-  if (op.kind !== 'cut') {width=0;reverseTravel=false;}
+  if (op.kind !== 'cut') {width=0;reverseTravel=false;delete op.tabs;}
   if (!Object.hasOwn(sides,side) || !Number.isFinite(width) || width<0 || width>5)
     throw new Error('Enter a full kerf width from 0 to 5 mm.');
   delete op.kerfSide;
@@ -30,7 +34,8 @@ export function setCut(op,side,width,reverseTravel) {
 export function cutSummary(op) {
   if (op.kind!=='cut') return '';
   return (op.kerf ? ' · '+Math.abs(op.kerf)+' mm kerf · '+sides[sideOf(op)] : '') +
-    (op.reverseCut ? ' · Travel reversed' : '');
+    (op.reverseCut ? ' · Travel reversed' : '')+
+    (op.tabs?' · '+op.tabs.count+' tabs × '+op.tabs.width+' mm':'');
 }
 
 export function cutHint(side,width) {

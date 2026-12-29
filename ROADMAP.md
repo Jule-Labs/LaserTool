@@ -49,7 +49,7 @@ Version numbers are proposals, not release dates. Each milestone should be indep
 - [x] **LT-24 · Side and travel.** [Per-layer kerf](docs/kerf.md) supports automatic nesting, its inverse, punch and die. Reversing travel preserves compensation. A 30 mm square with 0.20 mm kerf produced 30.200 and 29.800 mm beam spans in Mac preview and exported GRBL. Physical validation remains open.
 - [x] **LT-25 · [Editable splines](docs/curves.md).** Click through multiple points, preview the next span, close or finish, then adjust Bézier handles independently or as a smooth pair. Reopen the study and confirm the anchors, handles and generated geometry survive.
 - [ ] **LT-26 · Typography.** Alpha 3 adds Text on path beside Text, direct creation from a guide and tests for moving and editing curved lettering. Next implement an optional live guide link, robust detachment, explicit replacement of unavailable fonts and a character coverage preview. Test changed guides, mirrored text, overflow and reopening on another OS.
-- [ ] **LT-27 · Cut preparation.** Start with holding tabs and visible release order. Then add lead placement, pierce and overcut with clearance checks against neighbouring parts. Compare compensated output, transfer moves and retained bridges before posting.
+- [ ] **LT-27 · Cut preparation.** Automatic holding tabs landed in alpha 1. Add visible release order. Then add lead placement, pierce and overcut with clearance checks against neighbouring parts. Compare compensated output, transfer moves and retained bridges before posting.
 
 ### CamCraft collaboration
 
@@ -74,7 +74,7 @@ Keep the sender, controller interrogation and live camera in LaserTool. CamCraft
 ### 0.28 · Make cooling useful at the machine
 
 - [ ] **LT-08 · Scheduled execution.** Start with beam-off waits between otherwise eligible score runs. Test pause during a wait, cancellation before the next run and revalidation after interruption. Extend to air commands and sweeps only on individually qualified profiles. Keep unsupported combinations export-only.
-- [ ] **LT-09 · Sheet cutting.** Add tabs, start-point selection and leads with a clear final-release pass. Warn if an outer profile releases a part before subsequent work. Compare inner-first, short-travel and spatially separated ordering. Never delete repeated exposure without explicit review.
+- [ ] **LT-09 · Sheet cutting.** Alpha 1 retains automatic tabs on every pass of compensated outer profiles. Add manual placement, explicit release order, start-point selection and leads. Warn if an outer profile releases a part before subsequent work. Compare inner-first, short-travel and spatially separated ordering. Never delete repeated exposure without explicit review.
 - [x] **LT-10 · Revisit map.** Color paths by elapsed time since the last nearby exposure. Let users compare two plans by shortest revisit time, transfers and total duration. Label this a timing model. It cannot infer metal temperature or whether a particular laser can cut a given sheet.
 
 **Exit test** — The 30 mm square fixture uses three layer runs, two program runs, ten seconds between layer runs and five seconds between program runs. Expect six work cycles, four sweeps, five waits and no trailing cooldown. At the fixture's virtual sweep feed the four sweeps take 48 seconds in addition to 45 seconds waiting. Verify zero requested power through all cooling motion and compare every boundary in the plan, file and virtual trace. Require separate machine evidence before enabling a new live operation.

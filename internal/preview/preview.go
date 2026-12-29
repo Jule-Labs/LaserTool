@@ -18,6 +18,7 @@ import (
 const MaxBytes = 24 * 1024 * 1024
 
 type Operation struct {
+	Tabs          *Tabs    `json:"tabs,omitempty"`
 	AirAssist     bool     `json:"airAssist"`
 	Order         string   `json:"order"`
 	OutlineSpeed  *float64 `json:"outlineSpeed"`
@@ -110,6 +111,8 @@ type Diagnostic struct {
 	Message string            `json:"message"`
 }
 type Path struct {
+	Tab           bool `json:"tab,omitempty"`
+	hole          bool
 	Sweep         bool `json:"sweep,omitempty"`
 	connector     bool
 	ProgramRun    int             `json:"programRun,omitempty"`
@@ -203,6 +206,9 @@ func validate(p Project, doc *artwork.Document) error {
 			return fmt.Errorf("invalid layer repeat")
 		}
 		op := l.Operation
+		if op.Tabs != nil && (op.Kind != "cut" || !op.Tabs.valid()) {
+			return fmt.Errorf("invalid cut tabs")
+		}
 		if op.Order != "" && op.Order != "fill-first" && op.Order != "outline-first" {
 			return fmt.Errorf("invalid stage order")
 		}
@@ -775,7 +781,7 @@ func Build(req Request) (Result, error) {
 				source = p.c.Sources[0]
 			}
 			for pass := 1; pass <= l.Operation.Passes; pass++ {
-				path := Path{Closed: p.c.Closed, Kind: "line", Powered: l.Operation.Power != nil && *l.Operation.Power > 0, LayerID: l.ID, GroupID: p.g.ID, Name: p.g.Name, Color: l.Color, SourceIndex: source, SourceIndices: p.c.Sources, Pass: pass, Operation: l.Operation, Points: p.c.Points}
+				path := Path{hole: p.c.Depth%2 == 1, Closed: p.c.Closed, Kind: "line", Powered: l.Operation.Power != nil && *l.Operation.Power > 0, LayerID: l.ID, GroupID: p.g.ID, Name: p.g.Name, Color: l.Color, SourceIndex: source, SourceIndices: p.c.Sources, Pass: pass, Operation: l.Operation, Points: p.c.Points}
 				if e := emit(path); e != nil {
 					return Result{}, e
 				}
@@ -856,6 +862,11 @@ func Build(req Request) (Result, error) {
 	}
 	if err := r.expand(req.Layout); err != nil {
 		return Result{}, err
+	}
+	if r.RehearsalAllowed {
+		if err := r.applyTabs(); err != nil {
+			return Result{}, err
+		}
 	}
 	r.review(req, doc)
 	return r, nil

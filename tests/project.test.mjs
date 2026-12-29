@@ -65,3 +65,16 @@ test('cut side survives studies, including signed legacy widths and mode changes
  for(const bad of [{kerfSide:'left',kerf:.1},{kerfSide:'inside',kerf:-1},{reverseCut:'false'}])
   assert.throws(()=>validateProject({...p,layers:[{...p.layers[0],operation:{...op,...bad}},p.layers[1]]},doc));
 });
+
+test('tab settings are cut-only and cleared when switching to engraving',()=>{
+ const p=project(),op=p.layers[0].operation;
+ op.kind='cut';
+ op.tabs={count:3,width:.5};
+ assert.deepEqual(validateProject(p,doc).layers[0].operation.tabs,op.tabs);
+ for(const bad of [{count:2.5,width:1},{count:1,width:0},{count:1,width:NaN},null]){
+   op.tabs=bad;assert.throws(()=>validateProject(p,doc));
+ }
+ op.tabs={count:2,width:1};op.kind='score';
+ assert.throws(()=>validateProject(p,doc));
+ setCut(op,'auto',0,false);assert.equal(op.tabs,undefined);
+});

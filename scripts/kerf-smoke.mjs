@@ -77,5 +77,25 @@ try{
  await bounds('29.800 × 29.800');
  await p.evaluate(()=>document.getElementById('openStudy').click());
  await p.waitForFunction(()=>document.querySelector('#operationSummary').textContent.includes('Outside'));
+ await p.click('#layersTab');
+ await p.click('[data-open-dialog="operationDialog"]');
+ await p.click('#operationCutFields summary');
+ await p.fill('#tabCount','4');
+ await p.fill('#tabWidth','1.25');
+ await p.click('#confirmOperation');
+ await app.evaluate(({dialog},f)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:f})},dir+'/tabs.ltstudy');
+ await p.evaluate(()=>document.getElementById('saveStudy').click());
+ await p.waitForFunction(()=>document.querySelector('.project').textContent.includes('tabs.ltstudy'));
+ const tabStudy=JSON.parse(readFileSync(dir+'/tabs.ltstudy'));
+ assert.equal(tabStudy.version,11);
+ assert.deepEqual(tabStudy.layout.layers[0].operation.tabs,{count:4,width:1.25});
+ await p.click('#previewTab');
+ await p.click('#buildPreview');
+ await p.waitForFunction(()=>document.querySelector('#previewSummary').textContent.includes('4 tab crossings'));
+ await app.evaluate(({dialog},f)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:f})},dir+'/tabs.nc');
+ await p.click('#exportGcode');
+ await p.waitForFunction(()=>document.querySelector('#previewSummary').textContent.includes('tabs.nc'));
+ const tabs=readFileSync(dir+'/tabs.nc','utf8');
+ assert.equal(tabs.match(/M5 S0\nG1 X-?(?:1.25 Y0|0 Y-?1.25) F1200\nM4 S100/g)?.length,4);
  assert.deepEqual(errors,[]);
 } finally { await app.evaluate(({app})=>app.exit(0)).catch(()=>{}); }

@@ -10,6 +10,7 @@ export function extent(lines) {
   return {left,right,top,bottom,count,width:right-left,height:top-bottom};
 }
 function checkSchedule(layout){
+ if(layout.layers.some(l=>l.include&&l.operation?.tabs))throw Error('Holding tabs require GRBL file export. DAT cannot represent tab gaps.')
  if(layout.repeat?.count>1||layout.layers.some(l=>l.include&&l.repeat?.count>1))throw Error('DAT cannot express workshop repeats and cooling. Use GRBL export or remove repeats.')
 }
 export function plan(doc,layout) {
