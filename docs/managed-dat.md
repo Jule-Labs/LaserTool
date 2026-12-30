@@ -122,3 +122,18 @@ Run `python3 scripts/lec-replay/strategies.py "$firmware"` with the same environ
 - At a threshold of 500 bits the initial jump kept the ordinary delay. Subsequent 499- and 500-bit jumps used the ordinary delay, 501 used the variable delay. Diagonal displacements (300,400) and (400,400) used ordinary and variable respectively.
 - Frequency alone left setup and motion unchanged. Width alone set the motion flag without providing a table. Together they added 516 setup bytes. At 250 and 500 Hz the rate words were 3 and 6. Widths 40 and 80 gave 256 quarter-wave samples matching truncated sine at radii 20 and 40. The emulator supplies the imported sine function with host math. These examples do not establish FPGA output.
 - Mode 1 with NumPasses 7 repeated the motion block seven times. Modes 2–4 embedded independent setup and motion per pass, including the selected delays and fourth speed. The combined test uses angled fill first, four profiles and wobble plus variable delay on the first pass only. The earlier fill-only count test kept the mode at zero.
+
+### Local WinLase Practice circle comparison
+
+A separate local check decoded six stand-alone polygon exports with native fill included. It rebuilt their strokes with the managed writer at the assumed model scale, preserving fill order, speeds, jump and mark delays, variable jump, wobble and pass settings. Power and marking enables were zero in every rebuilt file. Neither originals nor reconstructed files are distributed. The comparison excluded the LaserTool bounds header. All six native fill lists had zero maximum coordinate difference. The emulator checked packed coordinates and order using the original hatch triples truncated to integer bits.
+
+| Case | Fill strokes | Prepared moves | Setup bytes | Motion bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Parallel | 20 | 141 | 56 | 2268 |
+| Crosshatch | 40 | 181 | 56 | 2908 |
+| Bidirectional | 20 | 141 | 56 | 2268 |
+| Angled crosshatch, fill first | 38 | 177 | 56 | 2844 |
+| Same with variable jump and wobble | 38 | 177 | 572 | 2844 |
+| Same with four-pass Cut & Clean | 38 | 708 | 8 | 12060 |
+
+Each pass included 101 outline moves. This checks preservation of existing hatch strokes. Reproducing WinLase clipping and spacing from an outline alone remains separate work.
