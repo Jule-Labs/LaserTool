@@ -35,7 +35,11 @@ export function objectEvidence(record){
   if(kind==='LECDrill')return drill(record.properties)??{kind:'unknown-points'};
   if(kind==='LECBarcode'){
     const code=scalar(record.properties,'CodeType');
-    const symbology=({8:'Code 39',16:'Data Matrix',17:'QR Code'})[code];
-    return {kind:'barcode',code,symbology};
+    const preferences=scalar(record.properties,'Preferences');
+    // Practice reuses 16 even for several linear symbols. Only report an
+    // observed match for the two distinctive preference words.
+    const symbology=({8:'Code 39',10:'Code 93',11:'Code 128',12:'Interleaved 2 of 5',17:'QR Code'})[code];
+    const sampleMatch=code===16?({66577:'Data Matrix',12289:'PDF417'})[preferences]:undefined;
+    return {kind:'barcode',code,preferences,symbology,sampleMatch};
   }
 }

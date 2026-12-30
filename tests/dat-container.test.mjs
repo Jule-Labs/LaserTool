@@ -185,11 +185,34 @@ test('point evidence counts sites only and rejects malformed point patterns',()=
   }
 });
 
-test('barcode evidence is specific to the three observed CodeType values',()=>{
-  for(const [code,expected] of [[8,'Code 39'],[16,'Data Matrix'],[17,'QR Code'],[19,undefined]]){
+test('barcode evidence avoids treating shared CodeType 16 as a unique identifier',()=>{
+  for(const [code,expected] of [[8,'Code 39'],[10,'Code 93'],[11,'Code 128'],[12,'Interleaved 2 of 5'],[16,undefined],[17,'QR Code'],[19,undefined]]){
     const bytes=writeContainer(fromRecords([['LECJob',[]],['LECBarcode',[['CodeType',Buffer.of(code,0,0,0)]]]]));
     const lab=inspector();
     assert.equal(lab.load('a','barcode.dat',bytes).records[1].evidence.symbology,expected);
     assert.equal(lab.run({mode:'rows',index:1})[0].a.value,String(code));
+  }
+});
+
+import {spawnSync} from 'node:child_process';
+test('coverage audit separates exact copies from geometry and continues after an invalid input',()=>{
+  const run=spawnSync(process.execPath,['scripts/dat-coverage.mjs','README.md','tests/fixtures/miyachi-offline.dat'],{encoding:'utf8'});
+  assert.equal(run.status,1);
+  const report=JSON.parse(run.stdout);
+  assert.equal(report.files,2);
+  assert.equal(report.exactCopies,1);
+  assert.equal(report.editableOutlines,1);
+  assert.equal(report.instructions['0 Jump_Abs'],33);
+  assert.equal(report.issues[0].input,1);
+  assert.ok(!run.stdout.includes('miyachi-offline'));
+});
+
+test('shared barcode identifiers report preference matches only as clues',()=>{
+  for(const [pref,expected] of [[1,undefined],[66577,'Data Matrix'],[12289,'PDF417']]){
+    const p=Buffer.alloc(4);p.writeInt32LE(pref);
+    const bytes=writeContainer(fromRecords([['LECJob',[]],['LECBarcode',[['CodeType',Buffer.of(16,0,0,0)],['Preferences',p]]]]));
+    const evidence=inspector().load('a','barcode.dat',bytes).records[1].evidence;
+    assert.equal(evidence.symbology,undefined);
+    assert.equal(evidence.sampleMatch,expected);
   }
 });

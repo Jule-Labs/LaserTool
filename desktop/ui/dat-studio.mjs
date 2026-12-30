@@ -328,7 +328,9 @@ function recordEvidence(){
     const line=document.createElement('div');
     target.append(line);
     if(v.kind==='barcode'){
-      line.textContent=side+' · '+(v.symbology??'Barcode')+' · CodeType '+(v.code??'unknown')+' · Stored geometry only. Payload and scan quality unverified.';
+      const label=v.symbology??(v.sampleMatch?v.sampleMatch+' sample match':'Ambiguous barcode');
+      line.textContent=side+' · '+label+' · CodeType '+(v.code??'unknown')+' · Preferences '+(v.preferences??'unknown')+
+        ' · Stored geometry only. Payload and scan quality unverified.';
     }else if(v.kind==='points'){
       const [x,y,u,w]=v.rawBounds;
       const canvas=document.createElement('canvas');
