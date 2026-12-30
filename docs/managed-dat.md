@@ -112,4 +112,13 @@ Run `python3 scripts/lec-replay/pens.py "$firmware"`. Each synthetic profile has
 
 ## Full offline regression
 
-Run `python3 scripts/lec-replay/suite.py "$firmware"` to check all five groups. The runner generates the six disabled outline fixtures in a temporary directory, removes them afterwards, and keeps profile, curve, fill and pen inputs in anonymous pipes. A failed group stops the run. The firmware and fixture hashes remain pinned. No vendor firmware ships with LaserTool.
+Run `python3 scripts/lec-replay/suite.py "$firmware"` to check all six groups. The runner generates the six disabled outline fixtures in a temporary directory, removes them afterwards, and keeps profile, curve, fill, pen and strategy inputs in anonymous pipes. A failed group stops the run. The firmware and fixture hashes remain pinned. No vendor firmware ships with LaserTool.
+
+## Hatch, jump, wobble and pass preparation
+
+Run `python3 scripts/lec-replay/strategies.py "$firmware"` with the same environment. The 16 pinned zero-power fixtures use managed DAT and synthetic strokes. The existing guest-only flag changes still apply. The test stops at prepared commands. Physical timing, movement, calibration and controller compatibility remain unverified.
+
+- WinLase Practice circle exports at 500-bit spacing had 20 parallel strokes, 20 alternating strokes or 40 crosshatch strokes. A fill-first crosshatch with slopes 30° and −60°, shortening 25 and gap tolerance 10 had 38 strokes. Positive shortening was stored directly in FillLineGrowth. The four-pass and wobble variants kept the same native hatch bytes. The replay verifies supplied stroke coordinates and order, including fill first. It does not generate hatches from style metadata.
+- At a threshold of 500 bits the initial jump kept the ordinary delay. Subsequent 499- and 500-bit jumps used the ordinary delay, 501 used the variable delay. Diagonal displacements (300,400) and (400,400) used ordinary and variable respectively.
+- Frequency alone left setup and motion unchanged. Width alone set the motion flag without providing a table. Together they added 516 setup bytes. At 250 and 500 Hz the rate words were 3 and 6. Widths 40 and 80 gave 256 quarter-wave samples matching truncated sine at radii 20 and 40. The emulator supplies the imported sine function with host math. These examples do not establish FPGA output.
+- Mode 1 with NumPasses 7 repeated the motion block seven times. Modes 2–4 embedded independent setup and motion per pass, including the selected delays and fourth speed. The combined test uses angled fill first, four profiles and wobble plus variable delay on the first pass only. The earlier fill-only count test kept the mode at zero.

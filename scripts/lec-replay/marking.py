@@ -42,7 +42,8 @@ def check(cond, msg):
 
 
 def run(
-    data, ext, cal, expected, control=False, *, observe=None, power_map=0, timing=50, fill_moves=None, fill_first=False
+    data, ext, cal, expected, control=False, *, observe=None, power_map=0, timing=50, fill_moves=None, fill_first=False,
+    prefixes=(0,), repeats=1
 ):
     m = Uc(UC_ARCH_ARM, UC_MODE_ARM)
     m.mem_map(B, 0x100000, UC_PROT_READ | UC_PROT_EXEC)
@@ -126,7 +127,7 @@ def run(
         (0x41348, 0x42BB0),
         (0x3C500, 0x3D430),
         (0x432E0, 0x43438),
-        (0x43498, 0x435F0),
+        (0x43498, 0x436AC),
         (0x436D8, 0x43880),
         (0xB9E0, 0xBC00),
         (0x43A18, 0x43C58),
@@ -162,6 +163,7 @@ def run(
             0x822D4,
             0x82280,
             0x822D0,
+            0x822A4,  # crunchlib sin for wobble tables
         ]
     ):
         out(B + v, B + 0x79000 + i * 4)
@@ -304,6 +306,8 @@ def run(
             w(R, int(dbl(x, y) == dbl(z, t)))
         elif a == 0x79044:
             give(dbl(x, y) + dbl(z, t))
+        elif a == 0x7904C:
+            give(math.sin(dbl(x, y)))
         elif a == 0x79048:
             give(math.sqrt(dbl(x, y)))
         elif a == 0x79008:
@@ -432,7 +436,7 @@ def run(
         ]
         if fill_moves is not None:
             moves = fill_moves + moves if fill_first else moves + fill_moves
-        check(moves == emitted[index - 1], "emitted path mismatch")
+        check(moves * len(prefixes) == emitted[index - 1], "emitted path mismatch")
         if observe is None:
             check(
                 struct.unpack("<f", m.mem_read(obj + 0x864, 4))[0] == 0, "nonzero power"
@@ -442,14 +446,19 @@ def run(
             check(0 < word(buf + 4) <= allocations[word(buf)], "buffer capacity")
         # Inspect actual signed coordinates and command kinds after packing.
         stream = m.mem_read(word(buf), word(buf + 4))
-        check(len(stream) == 12 + 16 * len(moves), "command length")
-        packed = [
-            struct.unpack_from("<Hhh", stream, 4 + 16 * i) for i in range(len(moves))
-        ]
-        check(
-            packed == [(0xB000 + op, x, y) for op, x, y in moves],
-            "packed path mismatch",
-        )
+        # Cut & Clean embeds profile setup before each pass. Identical
+        # repeats copy the prepared blocks without revisiting geometry.
+        offset = 0
+        for prefix in list(prefixes) * repeats:
+            offset += prefix
+            check(offset + 4 + 16 * len(moves) <= len(stream), "short pass")
+            packed = [
+                struct.unpack_from("<Hhh", stream, offset + 4 + 16 * i)
+                for i in range(len(moves))
+            ]
+            check(packed == [(0xB000 + op, x, y) for op, x, y in moves], "packed path mismatch")
+            offset += 4 + 16 * len(moves)
+        check(len(stream) == offset + 8, "command length")
         if observe is not None:
             setup = word(obj + 0xD60)
             observe(
