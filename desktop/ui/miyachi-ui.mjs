@@ -1,4 +1,4 @@
-import {choices,fillKeys,profileLabels,slotLabel,displayRange,lensHint,parallelHatch} from './winlase-profile.mjs';
+import {profileNotes,choices,fillKeys,profileLabels,slotLabel,displayRange,lensHint,parallelHatch} from './winlase-profile.mjs';
 import {study} from './galvo-study.mjs';
 import {fields,settings,exchangePen} from './miyachi-fields.mjs';
 import {trajectory} from './miyachi-plan.mjs';
@@ -59,13 +59,18 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
     for(const [i,opt] of [...$('miSlot').options].entries())opt.textContent=slotLabel(mode,i);
     $('miHatch').hidden=section!=='Fill'||!['fill','fill-line'].includes(target.operation?.kind);
     $('miExchange').hidden=section!=='Profiles'||slot==='0'||mode>=2;
-    if(section==='Profiles'){
-      $('miHelp').textContent=(mode>=2&&mode<=4?(Number(slot)>=mode?'Stored outside this cycle. ':'One cycle uses '+mode+' profiles in order. '):'')+'Offline DAT metadata. Pass selection on hardware is unverified. Preview traces each path once. Power units follow the supplied % configuration.';
-    }else if(section==='Fill'){
-      const kind=target.operation?.kind;
-      const fill=kind==='fill-line'?'Fill + line':kind==='fill'?'Fill':'No workshop fill';
-      $('miHelp').textContent=fill+' · Choose Fill or Fill + line in layer operations. Only copied parallel spacing, slope and order affect Workshop toolpaths. Line growth is signed metadata.';
-    }
+    const updateHelp=()=>{
+      if(section==='Profiles'){
+        const outside=mode>=2&&mode<=4&&Number(slot)>=mode;
+        const cycle=outside?'Stored outside this cycle. ':mode>=2&&mode<=4?'One cycle uses '+mode+' profiles in order. ':'';
+        $('miHelp').textContent=cycle+profileNotes(target.miyachi,slot)+' Offline preview traces each path once without wobble. Power assumes a percent driver.';
+      }else if(section==='Fill'){
+        const style=target.miyachi?.['Object.MarkFillStyle'];
+        const note=['Parallel strokes run in one direction.','Crosshatch uses both slopes.','Bidirectional strokes alternate direction.'][style]??'';
+        $('miHelp').textContent=note+' Style settings alone do not generate strokes. Only parallel spacing, slope and order can be copied to a Workshop fill.';
+      }
+    };
+    updateHelp();
     const list=$('miFields');list.replaceChildren();
     const profileKeys=[...Object.keys(profileLabels).filter(key=>key in fields.Profiles),
       ...Object.keys(fields.Profiles).filter(key=>!(key in profileLabels))];
@@ -90,6 +95,9 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
         input.add(new Option(labels[0],'false'));input.add(new Option(labels[1],'true'));
       }else if(type==='utf16le'){input.maxLength=2048;input.placeholder='Unset'}
       else {input.type='number';input.step=type.startsWith('float')?'any':'1';input.placeholder='Unset'}
+      if(key==='MarkFillSlope1'||key==='MarkFillSlope2'){
+        input.min=-90;input.max=90;input.title='WinLase Practice accepts whole degrees from −90 to 90';
+      }
       if(key==='NumPasses'){
         input.readOnly=mode!==1;
         if(mode===1){input.min=1;input.max=32767}
@@ -97,7 +105,8 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
       }
       input.value=key==='NumPasses'&&(mode===0||mode>=2&&mode<=4)?1:current??'';
       const hint=document.createElement('small');
-      const updateHint=()=>{hint.textContent=lensHint(key,target.miyachi?.[name],data?.fieldUnits?data.scale:null)};
+      const updateHint=()=>{hint.textContent=input.type==='number'&&(input.validity.rangeOverflow||input.validity.rangeUnderflow)?
+        'Range '+input.min+' to '+input.max:lensHint(key,target.miyachi?.[name],data?.fieldUnits?data.scale:null)};
       updateHint();
       input.oninput=()=>{
         const v=input.value;target.miyachi??={};
@@ -108,7 +117,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
           if(v==='1'&&!(target.miyachi['Object.NumPasses']>0))target.miyachi['Object.NumPasses']=1;
           $('miSlot').value='0';showFields();
         }
-        dirty=true;updateHint();
+        dirty=true;updateHint();if(key!=='MarkPassMode')updateHelp();
         try{settings(target.miyachi,global);report('Changes pending · Apply to keep them in this study.')}
         catch(err){report(err.message,true)}
       };

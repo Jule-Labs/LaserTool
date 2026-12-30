@@ -283,3 +283,13 @@ test('both inspection reports measure actual hatch directions independent of sty
  b.writeFloatLE(4,12);assert.equal(hatchStats(b),undefined);
  b.writeFloatLE(3,12);b.writeFloatLE(NaN,4);assert.equal(hatchStats(b),undefined);
 });
+
+import {profileNotes} from '../desktop/ui/winlase-profile.mjs';
+test('profile advice keeps jump and wobble values scoped to the selected slot',()=>{
+ const v={'Profiles.WobbleFrequency.0':250,'Profiles.WobbleAmplitude.1':40,
+   'Profiles.VariJumpLength.1':500,'Profiles.VariJumpDelay.1':37};
+ assert.match(profileNotes(v),/Frequency alone/);
+ assert.match(profileNotes(v,1),/without a waveform.*over 500 bits use 37 µs/);
+ assert.equal(profileNotes(v,2),'');
+ assert.equal(lensHint('WobbleAmplitude',40,500),'0.0800 mm');
+});

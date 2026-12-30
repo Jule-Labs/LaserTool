@@ -18,7 +18,7 @@ export const profileLabels={
   MarkPassMode:'Mode',NumPasses:'Passes',
   MarkFillStyle:'Style',MarkFillFirst:'Mark order',MarkFillSpacing:'Fill spacing (bits)',
   MarkFillSlope1:'Slope (°)',MarkFillSlope2:'Second slope (°)',
-  FillLineGrowth:'Line growth (bits)',FillGapTolerance:'Gap tolerance (bits)',
+  FillLineGrowth:'Shorten each line by (bits)',FillGapTolerance:'Gap tolerance (bits)',
   MarkFillPath:'Fill path',MarkFillNumPasses:'Fill passes',SpacingGrowth:'Spacing growth (bits)'
 };
 export function slotLabel(mode,i){
@@ -33,7 +33,7 @@ export function displayRange(bounds,scale,divisor=100){
 export function lensHint(key,value,k){
   if(!(k>0)||!Number.isFinite(k)||!Number.isFinite(value))return '';
   if(['MarkSpeed','JumpSpeed'].includes(key))return (1000*value/k).toFixed(3)+' mm/s';
-  if(['MarkFillSpacing','FillGapTolerance','VariJumpLength','FillLineGrowth'].includes(key))
+  if(['MarkFillSpacing','FillGapTolerance','VariJumpLength','FillLineGrowth','WobbleAmplitude'].includes(key))
     return (value/k).toFixed(4)+' mm';
   return '';
 }
@@ -51,4 +51,20 @@ export function parallelHatch(layer,scale){
   const first=values['Object.MarkFillFirst'];
   return {...op,interval,scanAngle,order:op.kind==='fill-line'&&first!==undefined?
     (first?'fill-first':'outline-first'):op.order};
+}
+
+// Advisory only. Keep partial studies and unknown driver values editable.
+export function profileNotes(values={},slot=0){
+  const read=key=>values['Profiles.'+key+'.'+slot]??0;
+  const width=read('WobbleAmplitude'),hz=read('WobbleFrequency');
+  const length=read('VariJumpLength'),delay=read('VariJumpDelay');
+  const notes=[];
+  if(width<0||hz<0)notes.push('Check negative wobble settings.');
+  else if(width>0&&!hz)notes.push('Width alone sets the wobble flag without a waveform. Enter a frequency or clear the width.');
+  else if(hz>0&&!width)notes.push('Frequency alone has no effect. Set a wobble width to use it.');
+  else if(width>0)notes.push('Wobble '+width+' bits at '+hz+' Hz.');
+  if(length<0||delay<0)notes.push('Check negative jump settings.');
+  else if(length>0)notes.push('After entry, jumps over '+length+' bits use '+delay+' µs. Shorter or equal jumps use the standard delay.');
+  else if(delay>0)notes.push('A zero jump threshold disables variable delay.');
+  return notes.join(' ');
 }
