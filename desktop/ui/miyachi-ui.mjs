@@ -195,7 +195,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
       $('miRange').textContent=data.rangeWarning?'Raw coordinates exceed signed 16-bit range at this scale. The displayed geometry cannot be assumed to match controller motion.':'';
       const {width,height,count}=data.bounds;
       if(data.original)$('miExplain').textContent+=' Amber shows original paths under green output. Removed '+(data.original.reduce((n,l)=>n+l.length,0)-count)+' samples.';
-      $('miInfo').textContent=width.toFixed(2)+' × '+height.toFixed(2)+' mm · '+data.lines.length+' paths · '+count.toLocaleString()+' points · DAT read-back verified';
+      $('miInfo').textContent=width.toFixed(2)+' × '+height.toFixed(2)+' mm · '+data.lines.length+(data.lines.length===1?' path · ':' paths · ')+count.toLocaleString()+' points · DAT read-back verified';
     }catch(err){
       if(!save){$('miRetry').hidden=false;$('miInfo').textContent='Preview unavailable';data=track=null}
       report(err.message,true)

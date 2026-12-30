@@ -34,6 +34,11 @@ export function readContainer(data) {
       check(text(raw) === 'LECJob' && n > 0 && cursor < end);
       if (i(table) === cursor + 8 && data.subarray(cursor, cursor + 8).every(v => !v)) cursor += 8;
     }
+    // Some managed F00D job tables reserve a single unused entry.
+    const reservedEntry = magic === 0xf00d && a === 0 && text(raw) === 'LanmarkControls.LECJob' &&
+      n > 0 && cursor + 8 <= end && i(table) === cursor + 8 &&
+      data.subarray(cursor,cursor+8).every(v=>v===0);
+    if (reservedEntry) cursor += 8;
     const first = cursor;
     const properties = [];
     for (let j = 0; j < n; j++) {
@@ -59,7 +64,7 @@ export function readContainer(data) {
     }
     if (job && end - cursor === first && data.subarray(cursor, end).every(v => !v)) cursor = end;
     check(cursor === end);
-    records.push({ type: text(raw), raw, start, size, properties });
+    records.push({ type: text(raw), raw, start, size, properties, ...(reservedEntry ? {reservedEntry:true} : {}) });
   }
   check(cursor === data.length, 'Trailing DAT data');
   return { magic, records };
@@ -79,6 +84,10 @@ export function writeContainer({ magic, records }) {
     budget = 65536;
   for (const rec of records) {
     check(rec.properties.length <= 4096 && (budget -= rec.properties.length) >= 0);
+    if (rec.reservedEntry) {
+      check(magic === 0xf00d && rec === records[0] && rec.type === 'LanmarkControls.LECJob' && rec.properties.length > 0);
+      size += 8;
+    }
     size += 214;
     for (const p of rec.properties) {
       check(Buffer.isBuffer(p.bytes));
@@ -108,7 +117,7 @@ export function writeContainer({ magic, records }) {
     name(start, type, 200, raw);
     u(start + 200, properties.length);
     i(start + 202, table);
-    cursor = table + properties.length * 8;
+    cursor = table + properties.length * 8 + (records[a].reservedEntry ? 8 : 0);
     properties.forEach(({ key, group, slot, word, names, bytes }, j) => {
       i(table + j * 8, cursor);
       i(table + j * 8 + 4, word ?? 0);

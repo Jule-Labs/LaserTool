@@ -126,7 +126,8 @@ export function decodeDAT(data, { scale = 1000, fieldUnits = false, nativeFill =
       }
       if (i && !group && (key === 'NativeOutlineList' || (nativeFill && key === 'NativeFillList'))) {
         requireOK(len / 12 <= 300000, 'Too many vector points');
-        const result = vectorPaths(decodeVectors(bytes, record.type.split('.').at(-1) === 'LECVector'), scale, fieldUnits);
+        const result = vectorPaths(decodeVectors(bytes, record.type.split('.').at(-1) === 'LECVector'), scale, fieldUnits,
+          record.type.split('.').at(-1) === 'LECFont');
         requireOK(
           (points += result.lines.reduce((n, l) => n + l.length, 0)) <= 250000,
           'Too many expanded points',

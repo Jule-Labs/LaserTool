@@ -121,3 +121,18 @@ test('circle evidence separates vertex fit and chord error and excludes partial 
  assert.equal(report([...ring,...ring]),undefined);
  assert.equal(report(ring.map(([op,x,y])=>[op,x,y*1.1])),undefined);
 });
+
+test('namespaced F00D job preserves only the observed reserved directory slot',()=>{
+  const model=fromRecords([['LanmarkControls.LECJob',[['PortNum',Buffer.alloc(4)]]]]);
+  model.records[0].reservedEntry=true;
+  const bytes=writeContainer(model);
+  assert.equal(bytes.readUInt32LE(222),238);
+  const lab=inspector();
+  lab.load('a','reserved.dat',bytes);
+  assert.deepEqual(lab.run({mode:'copy'}),bytes);
+  for(const off of [16,222,230,237]){
+    const bad=Buffer.from(bytes);
+    bad[off]^=1;
+    assert.throws(()=>readContainer(bad));
+  }
+});

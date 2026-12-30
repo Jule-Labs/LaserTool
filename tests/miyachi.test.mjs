@@ -183,3 +183,32 @@ test('avoid undefined firmware speed arithmetic while preserving imports',()=>{
   assert.throws(()=>encodeDAT(doc,l,null,null,{managed}),/positive or unset/);
  }
 });
+
+import {fromRecords} from '../desktop/dat-container.mjs';
+import {inspector as datInspector} from '../desktop/dat-lab.mjs';
+test('font guide records are excluded from geometry, with optional native hatching',()=>{
+ const triples=rows=>{
+  const b=Buffer.alloc(12*rows.length);
+  rows.flat().forEach((v,i)=>b.writeFloatLE(v,i*4));
+  return b;
+ };
+ const model=fromRecords([
+   ['LanmarkControls.LECJob',[['PortNum',Buffer.alloc(4)]]],
+   ['LanmarkControls.MarkerLib.NET.LECFont',[
+     ['StringValue',Buffer.from('Example','utf16le')],['MarkOutline',Buffer.of(1)],
+     ['NativeOutlineList',triples([[39,0,0],[35,0,6000],[33,0,0],[37,0,-2000],[13,0,0],
+       [0,0,0],[4,2000,0],[6,0,1000],[14,0,0],[36,3000,6000],[34,3000,0],[38,3000,-2000],[40,0,0]])],
+     ['NativeFillList',triples([[13,0,0],[0,200,100],[3,500,100],[14,0,0]])]
+   ]]
+ ]);
+ model.records[0].reservedEntry=true;
+ const b=writeContainer(model),lab=datInspector();
+ assert.equal(lab.load('a','glyph.dat',b).a.markingFlags,true);
+ assert.equal(lab.run({mode:'rows',index:1})[0].a.value,'"Example"');
+ assert.deepEqual(lab.run({mode:'detail',index:1,prop:2}).span,{width:2000,height:1000});
+ assert.equal(decodeDAT(b).objects[0].lines.length,1);
+ assert.equal(decodeDAT(b,{nativeFill:true}).objects[0].lines.length,2);
+ assert.equal(decodeDAT(b).bounds.height,1);
+ model.records[1].type='LECVector';
+ assert.throws(()=>decodeDAT(writeContainer(model)));
+});

@@ -8,6 +8,15 @@ const hash = (b) => createHash('sha256').update(b).digest('hex');
 const vector = (p) => ['NativeOutlineList', 'NativeFillList'].includes(p.key) && p.bytes.length % 12 === 0;
 const extra = {
   ObjectName: 'utf16le',
+  NumSides: 'int32',
+  StartAngle: 'int32',
+  EndAngle: 'int32',
+  CornerRadiusRWU: 'float32',
+  SegmentCount: 'int32',
+  FontName: 'utf16le',
+  TrueType: 'bool',
+  FontHeight: 'int32',
+  StringValue: 'utf16le',
   UsePens: 'bool',
   InternalEnable: 'bool',
   ExternalEnable: 'bool',
@@ -120,7 +129,9 @@ export function compare(a, b) {
     });
   }
   const summary = (f) =>
-    f && { name: f.name, size: f.size, sha: f.sha, magic: f.model.magic.toString(16).toUpperCase() };
+    f && { name: f.name, size: f.size, sha: f.sha, magic: f.model.magic.toString(16).toUpperCase(),
+      markingFlags: f.model.records.slice(1).some(r => r.properties.some(p =>
+        !p.group && ['MarkOutline','MarkFill'].includes(p.key) && p.bytes.length===1 && p.bytes[0]===1)) };
   return { summary: { a: summary(a), b: summary(b), records }, rows };
 }
 // Limit work to the selected outline. Measure only explicit linear paths or
@@ -133,6 +144,7 @@ function outlineSpan(p, record) {
   let i = prefix[0]?.bounds ? 48 : 0;
   let left = Infinity, bottom = Infinity, right = -Infinity, top = -Infinity;
   let jump, marked = false, ended = false;
+  const font = record.type.split('.').at(-1) === 'LECFont';
   let points=[], nativePair;
   function include(x, y) {
     left = Math.min(left, x);
@@ -143,7 +155,7 @@ function outlineSpan(p, record) {
   for (; i < b.length; i += 12) {
     const op = b.readFloatLE(i), x = b.readFloatLE(i + 4), y = b.readFloatLE(i + 8);
     if (!Number.isFinite(x + y)) return;
-    if (op === 9) continue;
+    if (op === 9 || (font && (op===13 || op===14 || (Number.isInteger(op) && op>=33 && op<=40)))) continue;
     if (ended) return;
     if (op === 8) ended = true;
     else if (op === 0) {

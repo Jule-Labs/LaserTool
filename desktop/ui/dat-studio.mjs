@@ -341,6 +341,7 @@ async function openFile(side) {
       ' bytes · SHA-256 ' +
       f.sha.slice(0, 16) +
       '…';
+    if (f.markingFlags) line.textContent += ' · Marking flags present. Exact copies retain them.';
     line.title = f.sha;
     $('datFiles').append(line);
   }

@@ -86,7 +86,7 @@ function checked(value, fieldUnits) {
 
 // Build a line-only preview. Explicit pen settings, timing and signal changes
 // are counted, never interpreted as geometry or forwarded as machine commands.
-export function vectorPaths(vectors, scale = 1000, fieldUnits = false) {
+export function vectorPaths(vectors, scale = 1000, fieldUnits = false, font = false) {
   checkScale(scale);
   const lines = [];
   let line,
@@ -111,7 +111,8 @@ export function vectorPaths(vectors, scale = 1000, fieldUnits = false) {
     check(Number.isInteger(op) && Number.isFinite(x) && Number.isFinite(y), 'Invalid vector triple');
     if (bounds || (op >= 1000 && op <= 1003)) continue; // object bounds
     check(!ended || op === 9, 'Unexpected data after End_List');
-    if (controls.has(op)) {
+    // LECFont stores baseline, ascender and descender guides with its glyphs.
+    if (controls.has(op) || (font && op >= 33 && op <= 38)) {
       ignored++;
       continue;
     }
