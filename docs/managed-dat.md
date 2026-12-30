@@ -137,3 +137,5 @@ A separate local check decoded six stand-alone polygon exports with native fill 
 | Same with four-pass Cut & Clean | 38 | 708 | 8 | 12060 |
 
 Each pass included 101 outline moves. This checks preservation of existing hatch strokes. Reproducing WinLase clipping and spacing from an outline alone remains separate work.
+
+The fill group also tests the generator on a synthetic 2,000-bit square with 25-bit edge clearance. Six additional inputs cover both orderings for each of the three styles. Independent expected endpoints are checked against the guest's emitted moves and final signed coordinate words.

@@ -149,18 +149,18 @@ These work items can proceed offline alongside the reference-job work above. Kee
 | 19.7 | Relief | Slice depth maps into ordered passes, vary hatch angle and evaluate exposure. Require measured removal data for depth predictions. |
 | 19.8 | Independent validation | Preserve original circle and second job, compare geometry, scale, orientation and driver evidence. Physical validation requires an attended separate review. |
 
-Open firmware questions include circular interpolation, variable jumps, transforms, correction order, delay support, ignored properties and configuration backup. Record evidence and firmware version for each conclusion.
+Open firmware questions include circular interpolation, transforms, correction order, delay support, ignored properties and configuration backup. Record evidence and firmware version for each conclusion.
 
 ### LT-19 progress on main
 
 | Item | Delivered offline | Still open |
 | --- | --- | --- |
-| 19.1 | [Five replay groups](docs/managed-dat.md#full-offline-regression) covering 94 synthetic cases on 2.2.30.4. Omitted Pen 0 jump thresholds agree across writers. | Independent loader builds and vendor reference jobs. |
+| 19.1 | [Six replay groups](docs/managed-dat.md#full-offline-regression) covering 116 synthetic cases on 2.2.30.4. Omitted Pen 0 jump thresholds agree across writers. | Independent loader builds and controller-created jobs. |
 | 19.2 | [Tolerance fitting and source overlay](docs/dat-workshop.md#optional-stroke-fitting), retained sharp corners and independent stroke timing. | Adaptive sampling at source for general curves, corner-specific delay evidence and native arc behaviour. |
-| 19.3 | [Native combined fills](docs/dat-workshop.md#combined-workshop-fills) match flattened commands in both orders. Pen swaps, contour offsets and circular spirals are available. | Native pen switching did not change prepared motion in 32 controls. Pass counts did not expand the buffers. Verify execution semantics before relying on either. Island scheduling remains open. |
+| 19.3 | [Native combined fills](docs/dat-workshop.md#combined-workshop-fills) match flattened commands in both orders. Generated parallel, alternating and crossed hatches, jump thresholds, wobble tables and per-pass setup now have emulator checks. | Native pen switching did not change prepared motion in 32 controls. Repeat mode and Cut & Clean expand the prepared motion. Verify physical execution separately. Island scheduling remains open. |
 | 19.4 | [Session comparison](docs/dat-workshop.md#session-evidence) labels controller responses, lens metadata, XML and assumptions. | Persistent measured calibration, driver provenance and machine orientation. |
 | 19.5 | [Time and coverage views](docs/dat-workshop.md#motion-studies) use explicit independent assumptions. | Calibrated exposure, scanner dynamics and optical measurements. |
-| 19.6 | [Batch artwork and fixture JSON](docs/drawing.md#marking-batch) support serials, fixed dates, CSV, text, QR, Code 128 and Data Matrix. | Fixture registration on the machine, independent barcode verification and PLC integration. |
+| 19.6 | [Batch artwork and fixture JSON](docs/drawing.md#marking-batch) support serials, fixed dates, CSV, text, QR, Code 128 and Data Matrix. | Fixture registration, native barcode serialization, independent scan verification and PLC integration. |
 | 19.7 | [Rotating and interlaced relief](docs/cooling-relief.md#scan-order) clips passes to masks. Existing measured recipes remain limited to their original patterns. | New calibration data and recipe support for additional scan orders. |
 | 19.8 | [Circle measurements](docs/dat-workshop.md#circle-reference) and paired reports include raw fit data. | Original circle, known dimensions, second independent job and attended physical validation. |
 

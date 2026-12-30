@@ -37,3 +37,33 @@ for row in rows:
     check(len(stream)==156, "expected nine commands")
     check(streams.setdefault(first,stream)==stream, "unexpected change to packed moves")
 print("PASS")
+
+# Independent expectations for generated native fill in a 2,000-bit square.
+ARTWORK = r"""
+import {encodeDAT} from './desktop/miyachi.mjs';
+import {newProject} from './desktop/ui/project.mjs';
+const doc={paths:[{layer:'Square',closed:true,points:[{x:0,y:0},{x:2,y:0},{x:2,y:2},{x:0,y:2}]}]};
+const layout=newProject(doc,{groups:[{dx:0,dy:0,items:[{index:0,dx:0,dy:0}]}]});
+for(const style of [0,1,2])for(const first of [false,true]){
+ layout.layers[0].miyachi={'Object.MarkFillStyle':style,'Object.MarkFillSpacing':500,
+   'Object.FillLineGrowth':25,'Object.MarkFillFirst':first};
+ const data=encodeDAT(doc,layout,null,null,{managed:true,nativeFill:true,generateHatch:true});
+ console.log(JSON.stringify([style,first,data.toString('base64')]));
+}
+"""
+generated = subprocess.check_output(['node','--input-type=module'],input=ARTWORK.encode())
+check(hashlib.sha256(generated).hexdigest() ==
+      '3f4d8bd4b17a772f70ff78f57be969310e4c9b765ad83755a031dd0d2f519a32',
+      'unexpected generated hatch inputs')
+for row in generated.splitlines():
+    style, first, payload = json.loads(row)
+    expected = []
+    for i, y in enumerate((999, 499, -1, -501)):
+        start = 975 if style == 2 and i % 2 else -975
+        expected.extend([(0, start, y), (3, -start, y)])
+    if style == 1:
+        for x in (-999, -499, 1, 501):
+            expected.extend([(0, x, -975), (3, x, 975)])
+    run(base64.b64decode(payload, validate=True), 'dat', 590, 0,
+        fill_moves=expected, fill_first=first)
+    print('generated hatch', style, 'first', first, 'PASS')
