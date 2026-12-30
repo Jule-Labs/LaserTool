@@ -1,3 +1,4 @@
+import {hatchStats} from './dat-hatch.mjs';
 import {circleEvidence} from './dat-circle.mjs';
 import { createHash } from 'node:crypto';
 import { readContainer, writeContainer } from './dat-container.mjs';
@@ -210,14 +211,18 @@ export function inspector() {
       if (!a) throw Error('Open a DAT first');
       if (mode === 'rows' && Number.isInteger(index)) return diff.rows[index];
       if (mode === 'report') {
-        const rawOutlines=[];
+        const rawOutlines=[], rawHatches=[];
         for(const [side,file] of [['a',a],['b',b]])if(file)
           for(const [index,record] of file.model.records.entries())
             for(const [prop,p] of record.properties.entries()){
+              if(!p.group && p.key==='NativeFillList'){
+                const hatch=hatchStats(p.bytes,record.type);
+                if(hatch)rawHatches.push({side,index,prop,...hatch});
+              }
               const span=outlineSpan(p,record);
               if(span)rawOutlines.push({side,index,prop,...span});
             }
-        return JSON.stringify({ ...diff.summary, properties:diff.rows, rawOutlines }, null, 2);
+        return JSON.stringify({ ...diff.summary, properties:diff.rows, rawOutlines, rawHatches }, null, 2);
       }
       if (mode === 'extension') {
         // The CE loader chooses scaling by extension, independent of the magic.

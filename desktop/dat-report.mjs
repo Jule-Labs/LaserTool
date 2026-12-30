@@ -1,3 +1,4 @@
+import {hatchStats} from './dat-hatch.mjs';
 // Structural evidence only. Never instantiate vendor classes, run jobs or repair input.
 import {createHash} from 'node:crypto';
 import {decodeDAT} from './miyachi.mjs';
@@ -39,6 +40,10 @@ export function inspectDAT(data,name){
        if(['NativeOutlineList','NativeFillList'].includes(item.key)&&len%12===0){
          verify((points-=len/12)>=0,'Vector inspection limit reached');
          item.vectors=vectorStats(data,b,len);
+         if(!item.group && item.key==='NativeFillList'){
+           const hatch=hatchStats(data.subarray(b,b+len),record.type);
+           if(hatch)item.vectors.hatch=hatch;
+         }
        }
        if(item.key==='AffineTransformArray'&&len%8===0&&len<=128)
          item.doubles=Array.from({length:len/8},(_,k)=>data.readDoubleLE(b+k*8));

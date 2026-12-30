@@ -264,3 +264,22 @@ test('WinLase mode and profile slots round-trip through both disabled writers',(
   }
  }
 });
+
+import {hatchStats} from '../desktop/dat-hatch.mjs';
+test('both inspection reports measure actual hatch directions independent of style metadata',()=>{
+ const l=project(),id=l.layers[0].id;
+ const paths=[[[0,0],[2,0]],[[2,1],[0,1]],[[0,2],[0,4]],[[0,0],[2,2]]]
+   .map((pairs,i)=>({kind:i===3?'line':'fill',layerId:id,powered:true,points:pairs.map(([x,y])=>({x,y}))}));
+ const data=encodeDAT(doc,l,{paths,rehearsalAllowed:true},null,{managed:true,nativeFill:true});
+ const prop=inspectDAT(data,'test.dat').records[1].properties.find(p=>p.key==='NativeFillList');
+ const lab=datInspector();lab.load('a','test.dat',data);
+ const [entry]=JSON.parse(lab.run({mode:'report'})).rawHatches;
+ const expected={strokes:3,rawMarkLength:6000,rawBetweenStrokeTravel:2000,adjacentReversals:1,directionCount:3,
+   directions:[0,180,90].map(degrees=>({degrees,strokes:1}))};
+ assert.deepEqual(prop.vectors.hatch,expected);
+ assert.deepEqual(entry,{side:'a',index:1,prop:2,...expected});
+ const b=Buffer.from(data.subarray(prop.offset+48,prop.offset+prop.size));
+ for(const invalid of [b.subarray(1),Buffer.alloc(24)])assert.equal(hatchStats(invalid),undefined);
+ b.writeFloatLE(4,12);assert.equal(hatchStats(b),undefined);
+ b.writeFloatLE(3,12);b.writeFloatLE(NaN,4);assert.equal(hatchStats(b),undefined);
+});
