@@ -197,3 +197,5 @@ dialog.datStudio {
   .lensPair {grid-template-columns:1fr}
   .lensPair canvas {width:min(100%,32vh)}
 }
+#datEvidence > div {display:flex;align-items:center;gap:12px;margin:6px 0;font-size:13px}
+#datEvidence canvas {position:static;width:160px;height:84px;min-height:0;background:#0b1413;border-radius:6px;flex-shrink:0}

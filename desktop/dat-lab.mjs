@@ -1,3 +1,4 @@
+import {objectEvidence} from './dat-objects.mjs';
 import {inspectionType} from './dat-types.mjs';
 import {hatchStats} from './dat-hatch.mjs';
 import {circleEvidence} from './dat-circle.mjs';
@@ -120,6 +121,7 @@ export function compare(a, b) {
     rows.push(items);
     records.push({
       type: left?.type,
+      evidence:objectEvidence(left), otherEvidence:objectEvidence(right),
       other: right?.type,
       count: items.length,
       raw: items.filter(item=>item.a?.raw || item.b?.raw).length,

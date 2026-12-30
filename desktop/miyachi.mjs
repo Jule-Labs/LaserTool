@@ -132,6 +132,8 @@ export function decodeDAT(data, { scale = 1000, fieldUnits = false, nativeFill =
         continue;
       }
       if (i && !group && (key === 'NativeOutlineList' || (nativeFill && key === 'NativeFillList'))) {
+        if(record.type.split('.').at(-1)==='LECDrill')
+          throw Error('Point patterns require DAT inspector. Open the point record there to inspect its sites and pulse count.');
         requireOK(len / 12 <= 300000, 'Too many vector points');
         const result = vectorPaths(decodeVectors(bytes, record.type.split('.').at(-1) === 'LECVector'), scale, fieldUnits,
           record.type.split('.').at(-1) === 'LECFont');

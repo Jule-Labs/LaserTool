@@ -158,3 +158,38 @@ test('inspection coverage includes raw fields and resolves types per file and gr
   assert.equal(rows[2].a.value,'7');
   assert.deepEqual(lab.run({mode:'copy'}),a);
 });
+
+test('point evidence counts sites only and rejects malformed point patterns',()=>{
+  const number=n=>{const b=Buffer.alloc(4);b.writeInt32LE(n);return b};
+  const sites=[[-50,25],[0,25],[50,25],[50,-25],[0,-25]];
+  const triples=[[22,-50,25],[22,-50,25],...sites.flatMap(([x,y])=>[[22,x,y],[20,0,0],[2,1300,0],[21,0,0]])];
+  const b=Buffer.alloc(triples.length*12);
+  triples.flat().forEach((v,i)=>b.writeFloatLE(v,4*i));
+  const read=()=>{
+    const bytes=writeContainer(fromRecords([['LECJob',[]],['LECDrill',[
+      ['NumRows',number(2)],['NumColumns',number(3)],['DotPulseCount',number(7)],
+      ['NumPoints',number(5)],['NativeOutlineList',b]
+    ]]]));
+    const lab=inspector();
+    const result=lab.load('a','points.dat',bytes).records[1].evidence;
+    assert.deepEqual(lab.run({mode:'copy'}),bytes);
+    return result;
+  };
+  const result=read();
+  assert.equal(result.count,5);
+  assert.equal(result.pulses,7);
+  assert.deepEqual(result.sites,sites.map(([x,y])=>({x,y,delay:1300})));
+  for(const [offset,v] of [[4,0],[36,21],[52,NaN],[64,9],[76,Infinity]]){
+    const old=b.readFloatLE(offset);
+    b.writeFloatLE(v,offset);assert.equal(read().kind,'unknown-points');b.writeFloatLE(old,offset);
+  }
+});
+
+test('barcode evidence is specific to the three observed CodeType values',()=>{
+  for(const [code,expected] of [[8,'Code 39'],[16,'Data Matrix'],[17,'QR Code'],[19,undefined]]){
+    const bytes=writeContainer(fromRecords([['LECJob',[]],['LECBarcode',[['CodeType',Buffer.of(code,0,0,0)]]]]));
+    const lab=inspector();
+    assert.equal(lab.load('a','barcode.dat',bytes).records[1].evidence.symbology,expected);
+    assert.equal(lab.run({mode:'rows',index:1})[0].a.value,String(code));
+  }
+});

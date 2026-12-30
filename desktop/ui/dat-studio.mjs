@@ -216,6 +216,7 @@ const lab = dialog(
 <div class="studioTools"><button id="datA" class="primary">Open DAT or JOB…</button><button id="datB" disabled>Compare with…</button><button id="datCopy" disabled>Save exact copy of A…</button><button id="datJson" disabled>Save report…</button></div>
 <div id="datFiles">Inspect local files without changing your study. Unknown properties remain intact in an exact copy.</div>
 <div class="studioTools" id="datFilters" hidden><select id="datRecords" aria-label="Object record"></select><input id="datFind" type="search" aria-label="Filter properties" placeholder="Find property or group"><label><input type="checkbox" id="diffOnly"> Differences</label><label><input type="checkbox" id="datRaw"> Raw only</label></div>
+<div id="datEvidence"></div>
 <div id="datRows" hidden><table><thead><tr><th>Property</th><th>A</th><th>B</th><th>Change</th></tr></thead><tbody id="datBody"></tbody></table></div>
 <div id="datPayload" hidden><div class="studioTools"><strong id="datKey"></strong><button id="datPrev">Previous</button><button id="datNext">Next</button></div><div class="studioTools" id="datMeasure" hidden><span id="datSpan"></span>
 <label>Known width (mm) <input type="number" step="any" min="0" id="datWidth"></label>
@@ -319,7 +320,37 @@ async function details(delta) {
   $('datPrev').disabled = start === 0;
   $('datNext').disabled = start + 64 >= v.total;
 }
+function recordEvidence(){
+  const target=$('datEvidence'),record=summary.records[Number($('datRecords').value)];
+  target.replaceChildren();
+  for(const [side,v] of [['A',record?.evidence],['B',record?.otherEvidence]]){
+    if(!v)continue;
+    const line=document.createElement('div');
+    target.append(line);
+    if(v.kind==='barcode'){
+      line.textContent=side+' · '+(v.symbology??'Barcode')+' · CodeType '+(v.code??'unknown')+' · Stored geometry only. Payload and scan quality unverified.';
+    }else if(v.kind==='points'){
+      const [x,y,u,w]=v.rawBounds;
+      const canvas=document.createElement('canvas');
+      canvas.width=160;canvas.height=84;
+      canvas.setAttribute('aria-label',side+' point order, first site highlighted');
+      const ctx=canvas.getContext('2d');
+      const scale=Math.min(124/(u-x||1),56/(w-y||1));
+      for(const [i,p] of v.sites.entries()){
+        const a=80+(p.x-(x+u)/2)*scale,b=42-(p.y-(y+w)/2)*scale;
+        ctx.fillStyle=i?'#b9d8db':'#ffb16d';
+        ctx.beginPath();ctx.arc(a,b,3,0,Math.PI*2);ctx.fill();
+        if(v.count<=12){ctx.fillStyle='#fff';ctx.fillText(String(i+1),a+4,b-2)}
+      }
+      const text=document.createElement('span');
+      text.textContent=side+' · '+v.count+' points in '+v.columns+' × '+v.rows+' grid · '+v.pulses+' pulses per point · Raw delay '+[...new Set(v.rawDelayRange)].join('–')+
+        (v.count>v.sites.length?' · First '+v.sites.length+' shown':'')+' · Inspection only';
+      line.append(canvas,text);
+    }else line.textContent=side+' · Unrecognized point sequence. Inspect the raw instructions.';
+  }
+}
 async function loadRecord() {
+  recordEvidence();
   rows = await inspect('rows', { index: Number($('datRecords').value) });
   render();
 }
