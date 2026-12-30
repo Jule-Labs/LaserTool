@@ -238,8 +238,10 @@ test('WinLase mode and profile slots round-trip through both disabled writers',(
  for(const managed of [true,false]){
   const l=project();
   for(const mode of [0,1,2,3,4]){
-   const values={'Object.MarkPassMode':mode,'Object.NumPasses':mode===1?6:Math.max(1,mode),
-    'Profiles.MarkSpeed.0':150,'Profiles.MarkSpeed.1':250,'Profiles.MarkSpeed.2':350,'Profiles.MarkSpeed.3':450,
+   const values={'Object.MarkPassMode':mode,'Object.NumPasses':mode===1?7:1,
+    'Profiles.MarkSpeed.0':151,'Profiles.MarkSpeed.1':mode===2?162:152,'Profiles.MarkSpeed.2':153,'Profiles.MarkSpeed.3':154,
+    'Profiles.PolyDelay.1':31,'Profiles.LaserPower.1':12,'Profiles.LaserOn.1':121,
+    'Profiles.T1Frequency.1':6,'Profiles.T2PulseWidth.1':80,'Profiles.WobbleFrequency.1':2,'Profiles.PowerReset.1':true,
     'Object.MarkFillStyle':0,'Object.MarkFillFirst':false,'Object.MarkFillSpacing':75};
    l.layers[0].miyachi=values;
    const data=encodeDAT(doc,l,null,null,{managed});
@@ -247,6 +249,14 @@ test('WinLase mode and profile slots round-trip through both disabled writers',(
    for(const [key,value] of Object.entries(values))assert.equal(read[key],value);
    for(const key of ['InternalEnable','ExternalEnable','MarkOutline','MarkFill'])
      assert.equal(readContainer(data).records[1].properties.find(p=>p.key===key).bytes[0],0);
+  }
+  for(const mode of [2,3,4]){
+   const old={'Object.MarkPassMode':mode,'Object.NumPasses':mode};
+   l.layers[0].miyachi=old;
+   const obj=decodeDAT(encodeDAT(doc,l,null,null,{managed})).objects[0].values;
+   assert.equal(obj['Object.NumPasses'],1);
+   assert.equal(obj['Object.MarkPassMode'],mode);
+   assert.equal(old['Object.NumPasses'],mode);
   }
   for(const count of [0,32768]){
    l.layers[0].miyachi={'Object.MarkPassMode':1,'Object.NumPasses':count};

@@ -42,8 +42,12 @@ export function encodeDAT(doc, layout, compiled, field, options = {}) {
   }
   const encode = lines => encodeVectors(lines, scale, fieldUnits, 'lec1', options.connected === true);
   for (const o of objects) {
+    const mode = o.values['Object.MarkPassMode'];
+    // Practice writes one cycle for Cut & Clean. Correct older studies
+    // where the editor duplicated the Cut & Clean mode into NumPasses.
+    if ([2, 3, 4].includes(mode)) o.values = {...o.values, 'Object.NumPasses': 1};
     const count = o.values['Object.NumPasses'];
-    if (o.values['Object.MarkPassMode'] === 1)
+    if (mode === 1)
       requireOK(Number.isInteger(count) && count >= 1 && count <= 32767, o.name + ' · Enter 1–32,767 passes for Mark multiple times.');
     for (const speed of ['MarkSpeed','JumpSpeed']) {
       const value = o.values['Profiles.' + speed + '.0'];

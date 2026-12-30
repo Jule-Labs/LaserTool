@@ -26,7 +26,7 @@ try{
  await p.selectOption('[data-field="Object.MarkPassMode"]','1');
  await p.fill('[data-field="Object.NumPasses"]','6');
  await p.selectOption('[data-field="Object.MarkPassMode"]','3');
- assert.equal(await p.inputValue('[data-field="Object.NumPasses"]'),'3');
+ assert.equal(await p.inputValue('[data-field="Object.NumPasses"]'),'1');
  assert.ok(await p.locator('[data-field="Object.NumPasses"]').evaluate(el=>el.readOnly));
  assert.match(await p.innerText('#miSlot'),/Pass 3/);
  await p.selectOption('#miSection','Fill');

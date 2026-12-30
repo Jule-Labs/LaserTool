@@ -60,7 +60,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
     $('miHatch').hidden=section!=='Fill'||!['fill','fill-line'].includes(target.operation?.kind);
     $('miExchange').hidden=section!=='Profiles'||slot==='0'||mode>=2;
     if(section==='Profiles'){
-      $('miHelp').textContent=(mode>=2&&mode<=4&&Number(slot)>=mode?'This slot is outside the chosen pass count. ':'')+'Offline DAT metadata. Pass selection on hardware is unverified. Preview traces each path once. Power units follow the supplied % configuration.';
+      $('miHelp').textContent=(mode>=2&&mode<=4?(Number(slot)>=mode?'Stored outside this cycle. ':'One cycle uses '+mode+' profiles in order. '):'')+'Offline DAT metadata. Pass selection on hardware is unverified. Preview traces each path once. Power units follow the supplied % configuration.';
     }else if(section==='Fill'){
       const kind=target.operation?.kind;
       const fill=kind==='fill-line'?'Fill + line':kind==='fill'?'Fill':'No workshop fill';
@@ -93,9 +93,9 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
       if(key==='NumPasses'){
         input.readOnly=mode!==1;
         if(mode===1){input.min=1;input.max=32767}
-        input.title='Editable in Mark multiple times mode';
+        input.title=mode>=2&&mode<=4?'One cycle using '+mode+' profiles':'Editable in Mark multiple times mode';
       }
-      input.value=key==='NumPasses'&&(mode===0||mode>=2&&mode<=4)?Math.max(1,mode):current??'';
+      input.value=key==='NumPasses'&&(mode===0||mode>=2&&mode<=4)?1:current??'';
       const hint=document.createElement('small');
       const updateHint=()=>{hint.textContent=lensHint(key,target.miyachi?.[name],data?.fieldUnits?data.scale:null)};
       updateHint();
@@ -104,7 +104,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
         if(!v&&!input.validity.badInput)delete target.miyachi[name];
         else target.miyachi[name]=type==='bool'?v==='true':type==='utf16le'?v:options?Number(v):input.valueAsNumber;
         if(key==='MarkPassMode'){
-          if(v==='0'||Number(v)>=2)target.miyachi['Object.NumPasses']=Math.max(1,Number(v));
+          if(v==='0'||Number(v)>=2)target.miyachi['Object.NumPasses']=1;
           if(v==='1'&&!(target.miyachi['Object.NumPasses']>0))target.miyachi['Object.NumPasses']=1;
           $('miSlot').value='0';showFields();
         }
