@@ -42,6 +42,9 @@ export function encodeDAT(doc, layout, compiled, field, options = {}) {
   }
   const encode = lines => encodeVectors(lines, scale, fieldUnits, 'lec1', options.connected === true);
   for (const o of objects) {
+    const count = o.values['Object.NumPasses'];
+    if (o.values['Object.MarkPassMode'] === 1)
+      requireOK(Number.isInteger(count) && count >= 1 && count <= 32767, o.name + ' · Enter 1–32,767 passes for Mark multiple times.');
     for (const speed of ['MarkSpeed','JumpSpeed']) {
       const value = o.values['Profiles.' + speed + '.0'];
       requireOK(value === undefined || value > 0, o.name + ' · Pen 0 ' + speed + ' must be positive or unset.');

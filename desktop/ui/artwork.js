@@ -292,7 +292,12 @@ posts=installPosts(()=>layout,p=>{
 $('openDat').onclick=()=>fileAction('open-dat');
 installMiyachi(()=>layout,()=>activeLayerId,draft=>edit(()=>{
   layout.miyachi=draft.miyachi;
-  layout.layers.forEach((l,i)=>{l.miyachi=draft.layers[i].miyachi});
+  layout.layers.forEach((l,i)=>{
+    const edited=draft.layers[i];
+    l.miyachi=edited.miyachi;
+    if(['fill','fill-line'].includes(l.operation.kind))
+      for(const field of ['interval','scanAngle','order'])l.operation[field]=edited.operation[field];
+  });
 }),()=>posts.planned());
 $('importSvg').onclick=()=>fileAction('import-svg');
 $('newStudy').onclick=()=>fileAction('new');

@@ -28,3 +28,8 @@
 #miModel summary {cursor:pointer}
 #miTimes,#miModel {font-size:13px;color:#dfc493;line-height:1.45}
 #miTimes:empty {display:none}
+#miUnits {max-width:122px}
+#miSlot {max-width:146px}
+#miFields small {grid-column:2;color:#b5cfc4}
+#miFields small:empty {display:none}
+#miFields input:read-only {opacity:.68}

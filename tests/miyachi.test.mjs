@@ -212,3 +212,45 @@ test('font guide records are excluded from geometry, with optional native hatchi
  model.records[1].type='LECVector';
  assert.throws(()=>decodeDAT(writeContainer(model)));
 });
+
+import {parallelHatch,lensHint,displayRange,slotLabel} from '../desktop/ui/winlase-profile.mjs';
+test('WinLase bits × 100 and KFactor conversions are independent',()=>{
+ const bounds={left:-5,right:5,bottom:-5,top:5};
+ assert.equal(displayRange(bounds,1000),'X -50 … 50 · Y -50 … 50');
+ assert.equal(lensHint('MarkSpeed',150,500),'300.000 mm/s');
+ assert.equal(lensHint('MarkSpeed',150,null),'');
+ assert.equal(lensHint('MarkFillSpacing',75,500),'0.1500 mm');
+ assert.equal(slotLabel(3,2),'Pass 3 · slot 2');
+ assert.equal(slotLabel(1,0),'All passes · 0');
+});
+test('parallel fill transfer is explicit, scoped and preserves operation power and speed',()=>{
+ const layer={operation:{kind:'fill-line',power:3,speed:120,scanAngle:45,order:'fill-first',interval:.3},
+   miyachi:{'Object.MarkFillSpacing':75,'Object.MarkFillSlope1':0,'Object.MarkFillFirst':false,'Object.MarkFillStyle':0}};
+ assert.deepEqual(parallelHatch(layer,500),{...layer.operation,interval:.15,scanAngle:0,order:'outline-first'});
+ assert.equal(layer.operation.interval,.3);
+ assert.throws(()=>parallelHatch(layer,0));
+ assert.throws(()=>parallelHatch({...layer,operation:{kind:'cut'}},500));
+ layer.miyachi['Object.MarkFillStyle']=1;
+ assert.throws(()=>parallelHatch(layer,500));
+});
+
+test('WinLase mode and profile slots round-trip through both disabled writers',()=>{
+ for(const managed of [true,false]){
+  const l=project();
+  for(const mode of [0,1,2,3,4]){
+   const values={'Object.MarkPassMode':mode,'Object.NumPasses':mode===1?6:Math.max(1,mode),
+    'Profiles.MarkSpeed.0':150,'Profiles.MarkSpeed.1':250,'Profiles.MarkSpeed.2':350,'Profiles.MarkSpeed.3':450,
+    'Object.MarkFillStyle':0,'Object.MarkFillFirst':false,'Object.MarkFillSpacing':75};
+   l.layers[0].miyachi=values;
+   const data=encodeDAT(doc,l,null,null,{managed});
+   const read=decodeDAT(data).objects[0].values;
+   for(const [key,value] of Object.entries(values))assert.equal(read[key],value);
+   for(const key of ['InternalEnable','ExternalEnable','MarkOutline','MarkFill'])
+     assert.equal(readContainer(data).records[1].properties.find(p=>p.key===key).bytes[0],0);
+  }
+  for(const count of [0,32768]){
+   l.layers[0].miyachi={'Object.MarkPassMode':1,'Object.NumPasses':count};
+   assert.throws(()=>encodeDAT(doc,l,null,null,{managed}),/passes/);
+  }
+ }
+});

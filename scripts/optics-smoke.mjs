@@ -87,6 +87,7 @@ try {
   await p.fill('#datFind', 'NativeOutline');
   await p.locator('#datBody button').first().click();
   await p.waitForFunction(() => document.querySelector('#datBytes').textContent.includes('BR_Left_Bottom'));
+  assert.match(await p.innerText('#datSpan'), /177 × 177 \(bits × 100\)/);
   await p.fill('#datWidth', '30');
   assert.match(await p.innerText('#datEstimate'), /590 units\/mm/);
   await p.screenshot({ path: 'build/compare.png' });

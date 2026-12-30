@@ -354,7 +354,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const layout=validateProject({...newProject(doc,{groups:[]}),layers,groups,miyachi:decoded.job},doc);await sizeStock(layout);
         if(!await discard())return null;
         await store.clearRecovery();active={sources,doc,name};dirty=true;recoveredFrom=null;
-        return {doc,layout,name,dirty,notice:(nativeFill?'DAT outlines and fill strokes':'DAT raw outlines')+' · '+units.scale+' units/mm, repositioned to stock. Original transforms and unsupported fields omitted ('+decoded.ignored+' skipped). Keep the original file.'};
+        return {doc,layout,name,dirty,notice:(nativeFill?'DAT outlines and fill strokes':'DAT raw outlines')+' · '+units.scale+(units.fieldUnits?' bits/mm from selected lens':' bits/mm assumed for editing')+', repositioned to stock. Original transforms and unsupported fields omitted ('+decoded.ignored+' skipped). Keep the original file.'};
       }
       if(action==='preview-dat'||action==='export-dat'){
         if(!active)throw Error('Import a drawing first');
@@ -374,7 +374,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
           const bounds=decoded.bounds;
           const rangeWarning=Math.min(bounds.left,bounds.bottom)*units.scale < -32768 ||
             Math.max(bounds.right,bounds.top)*units.scale > 32767;
-          return {original,rangeWarning,connected:units.connected,units:units.label,lines:decoded.objects.flatMap(o=>o.lines),bounds:decoded.bounds,bytes:data.length};
+          return {original,rangeWarning,scale:units.scale,fieldUnits:units.fieldUnits,connected:units.connected,units:units.label,lines:decoded.objects.flatMap(o=>o.lines),bounds:decoded.bounds,bytes:data.length};
         }
         const {canceled,filePath}=await dialog.showSaveDialog(getWindow(),{defaultPath:'LaserTool-OFFLINE-TEST.dat',filters:[{name:'Offline LEC test only',extensions:['dat']}]});
         if(canceled||!filePath)return null;

@@ -1,8 +1,9 @@
+import {choices,fillKeys,profileLabels,slotLabel,displayRange,lensHint,parallelHatch} from './winlase-profile.mjs';
 import {study} from './galvo-study.mjs';
 import {fields,settings,exchangePen} from './miyachi-fields.mjs';
 import {trajectory} from './miyachi-plan.mjs';
 const $=id=>document.getElementById(id);
-const labels={Profiles:'Pen profiles',Object:'Object & fill',Job:'Job',MotorSettingsProfile:'Motion',Laser:'Laser driver',Lens:'Lens & correction'};
+const labels={Profiles:'Marking profiles',Fill:'Fill',Object:'Object & notes',Job:'Job',MotorSettingsProfile:'Motion',Laser:'Laser driver',Lens:'Lens & correction'};
 const friendly=k=>k.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2');
 export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>false){
   const d=document.createElement('dialog');
@@ -11,7 +12,8 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   <div class="dialog-heading"><div><h2 id="miTitle">Miyachi <span>ML-7320D · LEC-1</span></h2></div><button id="miClose" data-close-dialog="miyachi">Close</button></div>
   <div class="mi-grid"><div class="mi-view">
    <div class="mi-bar"><select id="miSource" aria-label="Path source"><option value="outline">Artwork outlines</option><option value="planned">Workshop toolpaths</option></select>
-    <select id="miMode" aria-label="Trace mode"><option>Red dot</option><option>Frame</option><option>Time study</option><option>Coverage</option></select></div>
+    <select id="miUnits" aria-label="Preview ruler"><option value="mm">mm · model</option><option value="bits">Bits</option><option value="hundred">Bits × 100</option></select>
+    <select id="miMode"  aria-label="Trace mode"><option>Red dot</option><option>Frame</option><option>Time study</option><option>Coverage</option></select></div>
    <div class="mi-screen"><canvas id="miCanvas" aria-label="Red dot simulation from decoded DAT"></canvas><span id="miCursor"></span><span id="miScale"></span></div>
    <div class="mi-bar"><button id="miPlay" class="primary">Play</button><input id="miSeek" aria-label="Path progress" type="range" min="0" max="10000" value="0">
     <select id="miSpeed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
@@ -22,10 +24,11 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
    <div id="miInfo"></div><div class="error" role="status" id="miRange" hidden></div>
    <button id="miRetry" hidden>Rebuild preview</button><p class="muted" id="miExplain"></p>
   </div>
-  <div class="mi-controls"><div class="mi-bar"><select id="miSection" aria-label="Settings section"></select><select id="miSlot" aria-label="Pen slot"></select></div>
+  <div class="mi-controls"><div class="mi-bar"><select id="miSection" aria-label="Settings section"></select><select id="miSlot" aria-label="Current profile"></select></div>
    <select id="miLayer" aria-label="Miyachi layer"></select>
    <input type="search" id="miFilter" placeholder="Filter settings" aria-label="Filter settings">
-   <button id="miExchange" hidden>Swap with Pen 0</button>
+   <button id="miHatch" hidden>Copy spacing, slope and order to layer fill</button>
+   <button id="miExchange"  hidden>Swap with Pen 0</button>
    <button id="miLens"  hidden>Copy profile lens into study settings</button><div id="miFields"></div><p id="miHelp" class="muted"></p>
   </div></div>
   <div class="dialog-error error" role="alert"></div>
@@ -38,42 +41,99 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   for(const [key,text] of Object.entries(labels))$('miSection').add(new Option(text,key));
   for(let i=0;i<8;i++)$('miSlot').add(new Option('Pen '+i,String(i)));
   function report(msg,bad=false){$('miResult').textContent=msg;$('miResult').classList.toggle('error',bad)}
+  function checkDraft(){
+    settings(draft.miyachi,true);
+    for(const layer of draft.layers){
+      settings(layer.miyachi,false);
+      const count=layer.miyachi?.['Object.NumPasses'];
+      if(layer.miyachi?.['Object.MarkPassMode']===1&&!(count>=1&&count<=32767))
+        throw Error(layer.name+' · Enter 1–32,767 passes for Mark multiple times.');
+    }
+  }
   function showFields(){
     const section=$('miSection').value,slot=$('miSlot').value,global=['Laser','Lens','Job'].includes(section);
     const target=global?draft:draft.layers[Number($('miLayer').value)];
     $('miLens').hidden=section!=='Lens';$('miLayer').hidden=global;$('miSlot').hidden=section!=='Profiles';
     $('miHelp').textContent=['Laser','Lens'].includes(section)?'Study notes only. Raw driver fields vary by hardware. These values never configure a device or enter the DAT.':'Raw WinLase values · leave unknowns blank. Stored with the study and test DAT. They do not generate paths or control playback.';
-    $('miExchange').hidden=section!=='Profiles'||slot==='0';
+    const mode=target.miyachi?.['Object.MarkPassMode'];
+    for(const [i,opt] of [...$('miSlot').options].entries())opt.textContent=slotLabel(mode,i);
+    $('miHatch').hidden=section!=='Fill'||!['fill','fill-line'].includes(target.operation?.kind);
+    $('miExchange').hidden=section!=='Profiles'||slot==='0'||mode>=2;
     if(section==='Profiles'){
-      $('miHelp').textContent=slot==='0'?'Pen 0 is the profile observed in offline replays. Raw fields are independent of simulation assumptions.':
-        'Stored profile only. Swapping exchanges all fields on this layer, including unset values. Swap again to reverse.';
-      $('miExchange').textContent='Swap Pen '+slot+' with Pen 0 on this layer';
+      $('miHelp').textContent=(mode>=2&&mode<=4&&Number(slot)>=mode?'This slot is outside the chosen pass count. ':'')+'Offline DAT metadata. Pass selection on hardware is unverified. Preview traces each path once. Power units follow the supplied % configuration.';
+    }else if(section==='Fill'){
+      const kind=target.operation?.kind;
+      const fill=kind==='fill-line'?'Fill + line':kind==='fill'?'Fill':'No workshop fill';
+      $('miHelp').textContent=fill+' · Choose Fill or Fill + line in layer operations. Only copied parallel spacing, slope and order affect Workshop toolpaths. Line growth is signed metadata.';
     }
     const list=$('miFields');list.replaceChildren();
-    for(const [key,type] of Object.entries(fields[section])){
-      const name=section+'.'+key+(section==='Profiles'?'.'+slot:'');
-      if(!friendly(key).replaceAll(' ','').toLowerCase().includes($('miFilter').value.toLowerCase().replaceAll(' ','')))continue;
-      const label=document.createElement('label'),input=document.createElement(type==='bool'?'select':'input');
-      label.textContent=friendly(key);input.dataset.field=name;input.title=key+' · '+type;input.setAttribute('aria-label',friendly(key));
-      if(type==='bool')for(const [v,t] of [['','Unset'],['true','Yes'],['false','No']])input.add(new Option(t,v));
-      else if(type==='utf16le'){input.maxLength=2048;input.placeholder='Unset'}
+    const profileKeys=[...Object.keys(profileLabels).filter(key=>key in fields.Profiles),
+      ...Object.keys(fields.Profiles).filter(key=>!(key in profileLabels))];
+    const keys=section==='Profiles'?['MarkPassMode','NumPasses',...profileKeys]:
+      section==='Fill'?fillKeys:Object.keys(fields[section]).filter(k=>section!=='Object'||(!fillKeys.includes(k)&&!['MarkPassMode','NumPasses'].includes(k)));
+    for(const key of keys){
+      const group=section==='Fill'||(section==='Profiles'&&['NumPasses','MarkPassMode'].includes(key))?'Object':section;
+      const type=fields[group][key];
+      const name=group+'.'+key+(group==='Profiles'?'.'+slot:'');
+      const caption=(!global&&profileLabels[key])||friendly(key);
+      if(!(caption+key).replaceAll(' ','').toLowerCase().includes($('miFilter').value.toLowerCase().replaceAll(' ','')))continue;
+      const options=choices[key],current=target.miyachi?.[name];
+      const label=document.createElement('label'),input=document.createElement(type==='bool'||options?'select':'input');
+      label.textContent=caption;input.dataset.field=name;input.title=key+' · '+type;input.setAttribute('aria-label',caption);
+      if(options){
+        input.add(new Option('Unset',''));
+        options.forEach((v,i)=>input.add(new Option(v,String(i))));
+        if(current!==undefined&&options[current]===undefined)input.add(new Option('Raw '+current,String(current)));
+      }else if(type==='bool'){
+        const labels=key==='MarkFillFirst'?['Outline then fill','Fill then outline']:['No','Yes'];
+        input.add(new Option('Unset',''));
+        input.add(new Option(labels[0],'false'));input.add(new Option(labels[1],'true'));
+      }else if(type==='utf16le'){input.maxLength=2048;input.placeholder='Unset'}
       else {input.type='number';input.step=type.startsWith('float')?'any':'1';input.placeholder='Unset'}
-      input.value=target.miyachi?.[name]??'';
+      if(key==='NumPasses'){
+        input.readOnly=mode!==1;
+        if(mode===1){input.min=1;input.max=32767}
+        input.title='Editable in Mark multiple times mode';
+      }
+      input.value=key==='NumPasses'&&(mode===0||mode>=2&&mode<=4)?Math.max(1,mode):current??'';
+      const hint=document.createElement('small');
+      const updateHint=()=>{hint.textContent=lensHint(key,target.miyachi?.[name],data?.fieldUnits?data.scale:null)};
+      updateHint();
       input.oninput=()=>{
         const v=input.value;target.miyachi??={};
         if(!v&&!input.validity.badInput)delete target.miyachi[name];
-        else target.miyachi[name]=type==='bool'?v==='true':type==='utf16le'?v:input.valueAsNumber;
-        dirty=true;
+        else target.miyachi[name]=type==='bool'?v==='true':type==='utf16le'?v:options?Number(v):input.valueAsNumber;
+        if(key==='MarkPassMode'){
+          if(v==='0'||Number(v)>=2)target.miyachi['Object.NumPasses']=Math.max(1,Number(v));
+          if(v==='1'&&!(target.miyachi['Object.NumPasses']>0))target.miyachi['Object.NumPasses']=1;
+          $('miSlot').value='0';showFields();
+        }
+        dirty=true;updateHint();
         try{settings(target.miyachi,global);report('Changes pending · Apply to keep them in this study.')}
         catch(err){report(err.message,true)}
       };
-      label.append(input);list.append(label);
+      label.append(input,hint);list.append(label);
     }
     if(!list.children.length)list.textContent='No matching settings.';
     list.scrollTop=0;
   }
   for(const id of ['miSection','miLayer','miSlot'])$(id).onchange=()=>{$('miFilter').value='';showFields()};
   $('miFilter').oninput=showFields;
+  $('miHatch').onclick=async()=>{
+    if(busy)return;
+    try{
+      const layer=draft.layers[Number($('miLayer').value)];
+      const {scale,fieldUnits}=data??await window.laserTool.study('optics-info');
+      if(!d.open||draft?.layers[Number($('miLayer').value)]!==layer)return;
+      const next=parallelHatch(layer,scale);
+      const note=fieldUnits?'selected lens':'assumed model scale';
+      if(!confirm('Set '+layer.name+' to '+next.interval.toFixed(5)+' mm spacing at '+next.scanAngle+'°'+
+        (next.kind==='fill-line'?' · '+next.order:'')+' using '+scale+' bits/mm ('+note+')? Apply to study will update the shared layer operation.'))return;
+      layer.operation=next;dirty=true;
+      $('miSource').value='planned';await request(false);
+      if(data)report('Fill geometry copied to the draft. Apply to study to keep it.');
+    }catch(err){report(err.message,true)}
+  };
   $('miExchange').onclick=()=>{
     if(busy)return;
     try{
@@ -95,6 +155,12 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
     finally{lock(false)}
   };
   function stop(){cancelAnimationFrame(raf);raf=null;last=null;$('miPlay').textContent='Play'}
+  function ruler(){
+    const unit=$('miUnits').value;
+    if(unit==='mm')return {factor:1,label:data.fieldUnits?'mm · lens':'mm · model'};
+    return unit==='bits'?{factor:data.scale,label:'bits'}:{factor:data.scale/100,label:'bits × 100'};
+  }
+  $('miUnits').onchange=plot;
   function plot(){
     if(!track||!d.open)return;
     const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
@@ -103,11 +169,22 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
     g.setTransform(ratio,0,0,ratio,0,0);
     const {width,height}=data.bounds,s=Math.min((w-54)/(width||1e-6),(h-64)/(height||1e-6));
     project=(x,y)=>[w/2+x*s,h/2-y*s];
-    const step=10**Math.floor(Math.log10(95/s));
+    const {factor,label}=ruler(),ideal=60*factor/s;
+    const base=10**Math.floor(Math.log10(ideal));
+    const step=base*[1,2,5,10].find(v=>v*base>=ideal)/factor;
     g.strokeStyle='#213430';g.lineWidth=.6;g.beginPath();
     for(let i=0;i<w/2;i+=step*s)for(const x of [w/2-i,w/2+i]){g.moveTo(x,0);g.lineTo(x,h)}
     for(let i=0;i<h/2;i+=step*s)for(const y of [h/2-i,h/2+i]){g.moveTo(0,y);g.lineTo(w,y)}
-    g.stroke();$('miScale').textContent='Grid '+Number(step.toPrecision(3))+' mm';
+    g.stroke();$('miScale').textContent='Grid '+Number((step*factor).toPrecision(3))+' '+label;
+    $('miScale').title=displayRange(data.bounds,factor,1)+' '+label;
+    if($('miUnits').value!=='mm'){
+      g.fillStyle='#b5cfc4';g.font='10px monospace';g.textAlign='center';
+      for(let i=0;i<w/2-12;i+=step*s)for(const sign of i?[1,-1]:[1])
+        g.fillText(String(Number((sign*i*factor/s).toPrecision(4))),w/2+sign*i,12);
+      g.textAlign='left';
+      for(let i=0;i<h/2-22;i+=step*s)for(const sign of i?[1,-1]:[1])
+        g.fillText(String(Number((sign*i*factor/s).toPrecision(4))),4,h/2-sign*i+3);
+    }
     function strokes(lines,color){
       g.strokeStyle=color;g.lineWidth=1.35;g.beginPath();
       for(const line of lines)for(const [i,p] of line.entries())g[i?'lineTo':'moveTo'](...project(...p));
@@ -134,7 +211,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
     ctx.beginPath();ctx.arc(a,b,skip?3:5,0,2*Math.PI);
     ctx.shadowColor='#ff2917';ctx.shadowBlur=skip?0:14*r;ctx.fillStyle=skip?'#8aaba4':'#ff3026';ctx.fill();
     if(!skip){ctx.beginPath();ctx.arc(a,b,2,0,2*Math.PI);ctx.fillStyle='#fff4c9';ctx.fill()}
-    $('miCursor').textContent=(phase?phase+'  ':skip?'Jump  ':'Trace  ')+x.toFixed(2)+' / '+y.toFixed(2)+' mm';
+    $('miCursor').textContent=(phase?phase+'  ':skip?'Jump  ':'Trace  ')+(x*ruler().factor).toFixed(2)+' / '+(y*ruler().factor).toFixed(2)+' '+ruler().label;
     $('miSeek').value=Math.round(fraction*10000);
   }
   function tick(now){
@@ -173,9 +250,9 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   function lock(value){
     busy=value;
     for(const input of d.querySelectorAll('.mi-controls input,.mi-controls select'))input.disabled=value;
-    for(const id of ['miSource','miApply','miClose','miLens','miExchange'])$(id).disabled=value;
+    for(const id of ['miSource','miApply','miClose','miLens','miExchange','miHatch'])$(id).disabled=value;
     for(const id of ['miPlay','miSeek'])$(id).disabled=value||!track;
-    for(const id of ['miMode','miExport'])$(id).disabled=value||!data;
+    for(const id of ['miMode','miExport','miUnits'])$(id).disabled=value||!data;
     for(const el of d.querySelectorAll('[data-study]'))el.disabled=value;
   }
   async function request(save){
@@ -190,12 +267,13 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
       }
       const result=await window.laserTool.study(save?'export-dat':'preview-dat',{layout:draft,planned});
       if(save){if(result)report('Saved '+result.name+' · '+result.bytes.toLocaleString()+' bytes.');return}
-      data=result;trace();$('miExplain').textContent+=' '+data.units+' · Setup → Lens tables to change.';
+      data=result;$('miUnits').options[0].textContent=result.fieldUnits?'mm · lens':'mm · model';showFields();trace();$('miExplain').textContent+=' '+data.units+' · Setup → Lens tables to change.';
       $('miRange').hidden=!data.rangeWarning;
       $('miRange').textContent=data.rangeWarning?'Raw coordinates exceed signed 16-bit range at this scale. The displayed geometry cannot be assumed to match controller motion.':'';
       const {width,height,count}=data.bounds;
       if(data.original)$('miExplain').textContent+=' Amber shows original paths under green output. Removed '+(data.original.reduce((n,l)=>n+l.length,0)-count)+' samples.';
-      $('miInfo').textContent=width.toFixed(2)+' × '+height.toFixed(2)+' mm · '+data.lines.length+(data.lines.length===1?' path · ':' paths · ')+count.toLocaleString()+' points · DAT read-back verified';
+      $('miInfo').textContent=width.toFixed(2)+' × '+height.toFixed(2)+(data.fieldUnits?' mm (lens) · ':' mm (model) · ')+data.lines.length+(data.lines.length===1?' path · ':' paths · ')+count.toLocaleString()+' points · DAT read-back verified';
+      $('miInfo').textContent+=' · '+displayRange(data.bounds,data.scale)+' (bits × 100)';
     }catch(err){
       if(!save){$('miRetry').hidden=false;$('miInfo').textContent='Preview unavailable';data=track=null}
       report(err.message,true)
@@ -206,7 +284,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   $('miExport').onclick=()=>request(true);
   $('miApply').onclick=()=>{
     try{
-      settings(draft.miyachi,true);for(const l of draft.layers)settings(l.miyachi,false);
+      checkDraft();
       commit(draft);dirty=false;report('Applied. Save the study to keep these settings on disk.')
     }catch(err){report(err.message,true)}
   };

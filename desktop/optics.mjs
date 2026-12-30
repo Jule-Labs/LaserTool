@@ -102,7 +102,7 @@ export function optics(store, readProfiles, dialog, window, read) {
       label:
         (managed ? 'Managed schema' : 'Compact') +
         ' · ' +
-        (fieldUnits ? scale + ' bits/mm (experimental)' : '1,000 units/mm') +
+        (fieldUnits ? scale + ' bits/mm (experimental)' : '1,000 bits/mm assumed for editing') +
         (choice.connected === true ? ' · connected strokes' : '') +
         (choice.nativeFill ? ' · native combined fills' : '') +
         (choice.toleranceMM ? ' · fit ' + choice.toleranceMM + ' mm' : '') +

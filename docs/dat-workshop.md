@@ -13,7 +13,7 @@ For a study reference, open **Miyachi red dot → Lens & correction → Copy pro
 
 ## Coordinate scale and limits
 
-Keep **Managed · 1,000 units/mm** for the supplied example and normal offline experiments. The managed library's model-space conversion differs from the scanner's field addressing. Selecting a lens alone does not change the scale.
+Keep **Assume 1,000 bits/mm for editing** for the supplied example and normal offline experiments. The managed library's model-space conversion differs from the scanner's field addressing. Selecting a lens alone does not change the scale.
 
 **Experimental · lens bits/mm** changes both outline import and test export for the active DAT profile. A 10 mm span at 590 bits/mm becomes 5,900 field units. Coordinates outside −32,768 to +32,767 are rejected. There is no reliable automatic scale detection. Switch back to managed units before opening a managed reference. A non-DAT profile uses the default managed scale.
 
@@ -90,3 +90,11 @@ The red-dot panel flags raw coordinates outside the signed 16-bit range observed
 The reader recognizes a reserved eight-byte zero entry after the first LanmarkControls.LECJob property table. This is separate from the FEED padding convention. Exact copies retain the entry and any existing marking flags. The inspector displays polygon, rounded rectangle and font metadata. LECFont baseline, ascender and descender guides are excluded from editable geometry. Use Open DAT to choose outlines alone or include native fill strokes. Text becomes paths and cannot be edited as a font object.
 
 Local comparisons with three reference files reproduced the original motion opcode sequences using connected strokes and separate combined fill lists. This checks vector geometry after centering. The source object classes, coordinate calibration and execution behaviour remain distinct questions. The original files are private and the repository tests use synthetic records.
+
+## Reading WinLase rulers and editing profiles
+
+In Miyachi red dot, choose **Bits × 100** to compare scanner coordinates to the WinLase ruler. A range of −50 to +50 means a width of 10,000 bits. With a matching KFactor K in bits/mm the nominal width is 10,000 / K mm. A mark speed of 150 bits/ms means 150,000 / K mm/s. A hatch interval of 75 bits means 75 / K mm. The default 1,000 is a model assumption only. Selecting a different ruler never changes output. To import using an independently identified lens, set the experimental lens scale before opening the original DAT. Existing studies are not rescaled. The red-dot preview centers artwork. DAT inspector shows the original outline span.
+
+**Marking profiles** shows native units and mode choices. Mark multiple times stores a pass count. The two-, three- and four-pass Cut & Clean choices expose individual profile slots in pass order. These follow WinLase LAN Guide §6-10 and the managed enum. Slot assignment and execution remain unverified on this controller. The profile panel assumes percent power as shown in the reference configuration. Other drivers can use watts. No example power is auto-filled. Time study uses independent assumptions.
+
+**Fill** stores style, mark order, spacing, slopes, signed line growth and gap tolerance. On a layer already assigned Fill or Fill + line, choose Parallel lines and copy spacing, slope and order into the workshop operation. Check the stated scale before confirming. Apply to study changes the shared operation, including other posts. The copy leaves speed, power and pass counts untouched. Advanced fill fields do not generate geometry. Import outlines only when regenerating hatches. Native fill export and flattened output remain disabled for marking.
