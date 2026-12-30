@@ -293,3 +293,47 @@ test('profile advice keeps jump and wobble values scoped to the selected slot',(
  assert.equal(profileNotes(v,2),'');
  assert.equal(lensHint('WobbleAmplitude',40,500),'0.0800 mm');
 });
+
+import {generateHatch} from '../desktop/dat-generate-hatch.mjs';
+test('scanner hatch styles, edge clearance, holes and limits',()=>{
+ const box=(a,b)=>[[a,a],[b,a],[b,b],[a,b],[a,a]];
+ const options={'Object.MarkFillStyle':0,'Object.MarkFillSpacing':500};
+ const hatch=(lines,opts={})=>generateHatch(lines,{...options,...opts},1000);
+ assert.deepEqual(hatch([box(-1,1)],{'Object.FillLineGrowth':25})[0],[[-.975,.999],[.975,.999]]);
+ const holed=hatch([box(-1,1),box(-.4,.4)]);
+ assert.deepEqual(holed.slice(2,4),[[[-1,-.001],[-.4,-.001]],[[.4,-.001],[1,-.001]]]);
+ const ring=Array.from({length:100},(_,i)=>[5*Math.cos(i*Math.PI/50),5*Math.sin(i*Math.PI/50)]);
+ ring.push(ring[0]);
+ assert.equal(hatch([ring]).length,20);
+ assert.equal(hatch([ring],{'Object.MarkFillStyle':1}).length,40);
+ const bidi=hatch([ring],{'Object.MarkFillStyle':2});
+ assert.ok(bidi.every((l,i)=>(l[1][0]>l[0][0])===(i%2===0)));
+ const angled=hatch([ring],{'Object.MarkFillStyle':1,'Object.MarkFillSlope1':30,'Object.MarkFillSlope2':-60,'Object.FillLineGrowth':25});
+ assert.equal(angled.length,38);
+ assert.ok(Math.abs(angled[0][0][0]+4.08539)<.00001);
+ assert.throws(()=>hatch([ring.slice(1)]),/closed/);
+ assert.throws(()=>hatch([box(-20,20)],{'Object.MarkFillSpacing':1}),/Too many/);
+ assert.throws(()=>hatch([box(-1,1)],{'Object.MarkFillSlope1':91}),/degrees/);
+ assert.throws(()=>hatch([box(-1,1),box(-.4,.4)],{'Object.FillGapTolerance':801}),/bridge/);
+});
+test('native hatch source builds disabled arrays in either order without mutating the drawing',()=>{
+ const source={paths:[{layer:'Square',closed:true,points:[{x:0,y:0},{x:2,y:0},{x:2,y:2},{x:0,y:2}]}]};
+ const layout=newProject(source,{groups:[{dx:0,dy:0,items:[{index:0,dx:0,dy:0}]}]});
+ const opts={managed:true,nativeFill:true,generateHatch:true};
+ for(const first of [true,false]){
+   layout.layers[0].miyachi={'Object.MarkFillFirst':first,'Object.MarkFillStyle':1,'Object.MarkFillSpacing':500};
+   const before=structuredClone(layout);
+   const b=encodeDAT(source,layout,null,null,opts);
+   assert.deepEqual(layout,before);
+   const {lines,values}=decodeDAT(b,opts).objects[0];
+   assert.equal(values['Object.MarkFillSlope2'],90);
+   assert.equal(values['Object.MarkFillNumPasses'],1);
+   assert.equal(lines.length,9);
+   assert.equal(lines[first?8:0].length,5);
+   const props=readContainer(b).records[1].properties;
+   for(const flag of ['MarkFill','MarkOutline','InternalEnable','ExternalEnable'])
+     assert.deepEqual(props.find(p=>p.key===flag).bytes,Buffer.of(0));
+   assert.equal(decodeDAT(encodeDAT(source,layout),opts).objects[0].lines.length,1);
+ }
+ assert.throws(()=>encodeDAT(source,layout,null,null,{...opts,managed:false}),/managed/);
+});

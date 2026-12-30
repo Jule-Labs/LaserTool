@@ -11,7 +11,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   d.innerHTML=`
   <div class="dialog-heading"><div><h2 id="miTitle">Miyachi <span>ML-7320D · LEC-1</span></h2></div><button id="miClose" data-close-dialog="miyachi">Close</button></div>
   <div class="mi-grid"><div class="mi-view">
-   <div class="mi-bar"><select id="miSource" aria-label="Path source"><option value="outline">Artwork outlines</option><option value="planned">Workshop toolpaths</option></select>
+   <div class="mi-bar"><select id="miSource" aria-label="Path source"><option value="outline">Artwork outlines</option><option value="planned">Workshop toolpaths</option><option value="hatch">Native hatch + outlines</option></select>
     <select id="miUnits" aria-label="Preview ruler"><option value="mm">mm · model</option><option value="bits">Bits</option><option value="hundred">Bits × 100</option></select>
     <select id="miMode"  aria-label="Trace mode"><option>Red dot</option><option>Frame</option><option>Time study</option><option>Coverage</option></select></div>
    <div class="mi-screen"><canvas id="miCanvas" aria-label="Red dot simulation from decoded DAT"></canvas><span id="miCursor"></span><span id="miScale"></span></div>
@@ -67,7 +67,7 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
       }else if(section==='Fill'){
         const style=target.miyachi?.['Object.MarkFillStyle'];
         const note=['Parallel strokes run in one direction.','Crosshatch uses both slopes.','Bidirectional strokes alternate direction.'][style]??'';
-        $('miHelp').textContent=note+' Style settings alone do not generate strokes. Only parallel spacing, slope and order can be copied to a Workshop fill.';
+        $('miHelp').textContent=note+' Choose Native hatch + outlines to generate strokes. Workshop copy supports parallel spacing, slope and order only.';
       }
     };
     updateHelp();
@@ -116,6 +116,11 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
           if(v==='0'||Number(v)>=2)target.miyachi['Object.NumPasses']=1;
           if(v==='1'&&!(target.miyachi['Object.NumPasses']>0))target.miyachi['Object.NumPasses']=1;
           $('miSlot').value='0';showFields();
+        }
+        if(section==='Fill' && $('miSource').value==='hatch'){
+          stop();data=track=null;c.width=c.width;$('miRetry').hidden=false;lock(false);
+          $('miScale').textContent=$('miCursor').textContent=$('miTimes').textContent='';
+          $('miInfo').textContent='Fill changed · Rebuild preview before export';
         }
         dirty=true;updateHint();if(key!=='MarkPassMode')updateHelp();
         try{settings(target.miyachi,global);report('Changes pending · Apply to keep them in this study.')}
@@ -266,15 +271,15 @@ export function installMiyachi(current,activeLayer,commit,plannedDefault=()=>fal
   }
   async function request(save){
     stop();lock(true);report('');
-    const planned=$('miSource').value==='planned';
+    const planned=$('miSource').value==='planned',generateHatch=$('miSource').value==='hatch';
     try{
       if(!save){
         $('miRange').hidden=$('miRetry').hidden=true;
         $('miTimes').textContent='';$('miModel').hidden=true;data=track=null;c.width=c.width;$('miScale').textContent=$('miCursor').textContent='';
         $('miInfo').textContent='Reading back test geometry…';
-        $('miExplain').textContent=(planned?'Workshop operations supply paths, passes and fills. Travel is replaced by direct jumps.':'Transformed outlines on included layers, including hidden layers. Workshop fills and passes are omitted.')+' Artwork is centred. Playback is illustrative. Grey dots indicate jumps.';
+        $('miExplain').textContent=(generateHatch?'Experimental managed fill on every included layer. Use closed outlines only. Nested contours alternate solid and empty. Workshop operations are omitted.':planned?'Workshop operations supply paths, passes and fills. Travel is replaced by direct jumps.':'Transformed outlines on included layers, including hidden layers. Workshop fills and passes are omitted.')+' Artwork is centred. Playback is illustrative. Grey dots indicate jumps.';
       }
-      const result=await window.laserTool.study(save?'export-dat':'preview-dat',{layout:draft,planned});
+      const result=await window.laserTool.study(save?'export-dat':'preview-dat',{layout:draft,planned,generateHatch});
       if(save){if(result)report('Saved '+result.name+' · '+result.bytes.toLocaleString()+' bytes.');return}
       data=result;$('miUnits').options[0].textContent=result.fieldUnits?'mm · lens':'mm · model';showFields();trace();$('miExplain').textContent+=' '+data.units+' · Setup → Lens tables to change.';
       $('miRange').hidden=!data.rangeWarning;

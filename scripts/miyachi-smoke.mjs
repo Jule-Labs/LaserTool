@@ -45,6 +45,14 @@ try{
  await p.selectOption('[data-field="Object.MarkFillStyle"]','0');
  await p.selectOption('[data-field="Object.MarkFillFirst"]','false');
  await p.fill('[data-field="Object.MarkFillSpacing"]','75');
+ await p.selectOption('#miSource','hatch');
+ await p.waitForFunction(()=>!document.getElementById('miSource').disabled);
+ await p.fill('[data-field="Object.MarkFillSpacing"]','100');
+ assert.ok(await p.isDisabled('#miExport'));
+ assert.match(await p.innerText('#miInfo'),/Rebuild preview/);
+ await p.fill('[data-field="Object.MarkFillSpacing"]','75');
+ await p.selectOption('#miSource','outline');
+ await p.waitForFunction(()=>!document.getElementById('miSource').disabled);
  await p.selectOption('#miSection','Profiles');
  await p.selectOption('[data-field="Object.MarkPassMode"]','0');
  await p.fill('[data-field="Profiles.MarkSpeed.0"]','0');

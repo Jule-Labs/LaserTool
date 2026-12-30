@@ -364,6 +364,10 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const field=await machine(true);
         const compiled=payload.planned===true?await worker('--preview',{sources:active.sources,layout,field}):null;
         const units=await (await optics).options();
+        if(payload.generateHatch===true){
+          Object.assign(units,{managed:true,nativeFill:true,generateHatch:true,
+            label:'Managed native hatch · '+units.scale+' bits/mm '+(units.fieldUnits?'from lens':'assumed')});
+        }
         const data=encodeDAT(active.doc,layout,compiled,field,units),decoded=decodeDAT(data,units);
         if(action==='preview-dat'){
           let original;

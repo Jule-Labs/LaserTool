@@ -1,3 +1,4 @@
+import {generateHatch} from './dat-generate-hatch.mjs';
 // Bounded offline subset of WinLase LAN 5.1.11.14. Never dispatch jobs.
 import { fitStroke, tolerance } from './stroke-fit.mjs';
 import { settings, fields, fieldType } from './ui/miyachi-fields.mjs';
@@ -31,6 +32,8 @@ const zeroPower = Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['Profi
 
 export function encodeDAT(doc, layout, compiled, field, options = {}) {
   const { scale = 1000, fieldUnits = false, managed = false } = options;
+  if(options.generateHatch && (compiled || !managed || !options.nativeFill))
+    throw Error('Hatch generation needs artwork outlines and managed native fill.');
   const { objects, bounds } = compiled ? fromWorkshop(compiled, layout) : plan(doc, layout);
   if (field && (bounds.width > field.width + 1e-6 || bounds.height > field.height + 1e-6))
     throw Error(
@@ -41,7 +44,18 @@ export function encodeDAT(doc, layout, compiled, field, options = {}) {
     for (const o of objects) o.lines = o.lines.map(line => fitStroke(line, options.toleranceMM));
   }
   const encode = lines => encodeVectors(lines, scale, fieldUnits, 'lec1', options.connected === true);
+  let hatchBudget = 10000;
   for (const o of objects) {
+    if(options.generateHatch){
+      const hatch=generateHatch(o.lines,o.values,scale);
+      o.values={...o.values,'Object.MarkFillNumPasses':1};
+      if(o.values['Object.MarkFillStyle']===1)o.values['Object.MarkFillSlope2']??=90;
+      requireOK((hatchBudget-=hatch.length+o.lines.length)>=0,'Too many generated paths across layers.');
+      const first=o.values['Object.MarkFillFirst']===true;
+      const outline=o.lines;
+      o.lines=first?[...hatch,...outline]:[...outline,...hatch];
+      o.fillMask=o.lines.map((_,i)=>first?i<hatch.length:i>=outline.length);
+    }
     const mode = o.values['Object.MarkPassMode'];
     // Practice writes one cycle for Cut & Clean. Correct older studies
     // where the editor duplicated the Cut & Clean mode into NumPasses.
