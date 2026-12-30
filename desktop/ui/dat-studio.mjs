@@ -215,7 +215,7 @@ const lab = dialog(
   `
 <div class="studioTools"><button id="datA" class="primary">Open DAT or JOB…</button><button id="datB" disabled>Compare with…</button><button id="datCopy" disabled>Save exact copy of A…</button><button id="datJson" disabled>Save report…</button></div>
 <div id="datFiles">Inspect local files without changing your study. Unknown properties remain intact in an exact copy.</div>
-<div class="studioTools" id="datFilters" hidden><select id="datRecords" aria-label="Object record"></select><input id="datFind" type="search" aria-label="Filter properties" placeholder="Find property or group"><label><input type="checkbox" id="diffOnly"> Differences</label></div>
+<div class="studioTools" id="datFilters" hidden><select id="datRecords" aria-label="Object record"></select><input id="datFind" type="search" aria-label="Filter properties" placeholder="Find property or group"><label><input type="checkbox" id="diffOnly"> Differences</label><label><input type="checkbox" id="datRaw"> Raw only</label></div>
 <div id="datRows" hidden><table><thead><tr><th>Property</th><th>A</th><th>B</th><th>Change</th></tr></thead><tbody id="datBody"></tbody></table></div>
 <div id="datPayload" hidden><div class="studioTools"><strong id="datKey"></strong><button id="datPrev">Previous</button><button id="datNext">Next</button></div><div class="studioTools" id="datMeasure" hidden><span id="datSpan"></span>
 <label>Known width (mm) <input type="number" step="any" min="0" id="datWidth"></label>
@@ -235,6 +235,7 @@ function render() {
   for (const row of rows) {
     const key =
       (row.group ? row.group + '[' + row.slot + '].' : row.slot ? '[' + row.slot + '] ' : '') + row.key;
+    if ($('datRaw').checked && !row.a?.raw && !row.b?.raw) continue;
     if (!key.toLowerCase().includes(term) || ($('diffOnly').checked && !row.state)) continue;
     const tr = body.insertRow();
     tr.insertCell().textContent = key;
@@ -343,6 +344,8 @@ async function openFile(side) {
       ' bytes · SHA-256 ' +
       f.sha.slice(0, 16) +
       '…';
+    const {properties,raw,vectors}=f.coverage;
+    line.textContent+=' · '+properties+' properties · '+vectors+' vector lists · '+raw+' raw';
     if (f.markingFlags) line.textContent += ' · Marking flags present. Exact copies retain them.';
     line.title = f.sha;
     $('datFiles').append(line);
@@ -350,11 +353,11 @@ async function openFile(side) {
   for (const id of ['datB', 'datCopy', 'datJson']) $(id).disabled = false;
   $('datFilters').hidden = $('datRows').hidden = false;
   $('datFind').value = '';
-  $('diffOnly').checked = false;
+  $('datRaw').checked = $('diffOnly').checked = false;
   $('diffOnly').disabled = !b;
   $('datRecords').replaceChildren(
     ...records.map(
-      ({ type, other, changes, count }, i) =>
+      ({ type, other, changes, count, raw }, i) =>
         new Option(
           i +
             1 +
@@ -362,7 +365,7 @@ async function openFile(side) {
             (type || '—') +
             (b && type !== other ? ' → ' + (other || '—') : '') +
             ' · ' +
-            count +
+            count + (raw ? ' · '+raw+' raw' : '') +
             (b ? ' (' + changes + ' differences)' : ''),
           i,
         ),
@@ -383,7 +386,7 @@ async function openFile(side) {
 $('datLab').onclick = () => lab.showModal();
 $('datA').onclick = () => run(lab, () => openFile('a'));
 $('datB').onclick = () => run(lab, () => openFile('b'));
-$('datFind').oninput = $('diffOnly').onchange = render;
+$('datFind').oninput = $('diffOnly').onchange = $('datRaw').onchange = render;
 $('datRecords').onchange = () => run(lab, loadRecord);
 $('datPrev').onclick = () => run(lab, () => details(-64));
 $('datNext').onclick = () => run(lab, () => details(64));

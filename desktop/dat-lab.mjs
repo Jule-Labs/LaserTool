@@ -1,3 +1,4 @@
+import {inspectionType} from './dat-types.mjs';
 import {hatchStats} from './dat-hatch.mjs';
 import {circleEvidence} from './dat-circle.mjs';
 import { createHash } from 'node:crypto';
@@ -29,23 +30,17 @@ const extra = {
   SkipCyclesOffset: 'int32',
   Selected: 'bool',
 };
-function display(p, index) {
+function display(p, index, record) {
   const b = p.bytes,
     k = p.key;
-  let type;
-  if (p.group === 'Layer')
-    type = ['Visible', 'Locked', 'Markable'].includes(k)
-      ? 'bool'
-      : k === 'LayerName' || k.includes('Col')
-        ? 'utf16le'
-        : '';
-  else if (!p.group) type = index ? fields.Object[k] || extra[k] : fields.Job[k];
+  let type = inspectionType(record,p.group,k);
+  if (!p.group) type ??= index ? fields.Object[k] || extra[k] : fields.Job[k];
   else if (['Profiles', 'MotorSettingsProfile'].includes(p.group)) type = fields[p.group][k];
   if (vector(p)) return b.length / 12 + ' vector triples';
   if (k === 'AffineTransformArray' && b.length === 48)
     return Array.from({ length: 6 }, (_, i) => b.readDoubleLE(i * 8)).join(', ');
   if (isProfileFlag(p.group, k) && b.length === 4 && b.readUInt32LE() <= 1) return String(!!b.readUInt32LE());
-  if (!index && k === 'BackgroundColor' && b.length === 4 && b[3] === 255)
+  if (!index && record === 'LECJob' && k === 'BackgroundColor' && b.length === 4 && b[3] === 255)
     return '#' + b.readUInt32LE().toString(16).slice(2).toUpperCase();
   if (type === 'utf16le' && b.length % 2 === 0)
     return JSON.stringify(b.toString('utf16le', 0, 200)) + (b.length > 200 ? '…' : '');
@@ -56,7 +51,7 @@ function display(p, index) {
     if (type === 'int32') return String(b.readInt32LE());
     if (type === 'uint32') return String(b.readUInt32LE());
   }
-  return '0x' + b.toString('hex', 0, 20) + (b.length > 20 ? '…' : '');
+  return undefined;
 }
 function indexed(record) {
   const counts = new Map();
@@ -67,8 +62,11 @@ function indexed(record) {
     return { id: key + ':' + n, p, i };
   });
 }
-function describe(p, i, index) {
-  return { index: i, offset: p.offset, size: p.bytes.length, value: display(p, index), vector: vector(p) };
+function describe(p, i, index, record) {
+  const decoded = display(p, index, record);
+  const raw = decoded === undefined;
+  const value = decoded ?? ('0x' + p.bytes.toString('hex',0,20) + (p.bytes.length > 20 ? '…' : ''));
+  return { index:i, offset:p.offset, size:p.bytes.length, value, raw, vector:vector(p) };
 }
 export function archive(name, bytes) {
   const model = readContainer(bytes);
@@ -110,8 +108,8 @@ export function compare(a, b) {
         group: p.group,
         slot: p.slot,
         state,
-        a: l && describe(l.p, l.i, index),
-        b: r && describe(r.p, r.i, index),
+        a: l && describe(l.p, l.i, index, left.type),
+        b: r && describe(r.p, r.i, index, right.type),
       });
     }
     for (const l of indexed(left)) {
@@ -124,16 +122,28 @@ export function compare(a, b) {
       type: left?.type,
       other: right?.type,
       count: items.length,
+      raw: items.filter(item=>item.a?.raw || item.b?.raw).length,
       changes: items.filter((i) => i.state).length,
       offset: left?.start,
       otherOffset: right?.start,
     });
   }
-  const summary = (f) =>
-    f && { name: f.name, size: f.size, sha: f.sha, magic: f.model.magic.toString(16).toUpperCase(),
+  function coverage(side) {
+    let properties=0, raw=0, vectors=0;
+    for(const list of rows)for(const item of list){
+      const prop=item[side];
+      if(!prop)continue;
+      properties++;
+      if(prop.raw)raw++;
+      if(prop.vector)vectors++;
+    }
+    return {properties,raw,vectors};
+  }
+  const summary = (f,side) =>
+    f && { coverage:coverage(side), name: f.name, size: f.size, sha: f.sha, magic: f.model.magic.toString(16).toUpperCase(),
       markingFlags: f.model.records.slice(1).some(r => r.properties.some(p =>
         !p.group && ['MarkOutline','MarkFill'].includes(p.key) && p.bytes.length===1 && p.bytes[0]===1)) };
-  return { summary: { a: summary(a), b: summary(b), records }, rows };
+  return { summary: { a: summary(a,'a'), b: summary(b,'b'), records }, rows };
 }
 // Limit work to the selected outline. Measure only explicit linear paths or
 // a single circle. Never interpret control operands or travel as coordinates.

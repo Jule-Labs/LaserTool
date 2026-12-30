@@ -136,3 +136,25 @@ test('namespaced F00D job preserves only the observed reserved directory slot',(
     assert.throws(()=>readContainer(bad));
   }
 });
+
+test('inspection coverage includes raw fields and resolves types per file and group',()=>{
+  const lab=inspector();
+  const data=type=>writeContainer(fromRecords([
+    ['LanmarkControls.LECJob',[['BackgroundColor',Buffer.from('AB','utf16le')]]],
+    [type,[['NumRows',Buffer.of(2,0,0,0)],['NumPoints',Buffer.of(5)],
+      ['StartHour',Buffer.of(7,0,0,0),'TimeShifts'],['StartHour',Buffer.alloc(4),'Unknown'],
+      ['NativeOutlineList',Buffer.alloc(12)],['Unknown',Buffer.alloc(0)]]]
+  ]));
+  const a=data('LanmarkControls.MarkerLib.NET.LECDrill');
+  lab.load('a','a.dat',a);
+  const result=lab.load('b','b.dat',data('LECBarcode'));
+  assert.deepEqual(result.a.coverage,{properties:7,raw:3,vectors:1});
+  assert.deepEqual(result.b.coverage,{properties:7,raw:4,vectors:1});
+  assert.equal(result.records[1].raw,4);
+  assert.equal(lab.run({mode:'rows',index:0})[0].a.value,'"AB"');
+  const rows=lab.run({mode:'rows',index:1});
+  assert.equal(rows[0].a.value,'2');
+  assert.equal(rows[0].b.raw,true);
+  assert.equal(rows[2].a.value,'7');
+  assert.deepEqual(lab.run({mode:'copy'}),a);
+});

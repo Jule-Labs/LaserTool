@@ -84,6 +84,10 @@ try {
   await p.waitForFunction(() => document.querySelector('#datFiles').textContent.includes('miyachi-offline'));
   await p.selectOption('#datRecords', '1');
   await p.waitForFunction(() => document.querySelector('#datBody').rows.length === 273);
+  assert.match(await p.innerText('#datFiles'),/properties .*vector lists .*raw/);
+  await p.check('#datRaw');
+  assert.ok(await p.locator('#datBody tr').count()<273);
+  await p.uncheck('#datRaw');
   await p.fill('#datFind', 'NativeOutline');
   await p.locator('#datBody button').first().click();
   await p.waitForFunction(() => document.querySelector('#datBytes').textContent.includes('BR_Left_Bottom'));
