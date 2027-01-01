@@ -31,7 +31,14 @@ function installFiles(){
    <button id="lecReference">Choose report and DAT…</button>
    <pre id="lecReferenceRows" role="status" style="max-height:240px;overflow:auto;white-space:pre-wrap"></pre>
   </details>
-  <div id="lecSummary"  hidden></div>
+  <details id="lecValidation"><summary>Validate a disabled reference square</summary>
+   <p>Rehearse with simulated replies offline, or save the fixed zero-power DAT for a supervised controller check. The square spans 20,000 raw units.</p>
+   <div class="post-row"><button id="lecRehearse">Rehearse offline</button><button id="lecCreateProbe">Save reference DAT…</button></div>
+   <p>For a controller check, place the same LT2D16B2.dat in the selected storage (USB folder &#92;LEC&#92;Jobs). Check firmware &amp; jobs below. Keep the local copy for comparison.</p>
+   <p id="lecProbeHint">Requires application 2.2.30.4 and no active job.</p>
+   <button id="lecValidate" hidden>Verify local copy and review load…</button>
+  </details>
+  <div id="lecSummary"   hidden></div>
   <div class="post-grid">
    <label>LEC IPv4 address<input id="lecHost" placeholder="192.168.1.100" autocomplete="off"></label>
    <label>Storage<select id="lecFolder"><option value="flash">Internal flash</option><option value="usb">Attached USB</option></select></label>
@@ -169,8 +176,11 @@ function installFiles(){
  });
  function resetReview(){
    activeLaser=inventory=optics=null;compare();
+   $('lecValidate').hidden=true;
+   $('lecProbeHint').textContent='Requires application 2.2.30.4 and no active job.';
    $('lecDriverFile').value='';
    $('lecDriverInfo').textContent='';
+   $('jobResult').hidden=true;
    $('jobReview').hidden=true;$('allowLoad').checked=false;
    $('inspectChoice').replaceChildren();
  }
@@ -178,8 +188,12 @@ function installFiles(){
    $('jobResult').hidden=false;
    $('jobSaved').textContent='';
    $('jobNotes').value='';
-   const lines=[r.name+' · '+(r.complete?'Inspection complete':'Partial report')+' · Control '+r.control];
-   if(r.load!=='not requested')lines.push('Flash job · '+r.load);
+   const v=r.validation;
+   $('saveJobReport').textContent=v?.simulated?'Save simulated report…':'Save diagnostic report…';
+   const lines=v?[(v.simulated?'SIMULATION · ':'Controller · ')+v.outcome+' · Control '+r.control,r.name+' · '+r.folder]:[r.name+' · '+(r.complete?'Inspection complete':'Partial report')+' · Control '+r.control];
+   if(r.load!=='not requested')lines.push('RAM load · '+r.load);
+   if(v&&!v.simulated&&r.load!=='not requested')lines.push('Check locally before restoring operation. The reference may still be active.');
+   if(v?.simulated)lines.push('Offline rehearsal only. No controller connection.');
    if(r.error)lines.push(r.error);
    lines.push(...new Set(r.warnings));
    if(r.objectCount!==undefined)lines.push(r.objectCount+' object(s) · coordinate units '+r.coordinateUnit);
@@ -188,10 +202,31 @@ function installFiles(){
      const mode=strategy?' · '+strategy.label+(strategy.mode===1?' × '+(strategy.passes??'?'):''):'';
      lines.push('#'+o.index+' '+(o.label||'Unknown')+(o.size?' · '+o.size.join(' × '):'')+(o.center?' · centre '+o.center.join(', '):'')+mode+' · '+o.profiles.length+' profiles'+(o.profiles.some(p=>p.list===1)?' (includes fill)':''));
    }
+   if(v){
+     for(const diff of v.differences)lines.push(diff.field+' · expected '+diff.expected+' · received '+(diff.actual??'missing'));
+     lines.push(v.scope,'Local SHA-256 '+v.localSHA256);
+   }
    $('jobDetails').textContent=lines.join('\n');
    $('jobDetails').classList.toggle('error',!r.complete);
    $('jobResult').scrollIntoView({block:'nearest'});
  }
+ $('lecCreateProbe').onclick=()=>run(d,async()=>{
+   const saved=await invoke('create-lec-probe');
+   status(d,saved?'Saved '+saved+' locally. No controller connection.':'Cancelled.');
+ });
+ $('lecRehearse').onclick=()=>run(d,async()=>{
+   displayReport(await invoke('rehearse-lec-probe'));
+   status(d,'Offline rehearsal · simulated responses only.');
+ });
+ $('lecValidate').onclick=()=>run(d,async()=>{
+   const {host,folder}=options();
+   $('jobResult').hidden=true;
+   const r=await invoke('validate-lec-probe',{host,folder});
+   if(!r)return status(d,'Cancelled.');
+   resetReview();$('lecVersion').hidden=true;
+   displayReport(r);
+   status(d,'Controller check finished. Refresh the inventory before another operation.');
+ });
  $('inspectChoice').onchange=()=>{$('allowLoad').checked=false;$('backupState').textContent=''};
  $('backupUSB').onclick=()=>run(d,async()=>{
    const {host}=options();
@@ -229,6 +264,12 @@ function installFiles(){
    const cfg=result.configuration;
    activeLaser=cfg.laser;
    inventory=result;
+   const supported=result.versions[2]==='2.2.30.4';
+   const found=!result.error&&result.names.includes('LT2D16B2.dat');
+   $('lecValidate').hidden=!supported||!found;
+   $('lecProbeHint').textContent=!supported?'Controller check requires application 2.2.30.4.':
+     !found?'Reference file absent or listing unavailable.':'Reference name listed. Verify physical isolation before loading. No execution command will be sent.';
+   if(supported&&found)$('lecValidation').open=true;
    optics=await invoke('optics-info').catch(()=>null);
    compare();
    $('lecVersion').textContent+='\nLaser driver '+(cfg.laser||'unavailable')+' · Lens '+(cfg.lens||'unavailable')+
@@ -254,7 +295,8 @@ function installFiles(){
      'Separate action · saves the active job to a blank stick in the controller under a new name. Never loads a job. No FTP required.';
    $('jobReview').hidden=!names.length||!!result.error;
    status(d,$('jobReview').hidden?'No DAT jobs listed. Check storage.':'Select the original job to inspect it without FTP.');
-   if(!$('jobReview').hidden)$('jobReview').scrollIntoView({block:'nearest'});
+   if(supported&&found)$('lecValidation').scrollIntoView({block:'nearest'});
+   else if(!$('jobReview').hidden)$('jobReview').scrollIntoView({block:'nearest'});
  });
  $('lecHost').addEventListener('input',()=>{resetReview();$('lecVersion').hidden=true;account()});
  $('lecFolder').addEventListener('input',()=>{resetReview();$('lecVersion').hidden=true});

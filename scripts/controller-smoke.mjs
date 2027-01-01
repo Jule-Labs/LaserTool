@@ -10,9 +10,19 @@ import {once} from 'node:events';
 import assert from 'node:assert/strict';
 const dir=mkdtempSync(path.resolve('build/controller-'));
 const seen=[];
+let validating=false,loaded=false;
+const probe='LT2D16B2.dat';
 const server=net.createServer(socket=>{
  socket.on('data',data=>{
    const cmd=data.toString().trim();seen.push(cmd);
+   if(validating){
+     if(cmd==='206,'+probe)loaded=true;
+     const reply={43:'fpga,os,2.2.30.4',204:'0,'+probe,49:'0,laser100.xml',50:'0,table.ctb',10:'590',38:'0,',44:'0,',
+       209:'1',214:'1',5:'HostLANStream',2:'0',4:'4',218:loaded?'0,1,'+probe:'109',['206,'+probe]:'0',
+       210:'0,',211:'0,1','120,0':'0,0','105,0':'0,4','103,0':'-10000,10000,10000,-10000','104,0':'0,0',3:'0'}[cmd]??
+       (/^116,0,0,[0-7]$/.test(cmd)?'0,150,500'+',0'.repeat(21):'8');
+     socket.write(reply+'\n');return;
+   }
    const answer={43:'fpga,os,2.2.40',203:'0,Circle.dat',49:'0,laser100.xml',50:'0,table.ctb',10:'590',38:'0,table.ctb,Wide lens',44:'0,laser100.xml,Test driver',209:'1',214:'1',5:'HostLANStream',2:'0',4:'4',218:'0,1,Circle.dat',210:'0,',211:'0,1','120,0':'0,1','118,0':'0,7','105,0':'0,0','103,0':'-25,25,25,-25','104,0':'0,0',3:'0'}[cmd]??(/^116,0,0,[0-7]$/.test(cmd)?'0,'+Array(23).fill('1').join(','):'8');
    socket.write(answer+'\n');
  });
@@ -80,5 +90,39 @@ try{
  assert.match(await p.innerText('#lecReferenceRows'),/Width  50 → 1000/);
  assert.equal(seen.length,count);
  await p.screenshot({path:'build/inspection.png'});
+ const local=path.join(dir,probe),sim=path.join(dir,'sim.json'),live=path.join(dir,'live.json');
+ await app.evaluate(({dialog},[local,sim,live])=>{
+   const saves=[local,sim,live];
+   dialog.showOpenDialog=async()=>({canceled:false,filePaths:[local]});
+   dialog.showSaveDialog=async()=>({canceled:false,filePath:saves.shift()});
+   let attempts=0;
+   dialog.showMessageBox=async()=>({response:attempts++});
+ },[local,sim,live]);
+ await p.click('#lecValidation summary');
+ await p.click('#lecCreateProbe');
+ await p.click('#lecRehearse');
+ await p.waitForFunction(()=>document.querySelector('#jobDetails').textContent.includes('SIMULATION · readback matched'));
+ await p.click('#saveJobReport');
+ await p.waitForFunction(()=>document.querySelector('#jobSaved').textContent.includes('sim.json'));
+ assert.ok(JSON.parse(readFileSync(sim)).validation.simulated);
+ assert.equal(seen.length,count);
+ validating=true;
+ await p.selectOption('#lecFolder','usb');
+ await p.click('#lecInventory');
+ await p.waitForSelector('#lecValidate');
+ const before=seen.length;
+ await p.click('#lecValidate');
+ await p.waitForFunction(()=>document.querySelector('#lecBrowser .post-status').textContent==='Cancelled.');
+ assert.equal(seen.length,before);
+ await p.click('#lecValidate');
+ await p.waitForFunction(()=>document.querySelector('#jobDetails').textContent.includes('Controller · readback matched'));
+ await p.click('#saveJobReport');
+ await p.waitForFunction(()=>document.querySelector('#jobSaved').textContent.includes('live.json'));
+ const checked=JSON.parse(readFileSync(live));
+ assert.equal(checked.validation.simulated,false);
+ assert.equal(checked.validation.remoteBytesVerified,false);
+ assert.equal(checked.control,'released');
+ assert.equal(seen.filter(x=>x==='206,'+probe).length,1);
+ assert.equal(await p.isVisible('#lecValidate'),false);
  console.log('Controller UI, cancellation, report and release passed');
 }finally{server.close();if(app)await app.evaluate(({app})=>app.exit(0)).catch(()=>{})}

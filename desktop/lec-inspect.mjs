@@ -153,6 +153,7 @@ async function visitJob({host,folder,name,versions,allowLoad=false},port,target,
   jobName(name);
   ensure(Array.isArray(versions)&&versions.length===3,'Check firmware & jobs first.');
   ensure(!allowLoad||folder==='flash','Only existing internal jobs may be loaded.');
+  ensure(!allowLoad||name.toLowerCase()!==probeName.toLowerCase(),'Use the reference validation workflow for this file.');
   const caps=capabilities(versions[2]);
   const report={format:'LaserTool LEC inspection',schema:1,created:new Date().toISOString(),
     folder,name,versions,inferredPlatform:caps.platform,coordinateUnit:caps.units,

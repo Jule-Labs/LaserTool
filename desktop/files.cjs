@@ -258,6 +258,41 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         const {compareReference}=await import('./lec-compare.mjs');
         return [path.basename(json)+' → '+path.basename(file),...compareReference(report,await readBounded(file,10*1024*1024,true))];
       }
+      if(action==='create-lec-probe'){
+        const {probeName,makeProbe}=await import('./lec-validation.mjs');
+        const result=await dialog.showSaveDialog(getWindow(),{title:'Save disabled LEC reference square',defaultPath:probeName,filters:[{name:'Reference square',extensions:['dat']}]});
+        if(result.canceled||!result.filePath)return null;
+        if(path.basename(result.filePath)!==probeName)throw Error('Keep the reference filename '+probeName+'.');
+        await fs.writeFile(result.filePath,makeProbe(),{flag:'wx'});
+        return probeName;
+      }
+      if(action==='rehearse-lec-probe'){
+        const {rehearseProbe}=await import('./lec-inspect.mjs');
+        jobReport={...await rehearseProbe(),laserTool:app.getVersion()};
+        return jobReport;
+      }
+      if(action==='validate-lec-probe'){
+        const {probeName,verifyProbe}=await import('./lec-validation.mjs');
+        const snapshot=inventorySnapshot;
+        if(!snapshot||snapshot.error||snapshot.host!==payload.host||snapshot.folder!==payload.folder||
+           snapshot.versions[2]!=='2.2.30.4'||!snapshot.names.includes(probeName))
+          throw Error('Refresh firmware and jobs. Validation requires '+probeName+' on application 2.2.30.4.');
+        const pick=await dialog.showOpenDialog(getWindow(),{title:'Verify the local copy of '+probeName,properties:['openFile'],filters:[{name:'Reference square',extensions:['dat']}]});
+        if(pick.canceled||!pick.filePaths.length)return null;
+        if(path.basename(pick.filePaths[0])!==probeName)throw Error('Select '+probeName+'.');
+        const bytes=await readBounded(pick.filePaths[0],1024*1024,true);
+        verifyProbe(bytes);
+        const choice=await dialog.showMessageBox(getWindow(),{
+          type:'warning',title:'Controller validation',message:'Load '+probeName+' from '+snapshot.folder.toUpperCase()+' on '+snapshot.host+' into RAM?',
+          detail:'Confirm physical emission isolation, SYSTEM ENABLE off, external starts inhibited and no other user or automation. Only the local copy was verified. Confirm the same file is on the controller. LaserTool takes exclusive control and requests release to LANStream. The job may remain active. No execution, motion or save command is sent.',
+          buttons:['Cancel','Confirm isolation and validate'],defaultId:0,cancelId:0});
+        if(choice.response!==1)return null;
+        if(inventorySnapshot!==snapshot)throw Error('Inventory changed. Check firmware and jobs again.');
+        inventorySnapshot=null;
+        const {validateProbe}=await import('./lec-inspect.mjs');
+        jobReport={...await validateProbe({...snapshot,name:probeName},bytes),inventoryConfiguration:snapshot.configuration,laserTool:app.getVersion()};
+        return jobReport;
+      }
       if(action==='lec-inventory'){
         accounts.reset();inventorySnapshot=null;
         const result=await (await import('./lec-transfer.mjs')).inventory(payload);
@@ -309,7 +344,7 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
       }
       if(action==='save-controller-report'){
         if(!jobReport)throw Error('Inspect the controller first.');
-        const result=await dialog.showSaveDialog(getWindow(),{title:'Save controller diagnostic report',defaultPath:'LEC-inspection-'+jobReport.created.replace(/[:.]/g,'-')+'.json',filters:[{name:'Controller report',extensions:['json']}]});
+        const result=await dialog.showSaveDialog(getWindow(),{title:'Save controller diagnostic report',defaultPath:(jobReport.validation?.simulated?'SIMULATED-LEC-':jobReport.validation?'LEC-validation-':'LEC-inspection-')+jobReport.created.replace(/[:.]/g,'-')+'.json',filters:[{name:'Controller report',extensions:['json']}]});
         if(result.canceled||!result.filePath)return null;
         if(!result.filePath.toLowerCase().endsWith('.json'))throw Error('Choose a new .json filename');
         const notes=String(payload?.notes||'').trim().slice(0,2000);

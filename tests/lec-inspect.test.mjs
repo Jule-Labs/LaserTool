@@ -191,6 +191,7 @@ test('only the pinned reference and expected firmware reach validation',async()=
   await assert.rejects(validateProbe({...request,name:probeName},Buffer.alloc(10)),/unchanged/);
   await assert.rejects(validateProbe(request,makeProbe()),/reference square/);
   await assert.rejects(validateProbe({...request,name:probeName,versions:['a','b','2.1']},makeProbe()),/2.2.30/);
+  await assert.rejects(inspectJob({...request,name:probeName,allowLoad:true}),/reference validation/);
   const r=await rehearseProbe();
   assert.ok(r.complete&&r.validation.simulated);
   assert.equal(r.validation.remoteBytesVerified,false);
