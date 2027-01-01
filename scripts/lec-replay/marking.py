@@ -1,7 +1,8 @@
 """LEC-1 2.2.30.4 outline preparation regression. Pinned synthetic fixtures only.
 
-Enable outline processing in guest memory only. Never call an execution or
-device API. The only output is a text summary. No firmware is distributed.
+Enable outline processing in guest memory only. Standalone runs stop at
+preparation. dispatch.py may continue the pinned square inside Unicorn with
+a simulated driver. No firmware is distributed.
 """
 
 import math, sys, hashlib, zipfile, pefile, struct
@@ -43,10 +44,10 @@ def check(cond, msg):
 
 def run(
     data, ext, cal, expected, control=False, *, observe=None, power_map=0, timing=50, fill_moves=None, fill_first=False,
-    prefixes=(0,), repeats=1, probe=None
+    prefixes=(0,), repeats=1, probe=None, dispatch=None
 ):
-    if probe is not None:
-        check(probe in ("disabled", "powered") and hashlib.sha256(data).hexdigest() == FIXTURES["final-true.dat"], "probe identity")
+    if probe is not None or dispatch is not None:
+        check(probe in (None, "disabled", "powered") and hashlib.sha256(data).hexdigest() == FIXTURES["final-true.dat"], "probe identity")
     m = Uc(UC_ARCH_ARM, UC_MODE_ARM)
     m.mem_map(B, 0x100000, UC_PROT_READ | UC_PROT_EXEC)
     m.mem_write(B, image)
@@ -341,7 +342,7 @@ def run(
             )
         w(PC, r(LR))
 
-    m.hook_add(UC_HOOK_CODE, step)
+    preparation_hook = m.hook_add(UC_HOOK_CODE, step)
 
     def call(addr, args):
         w(SP, S)
@@ -444,7 +445,7 @@ def run(
         ]
         if probe == "disabled":
             check(len(moves) == 5, "disabled geometry missing")
-            return
+            continue
         if fill_moves is not None:
             moves = fill_moves + moves if fill_first else moves + fill_moves
         check(moves * len(prefixes) == emitted[index - 1], "emitted path mismatch")
@@ -479,6 +480,9 @@ def run(
             )
         print("verified moves", len(moves))
         print("vector", index, "triples", len(points), "first XY", points[0][1:])
+    if dispatch is not None:
+        m.hook_del(preparation_hook)
+        return dispatch(m, manager)
     return points
 
 
