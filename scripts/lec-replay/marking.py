@@ -43,8 +43,10 @@ def check(cond, msg):
 
 def run(
     data, ext, cal, expected, control=False, *, observe=None, power_map=0, timing=50, fill_moves=None, fill_first=False,
-    prefixes=(0,), repeats=1
+    prefixes=(0,), repeats=1, probe=None
 ):
+    if probe is not None:
+        check(probe in ("disabled", "powered") and hashlib.sha256(data).hexdigest() == FIXTURES["final-true.dat"], "probe identity")
     m = Uc(UC_ARCH_ARM, UC_MODE_ARM)
     m.mem_map(B, 0x100000, UC_PROT_READ | UC_PROT_EXEC)
     m.mem_write(B, image)
@@ -240,6 +242,10 @@ def run(
                 for j in range(n):
                     h = word(y + table + j * 8)
                     key = string(y + h + 54)
+                    if probe == "powered" and key == b"LaserPower" and data[h+108:h+110] == bytes(2):
+                        pos = word(y + h + 104)
+                        check(word(y+h) == 4 and data[pos:pos+4] == bytes(4), "zero probe input")
+                        m.mem_write(y+pos, struct.pack("<f", 12.5))
                     if key in (
                         b"MarkOutline",
                         b"InternalEnable",
@@ -251,7 +257,7 @@ def run(
                             word(y + h) == 1 and data[pos] == 0, "disabled inputs only"
                         )
                         flags.add(key)
-                        if key in (b"MarkOutline", b"InternalEnable") or (fill_moves is not None and key == b"MarkFill"):
+                        if probe != "disabled" and (key in (b"MarkOutline", b"InternalEnable") or (fill_moves is not None and key == b"MarkFill")):
                             m.mem_write(y + pos, bytes([1]))
                 check(len(flags) == 4, "missing flags")
             out(t, z)
@@ -389,16 +395,18 @@ def run(
     for index, obj in enumerate(objects, 1):
         check(word(word(O + 12) + 4 * (index - 1)) == obj, "object order")
         check(word(obj) == B + 0x7BEF0, "wrong vector vtable")
-        check(bytes(m.mem_read(obj + 0x778, 2)) == bytes([1, int(fill_moves is not None)]), "mark flags")
+        check(bytes(m.mem_read(obj + 0x778, 2)) == bytes([int(probe != "disabled"), int(fill_moves is not None)]), "mark flags")
         print(
             "profile",
             struct.unpack("<dd", m.mem_read(obj + 0x848, 16)),
             struct.unpack("<f", m.mem_read(obj + 0x864, 4)),
         )
-        print(
-            "buffers",
-            [(hex(word(obj + i)), word(word(obj + i) + 4)) for i in [0xD60, 0xD64]],
-        )
+        if probe == "disabled":
+            check(emitted == [[]], "disabled probe emitted moves")
+            check(all(word(obj+i) == 0 for i in (0xD60, 0xD64)), "unexpected disabled buffer")
+            print("disabled probe: no setup or motion buffer")
+        else:
+            print("buffer sizes", [word(word(obj+i)+4) for i in (0xD60, 0xD64)])
         offset, size = struct.unpack_from("<II", data, 8 + index * 8)
         n, table = struct.unpack_from("<HI", data, offset + 200)
         payload = None
@@ -434,6 +442,9 @@ def run(
             for op, x, y in points
             if op in (0, 3, 4, 5, 6)
         ]
+        if probe == "disabled":
+            check(len(moves) == 5, "disabled geometry missing")
+            return
         if fill_moves is not None:
             moves = fill_moves + moves if fill_first else moves + fill_moves
         check(moves * len(prefixes) == emitted[index - 1], "emitted path mismatch")
@@ -500,4 +511,20 @@ if __name__ == "__main__":
     ]:
         run(fixture(name), "dat", 590, 0)
 
-    print("PASS")
+    # Same immutable input, three independent guest instances. The powered
+    # positive control is confined to guest RAM and stops at command packing.
+    square = fixture("final-true.dat")
+    run(square, "dat", 590, 0, probe="disabled")
+    results = []
+    for mode in (None, "powered"):
+        run(square, "dat", 590, 0, probe=mode, observe=lambda *row: results.append(row))
+    (p0, setup0, motion0), (p1, setup1, motion1) = results
+    check(motion0 == motion1 and len(motion1) == 92, "power altered geometry or delays")
+    check(len(setup0) == len(setup1) == 56, "setup size")
+    check(struct.unpack_from("<f", p0, 28)[0] == 0 and struct.unpack_from("<f", p1, 28)[0] == 12.5, "guest profile power")
+    expected = bytearray(setup0)
+    for offset, value in [(46, 12), (52, 200)]:
+        check(struct.unpack_from("<H", setup0, offset)[0] == 0, "baseline power")
+        struct.pack_into("<H", expected, offset, value)
+    check(setup1 == expected, "power map 0 setup delta")
+    print("PASS disabled / enabled zero / enabled 12.5 guest comparison")
