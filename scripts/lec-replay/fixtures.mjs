@@ -1,3 +1,4 @@
+import {makeProbe} from '../../desktop/lec-validation.mjs';
 import {encodeDAT} from '../../desktop/miyachi.mjs';
 import {newProject} from '../../desktop/ui/project.mjs';
 import {writeFileSync} from 'node:fs';
@@ -8,7 +9,7 @@ const square = {paths:[{layer:'Square',closed:true,points:[
 ]}]};
 const layout = newProject(square,{groups:[{dx:2,dy:3,items:[{index:0,dx:0,dy:0}]}]});
 for(const managed of [false,true]){
-  const data=encodeDAT(square,layout,null,null,{managed});
+  const data=managed?makeProbe():encodeDAT(square,layout,null,null,{managed});
   writeFileSync(join(process.argv[2],'final-'+managed+'.dat'),data,{flag:'wx'});
 }
 layout.layers[0].miyachi={'Profiles.PowerReset.5':true,'Profiles.UseVariablePolydelay.4':true};
