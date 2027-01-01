@@ -218,6 +218,14 @@ function installFiles(){
    compare();
    $('lecVersion').textContent+='\nLaser driver '+(cfg.laser||'unavailable')+' · Lens '+(cfg.lens||'unavailable')+
      ' · KFactor '+(cfg.kFactor??'unavailable')+'\nPower mapping and timing require the driver XML.';
+   if(cfg.catalogs){
+     for(const [label,entries,active] of [['Lenses',cfg.catalogs.lenses,cfg.lens],['Laser drivers',cfg.catalogs.lasers,cfg.laser]]){
+       const lines=entries?.map(e=>(e.matchesActive?'✓ ':'')+e.displayName+' · '+e.filename);
+       const missing=entries&&active&&!entries.some(e=>e.matchesActive);
+       $('lecVersion').textContent+='\n'+label+(missing?' (active filename not listed)':'')+'\n'+
+         (lines?lines.join('\n')||'Empty catalog':'Catalog unavailable');
+     }
+   }
    account(result.saved,true);
    $('lecVersion').hidden=false;
    const names=result.names.filter(n=>/\.dat$/i.test(n));

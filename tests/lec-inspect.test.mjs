@@ -19,7 +19,7 @@ async function fixture(patches={},options={}){
   server.listen(0,'127.0.0.1');await once(server,'listening');
   try{
     const port=server.address().port;
-    if(options.inventory)return await inventory(request,port);
+    if(options.inventory){const result=await inventory(request,port);options.trace?.push(...seen);return result}
     if(options.backup)return {seen,report:await backupUSB({...request,versions:['fpga','os','2.2.30.4']},'LT8F42D1.dat',port)};
     const report=await inspectJob({...request,...options},port);
     assert.ok(seen.every(c=>/^(43|203|204|209|214|5|2|4|3|218|210|211|105,0|103,0|104,0|116,0,0,[0-7]|116,0,1,0|205,Circle\.dat)$/.test(c)));
@@ -95,11 +95,11 @@ test('lost reply, absent output and release errors never retry a USB save',async
 });
 
 test('inventory reads active file names and KFactor, without inferring power or timing', async()=>{
- const result=await fixture({49:'0,driver.xml',50:'0,table.ctb',10:'590'},{inventory:true});
+ const result=await fixture({43:'fpga,os,2.2.22.9',49:'0,driver.xml',50:'0,table.ctb',10:'590'},{inventory:true});
  assert.deepEqual(result.configuration,{laser:'driver.xml',lens:'table.ctb',kFactor:590});
- const malformed=await fixture({49:'108',50:'0,bad,extra',10:'0,590'},{inventory:true});
+ const malformed=await fixture({43:'fpga,os,unknown',49:'108',50:'0,bad,extra',10:'0,590'},{inventory:true});
  assert.deepEqual(malformed.configuration,{laser:null,lens:null,kFactor:null});
- const partial=await fixture({49:'0,driver.xml',50:'drop'},{inventory:true});
+ const partial=await fixture({43:'fpga,os,unknown',49:'0,driver.xml',50:'drop'},{inventory:true});
  assert.deepEqual(partial.configuration,{laser:'driver.xml',lens:null,kFactor:null,incomplete:true});
  assert.deepEqual(partial.names,result.names);
 });
@@ -128,4 +128,28 @@ test('skip unsupported profile reads and preserve partial inspection',async()=>{
  assert.equal(report.objects[0].profiles[1].values,null);
  assert.equal(report.control,'released');
  assert.ok(report.queries.some(q=>q.reply==='0,9'));
+});
+
+test('catalog pairs match active filenames independently of case',async()=>{
+ const trace=[];
+ const {configuration:c}=await fixture({43:'fpga,os,2.2.22.10',49:'0,A.xml',50:'0,x.ctb',38:'0,X.ctb,Wide,y.ctb,Narrow',44:'0,a.xml,Driver'},{inventory:true,trace});
+ assert.deepEqual(trace,['43','203','49','50','10','38','44']);
+ assert.deepEqual(c.catalogs.lenses.map(e=>e.matchesActive),[true,false]);
+ assert.equal(c.catalogs.lasers[0].displayName,'Driver');
+ assert.equal(c.catalogs.lasers[0].matchesActive,true);
+ for(const version of ['2.2.22.9','unknown']){
+   const trace=[];
+   await fixture({43:'fpga,os,'+version},{inventory:true,trace});
+   assert.deepEqual(trace,['43','203','49','50','10']);
+ }
+});
+test('failed catalogs preserve completed inventory and distinguish empty lists',async()=>{
+ for(const patch of [{38:'0,unpaired',44:'8'},{38:'drop'},{38:'0,',44:'drop'},{38:'0, ,bad',44:'0'}]){
+   const {names,configuration:c}=await fixture({43:'fpga,os,6.0.1.37',10:'590',...patch},{inventory:true});
+   assert.equal(c.incomplete,true);
+   assert.deepEqual(names,['Circle.dat','Unrelated.dat']);
+   assert.equal(c.kFactor,590);
+   assert.deepEqual(c.catalogs.lenses,patch[38]==='0,'?[]:null);
+   assert.deepEqual(c.catalogs.lasers,patch[44]==='0'?[]:null);
+ }
 });

@@ -34,9 +34,23 @@ function capabilities(application){
   const match=/^(2\.2|6\.0|7\.0)\.(\d{1,5})(?:\.(\d{1,5}))?$/.exec(application);
   if(!match)return {platform:null,units:'unknown',profiles:[]};
   const [,branch,minor,patch]=match;
-  if(branch!=='2.2')return {platform:branch,units:'µm',profiles:[[0,0],[1,0]]};
+  if(branch!=='2.2')return {platform:branch,catalogs:true,units:'µm',profiles:[[0,0],[1,0]]};
   const since=(n,b)=>Number(minor)>n||(Number(minor)===n&&Number(patch)>=b);
-  return {platform:'4.2',units:'bits',profiles:since(24,12)?Array.from({length:8},(_,i)=>[0,i]):[]};
+  return {platform:'4.2',catalogs:since(22,10),units:'bits',profiles:since(24,12)?Array.from({length:8},(_,i)=>[0,i]):[]};
+}
+
+// Entries 38/44 contain pairs after a success code. Never present a
+// truncated pair as a valid catalog or a filename match as calibration.
+function catalog(reply,active){
+  if(reply==='0'||reply==='0,')return [];
+  const [status,...parts]=reply.split(',');
+  if(status!=='0'||parts.length%2||parts.some(s=>!s.trim()||/[\x00-\x1f\x7f]/.test(s)))return null;
+  const entries=[];
+  for(let i=0;i<parts.length;i+=2){
+    const filename=parts[i].trim();
+    entries.push({filename,displayName:parts[i+1].trim(),matchesActive:active?filename.toLowerCase()===active.toLowerCase():null});
+  }
+  return entries;
 }
 
 export function inventory({host,folder},port=12500){
@@ -47,12 +61,19 @@ export function inventory({host,folder},port=12500){
     // Optional read-only metadata. Older controllers may close on an unsupported
     // request. Keep the completed job list and never guess a driver setting.
     const configuration={laser:null,lens:null,kFactor:null};
+    if(capabilities(versions[2]).catalogs)configuration.catalogs={lenses:null,lasers:null};
     const filename=reply=>/^0,([^,\x00-\x1f\x7f]{1,255})$/.exec(reply)?.[1].trim()||null;
     try{
       configuration.laser=filename(await ask(49));
       configuration.lens=filename(await ask(50));
       const factor=await ask(10);
       if(/^[1-9]\d{0,8}$/.test(factor))configuration.kFactor=Number(factor);
+      if(configuration.catalogs){
+        const lists=configuration.catalogs;
+        lists.lenses=catalog(await ask(38),configuration.lens);
+        lists.lasers=catalog(await ask(44),configuration.laser);
+        if(!lists.lenses||!lists.lasers)configuration.incomplete=true;
+      }
     }catch{configuration.incomplete=true}
     return {versions,configuration,names:code==='0'?names.filter(Boolean):[],error:code==='0'?null:code};
   });
