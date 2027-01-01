@@ -43,6 +43,25 @@ Use **Setup → Controller files → Internal flash → Check firmware & jobs** 
 
 **Setup → DAT inspector** also accepts WinLase 6 FEED .job files for comparison and exact copying. The three examples from 6.1.1.65 use a packed property directory with extra zero padding. Their suitability for LEC-1 execution is unknown. Keep these files offline. The unrelated TruView text JOB format is unsupported.
 
+## Controller inspection and standalone readiness
+
+**Check firmware & jobs** additionally requests the flash lens and driver catalogs on application 2.2.22.10 and later in the 2.2 branch, and on 6.0 and 7.0. A check mark identifies an active filename match. The catalog contains names only. Recheck before sharing a saved report because it includes these names.
+
+**Inspect job** temporarily requests control. For application 2.2.24.12 and later within 2.2, LaserTool infers Platform 4.2, requests outline slots 0–7, and reads marking mode. Repeat count comes from command 118 only for mode 1. Cut & Clean uses the mode itself. Applications 6.0 and 7.0 use outline and fill at slot 0, with coordinates in µm. Unrecognized branches skip profile and strategy queries. Inspect the raw replies in the saved JSON for partial results. The platform mapping is inferred from the application string, pending hardware confirmation.
+
+**Compare a saved inspection with a DAT offline** in Controller files accepts a controller inspection JSON followed by a single-object DAT with a decodable outline. It compares raw outline dimensions, center, pass settings and selected outline profile values. A question mark indicates missing data. Differences can come from coordinate conventions, transforms, rounding or different jobs. The comparison excludes fill and does not check every vector, verify a backup or predict delivered power.
+
+### After removal of a PLC
+
+See the [AMADA ML-7300 operation manual](https://amadaweldtech.com/wp-content/uploads/2019/03/990-561J.pdf), chapter 3 section V, chapter 5 and appendix B. In WinLase, **Marker → Settings → Job Selection** maps input combinations to stored jobs. Applying this mode can immediately transfer job selection to external signals. **Job → Settings → External Start** belongs to the job. Automation objects can also wait for inputs or change user outputs. A recovered DAT cannot reconstruct the removed PLC program or demonstrate the current input assignments. Dedicated status and safety circuits have separate functions.
+
+For standalone operation the manual describes Remote API control with flash or USB jobs as an alternative to PLC selection. It specifies WinLase for initial setup. Preserve the existing configuration and original job. Before any powered commissioning:
+
+1. Have the integrator verify the machine enclosure, interlocks, emergency stop, external starts and I/O state after removal of the PLC. Keep external starts inhibited during inspection.
+2. Identify the installed application, active driver and lens, verify field scale and orientation, and establish the actual power mapping and timing. Preserve a reference report and a copy of the original job where possible.
+3. Validate a separate candidate with emission physically inhibited, including controller acceptance, loaded bounds, pass settings and intended path. A file listing alone provides no evidence of rendering or execution.
+4. A powered mark still requires a validated marking job and supervised control path. LaserTool exports disabled jobs that may retain nonzero profile settings. LaserTool has no LEC run command. Never rely on file flags for safety.
+
 ## Checking a known circle
 
 In DAT inspector open the original file, select the vector record and click the value of NativeOutlineList. For supported line paths or a circle pair, the inspector shows the raw width and height across the entire list. Enter the known design width in mm (the diameter for a circle) to estimate stored units/mm. A width of 11,800 for a 20 mm circle suggests 590 units/mm. Use the width of the whole outline if it has several strokes. The estimate ignores placement transforms and never changes the profile. Unsupported commands suppress the estimate.

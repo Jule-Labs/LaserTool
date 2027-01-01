@@ -1,5 +1,7 @@
 # WinLase research compared with LaserTool
 
+**Implementation update.** The four recommendations below now have [diagnostic and offline comparison support](dat-workshop.md#controller-inspection-and-standalone-readiness). The comparison below records the original baseline. The USB save restriction is unchanged. The six firmware replay groups test DAT preparation. Remote API behavior was checked separately using loopback fixtures, without hardware.
+
 Baseline [9a7a9a6](https://github.com/Jule-Labs/LaserTool/tree/9a7a9a6). Compared WINLASE_LASER_PROTOCOL_SPEC.md v1.0 §14 with the Lanmark Remote API Programming Manual 20.015 (command entries below), LEC firmware release notes and the implementation. The research draws on WinLase 6 material. The desktop editor version alone cannot identify the target controller.
 
 **For the ML-7320D, establish the controller generation first.** LEC-1 / Platform 4.2 is a working hypothesis. No controller was contacted. The application version used in firmware replay (2.2.30.4) is not evidence of the installed version.
