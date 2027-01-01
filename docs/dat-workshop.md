@@ -51,6 +51,23 @@ Use **Setup → Controller files → Internal flash → Check firmware & jobs** 
 
 **Compare a saved inspection with a DAT offline** in Controller files accepts a controller inspection JSON followed by a single-object DAT with a decodable outline. It compares raw outline dimensions, center, pass settings and selected outline profile values. A question mark indicates missing data. Differences can come from coordinate conventions, transforms, rounding or different jobs. The comparison excludes fill and does not check every vector, verify a backup or predict delivered power.
 
+### Validate a disabled reference square
+
+Open **Setup → Controller files → Validate a disabled reference square**. Choose **Rehearse offline** to walk through one successful USB load with simulated controller replies. No address, firmware file or network is needed. The screen, JSON validation.simulated field and suggested report name identify a simulated run. The separate ARM regression below exercises the firmware reader.
+
+**Save reference DAT** writes a new LT2D16B2.dat without overwriting an existing file. The file is the managed replay fixture with a single centered square, disabled marking flags and zero power in all eight profiles. The 20,000-unit span is a raw dimension. Physical size depends on the controller. A SHA-256 check binds local validation to the fixture in the replay suite.
+
+**Controller workflow (tested on loopback only)**
+
+- The operator must independently isolate emission, keep SYSTEM ENABLE off and inhibit external starts. The Remote API cannot establish those conditions. Leave existing jobs intact. Do not clear an active job to make the check proceed.
+- The operator supplies the same file on the selected medium. For USB the directory is `\LEC\Jobs`. Nothing is uploaded automatically. Choose the matching storage in Controller files, then **Check firmware & jobs**. The review button appears only with application 2.2.30.4 and the reference filename listed.
+- Choose **Verify local copy and review load**. A local file picker verifies the exact bytes before a separate confirmation. The controller listing establishes only a name. The remote file could differ, even on a matching readback.
+- The session requires idle loading and execution, LANStream ownership, confirmed exclusive control and two checks for no active job. It makes at most one RAM load request, 205 for internal flash or 206 for USB. It never requests execution, activation of another job, motion, I/O changes or storage writes. It checks active name and index consistency, requests release and checks for LANStream ownership again. A timeout does not retry the load.
+- Save the report. **Readback matched** means the expected vector type, bounds, center, marking mode and eight raw profiles agreed. **Mismatch** lists observed differences. **Inconclusive** includes errors, unexpected objects, incomplete responses and unconfirmed release. Neither outcome nor filename certifies the path, file identity, physical calibration or safety.
+- After any attempted load assume the job may remain active. Verify machine state locally before resuming operation. No automatic unloading, restoration or control takeover is attempted on failure.
+
+**Firmware evidence** — The 2.2.30.4 [ARM replay](../scripts/lec-replay/marking.py) loads the same pinned file in three isolated guest instances. The unchanged instance retained its outline with no prepared setup or motion buffer. With internal enable and outline flags set only in RAM, the zero-power instance prepared five moves. With synthetic power 12.5, power map 0 and timing 50, the 56-byte setup changed only at two 16-bit fields (offsets 46 and 52, values 12 and 200). The 92-byte motion buffer was identical. This test ends at command preparation. It does not emulate optical output, external starts or the Remote API server.
+
 ### After removal of a PLC
 
 See the [AMADA ML-7300 operation manual](https://amadaweldtech.com/wp-content/uploads/2019/03/990-561J.pdf), chapter 3 section V, chapter 5 and appendix B. In WinLase, **Marker → Settings → Job Selection** maps input combinations to stored jobs. Applying this mode can immediately transfer job selection to external signals. **Job → Settings → External Start** belongs to the job. Automation objects can also wait for inputs or change user outputs. A recovered DAT cannot reconstruct the removed PLC program or demonstrate the current input assignments. Dedicated status and safety circuits have separate functions.

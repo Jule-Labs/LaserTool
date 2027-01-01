@@ -149,6 +149,8 @@ These work items can proceed offline alongside the reference-job work above. Kee
 | 19.7 | Relief | Slice depth maps into ordered passes, vary hatch angle and evaluate exposure. Require measured removal data for depth predictions. |
 | 19.8 | Independent validation | Preserve original circle and second job, compare geometry, scale, orientation and driver evidence. Physical validation requires an attended separate review. |
 
+[Reference validation](docs/dat-workshop.md#validate-a-disabled-reference-square) now covers a pinned disabled square, simulated Remote API load and readback, and three guest-only firmware preparation cases. LT-19.8 still needs independent controller evidence and physical measurements.
+
 Open firmware questions include circular interpolation, transforms, correction order, delay support, ignored properties and configuration backup. Record evidence and firmware version for each conclusion.
 
 ### LT-19 progress on main
