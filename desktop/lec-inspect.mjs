@@ -103,6 +103,23 @@ export function backupUSB(options,target,port=12500){
   return visitJob({...options,allowLoad:false},port,target);
 }
 
+// 20.015 commands 120 and 118 apply only to Platform 4.2.
+async function readStrategy(query,obj,warnings){
+  const reply=await query('120,'+obj.index);
+  if(!/^0,[0-4]$/.test(reply)){
+    warnings.push('Unknown marking mode for object '+obj.index);
+    return;
+  }
+  const mode=Number(reply.slice(2));
+  obj.strategy={mode,label:['Mark once','Repeat','2-pass Cut & Clean','3-pass Cut & Clean','4-pass Cut & Clean'][mode],passes:mode===1?null:mode||1};
+  if(mode===1){
+    const count=await query('118,'+obj.index);
+    const n=Number(count.slice(2));
+    obj.strategy.passes=/^0,[0-9]+$/.test(count)&&Number.isSafeInteger(n)&&n>1?n:null;
+    if(obj.strategy.passes===null)warnings.push('Repeat count unavailable for object '+obj.index);
+  }
+}
+
 async function visitJob({host,folder,name,versions,allowLoad=false},port,target){
   jobName(name);
   ensure(Array.isArray(versions)&&versions.length===3,'Check firmware & jobs first.');
@@ -194,6 +211,7 @@ async function visitJob({host,folder,name,versions,allowLoad=false},port,target)
             obj.size=[Math.abs(r-l),Math.abs(t-b)];
           }
           if(!obj.rect||!obj.center)report.warnings.push('Incomplete geometry for object '+i);
+          if(caps.platform==='4.2'&&caps.profiles.length)await readStrategy(query,obj,report.warnings);
           for(const [list,slot] of caps.profiles){
             const kind=list?'fill':'outline';
             const profile=await query(['116',i,list,slot].join(','));

@@ -7,7 +7,7 @@ const request={host:'127.0.0.1',folder:'flash',name:'Circle.dat',versions:['fpga
 async function fixture(patches={},options={}){
   const seen=[];
   const replies={43:'fpga,os,2.2.30.4',203:'0,Circle.dat,Unrelated.dat',204:'0,Circle.dat',209:'1',214:'JobIdle',5:'HostLANStream',2:'0',4:'4',3:'0',
-    218:'0,1,Circle.dat',210:'0,',211:'0,1','105,0':'0,0','103,0':'-200,200,200,-200','104,0':'0,0',...patches};
+    218:'0,1,Circle.dat',210:'0,',211:'0,1','120,0':'0,0','105,0':'0,0','103,0':'-200,200,200,-200','104,0':'0,0',...patches};
   const server=net.createServer(s=>{
     s.on('data',data=>{
       const cmd=data.toString().trim();seen.push(cmd);
@@ -22,7 +22,7 @@ async function fixture(patches={},options={}){
     if(options.inventory){const result=await inventory(request,port);options.trace?.push(...seen);return result}
     if(options.backup)return {seen,report:await backupUSB({...request,versions:['fpga','os','2.2.30.4']},'LT8F42D1.dat',port)};
     const report=await inspectJob({...request,...options},port);
-    assert.ok(seen.every(c=>/^(43|203|204|209|214|5|2|4|3|218|210|211|105,0|103,0|104,0|116,0,0,[0-7]|116,0,1,0|205,Circle\.dat)$/.test(c)));
+    assert.ok(seen.every(c=>/^(43|203|204|209|214|5|2|4|3|218|210|211|120,0|118,0|105,0|103,0|104,0|116,0,0,[0-7]|116,0,1,0|205,Circle\.dat)$/.test(c)));
     return {seen,report};
   }finally{server.close()}
 }
@@ -110,6 +110,7 @@ test('application version controls profile addressing and units',async()=>{
    const {seen,report}=await versionFixture(version,{'116,0,1,0':'0,'+Array(23).fill('9').join(',')});
    assert.deepEqual(seen.filter(x=>x.startsWith('116,')),['116,0,0,0','116,0,1,0']);
    assert.equal(report.coordinateUnit,'µm');
+   assert.ok(!seen.includes('120,0')&&!seen.includes('118,0'));
    assert.deepEqual(report.objects[0].profiles.map(p=>[p.kind,p.slot,p.values.laserPower]),[['outline',0,1],['fill',0,9]]);
    assert.ok(report.complete);
  }
@@ -152,4 +153,24 @@ test('failed catalogs preserve completed inventory and distinguish empty lists',
    assert.deepEqual(c.catalogs.lenses,patch[38]==='0,'?[]:null);
    assert.deepEqual(c.catalogs.lasers,patch[44]==='0'?[]:null);
  }
+});
+
+test('4.2 mode determines pass count source and preserves raw errors',async()=>{
+ for(const mode of [0,1,2,3,4]){
+   const {seen,report}=await fixture({'120,0':'0,'+mode,'118,0':'0,7'});
+   assert.deepEqual(seen.filter(x=>x==='118,0'),mode===1?['118,0']:[]);
+   assert.equal(report.objects[0].strategy.passes,[1,7,2,3,4][mode]);
+   assert.ok(report.complete);
+ }
+ for(const value of ['0,1','0,0','0,2.2','0,9007199254740993','109']){
+   const {report}=await fixture({'120,0':'0,1','118,0':value});
+   assert.equal(report.objects[0].strategy.passes,null);
+   assert.equal(report.control,'released');
+   assert.equal(report.complete,false);
+   assert.equal(report.objects[0].profiles.length,8);
+ }
+ const {seen,report}=await fixture({'120,0':'0,5'});
+ assert.ok(!seen.includes('118,0'));
+ assert.equal(report.complete,false);
+ assert.equal(seen.at(-1),'3');
 });

@@ -11,7 +11,7 @@ const seen=[];
 const server=net.createServer(socket=>{
  socket.on('data',data=>{
    const cmd=data.toString().trim();seen.push(cmd);
-   const answer={43:'fpga,os,2.2.40',203:'0,Circle.dat',49:'0,laser100.xml',50:'0,table.ctb',10:'590',38:'0,table.ctb,Wide lens',44:'0,laser100.xml,Test driver',209:'1',214:'1',5:'HostLANStream',2:'0',4:'4',218:'0,1,Circle.dat',210:'0,',211:'0,1','105,0':'0,0','103,0':'-25,25,25,-25','104,0':'0,0',3:'0'}[cmd]??(/^116,0,0,[0-7]$/.test(cmd)?'0,'+Array(23).fill('1').join(','):'8');
+   const answer={43:'fpga,os,2.2.40',203:'0,Circle.dat',49:'0,laser100.xml',50:'0,table.ctb',10:'590',38:'0,table.ctb,Wide lens',44:'0,laser100.xml,Test driver',209:'1',214:'1',5:'HostLANStream',2:'0',4:'4',218:'0,1,Circle.dat',210:'0,',211:'0,1','120,0':'0,1','118,0':'0,7','105,0':'0,0','103,0':'-25,25,25,-25','104,0':'0,0',3:'0'}[cmd]??(/^116,0,0,[0-7]$/.test(cmd)?'0,'+Array(23).fill('1').join(','):'8');
    socket.write(answer+'\n');
  });
 });
@@ -55,12 +55,14 @@ try{
  await p.click('#lecDriver summary');
  await p.click('#inspectActive');await p.waitForSelector('#jobDetails');
  assert.match(await p.innerText('#jobDetails'),/Inspection complete/);
+ assert.match(await p.innerText('#jobDetails'),/Repeat × 7/);
  await p.fill('#jobNotes','Reference circle');await p.click('#saveJobReport');
  await p.waitForFunction(()=>document.querySelector('#jobSaved').textContent.startsWith('Saved'));
  const r=JSON.parse(readFileSync(file));
  const {catalogs,...active}=r.inventoryConfiguration;
  assert.equal(catalogs.lasers[0].matchesActive,true);
  assert.deepEqual(active,{laser:'laser100.xml',lens:'table.ctb',kFactor:590});
+ assert.equal(r.objects[0].strategy.passes,7);
  assert.equal(r.notes,'Reference circle');assert.equal(r.control,'released');assert.deepEqual(r.objects[0].size,[50,50]);
  assert.equal(seen.at(-1),'3');assert.equal(r.objects[0].profiles.length,8);
  await p.screenshot({path:'build/inspection.png'});
