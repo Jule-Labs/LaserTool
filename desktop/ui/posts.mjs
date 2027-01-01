@@ -171,8 +171,8 @@ function installFiles(){
    if(r.load!=='not requested')lines.push('Flash job · '+r.load);
    if(r.error)lines.push(r.error);
    lines.push(...new Set(r.warnings));
-   if(r.objectCount!==undefined)lines.push(r.objectCount+' object(s) · field coordinates in bits');
-   for(const o of r.objects)lines.push('#'+o.index+' '+(o.label||'Unknown')+(o.size?' · '+o.size.join(' × '):'')+(o.center?' · centre '+o.center.join(', '):'')+' · '+o.profiles.length+' profiles');
+   if(r.objectCount!==undefined)lines.push(r.objectCount+' object(s) · coordinate units '+r.coordinateUnit);
+   for(const o of r.objects)lines.push('#'+o.index+' '+(o.label||'Unknown')+(o.size?' · '+o.size.join(' × '):'')+(o.center?' · centre '+o.center.join(', '):'')+' · '+o.profiles.length+' profiles'+(o.profiles.some(p=>p.list===1)?' (includes fill)':''));
    $('jobDetails').textContent=lines.join('\n');
    $('jobDetails').classList.toggle('error',!r.complete);
    $('jobResult').scrollIntoView({block:'nearest'});

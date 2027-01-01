@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import {once} from 'node:events';
 import {backupUSB,inspectJob,inventory} from '../desktop/lec-inspect.mjs';
-const request={host:'127.0.0.1',folder:'flash',name:'Circle.dat',versions:['fpga','os','2.1']};
+const request={host:'127.0.0.1',folder:'flash',name:'Circle.dat',versions:['fpga','os','2.2.30.4']};
 async function fixture(patches={},options={}){
   const seen=[];
-  const replies={43:'fpga,os,2.1',203:'0,Circle.dat,Unrelated.dat',204:'0,Circle.dat',209:'1',214:'JobIdle',5:'HostLANStream',2:'0',4:'4',3:'0',
+  const replies={43:'fpga,os,2.2.30.4',203:'0,Circle.dat,Unrelated.dat',204:'0,Circle.dat',209:'1',214:'JobIdle',5:'HostLANStream',2:'0',4:'4',3:'0',
     218:'0,1,Circle.dat',210:'0,',211:'0,1','105,0':'0,0','103,0':'-200,200,200,-200','104,0':'0,0',...patches};
   const server=net.createServer(s=>{
     s.on('data',data=>{
@@ -22,7 +22,7 @@ async function fixture(patches={},options={}){
     if(options.inventory)return await inventory(request,port);
     if(options.backup)return {seen,report:await backupUSB({...request,versions:['fpga','os','2.2.30.4']},'LT8F42D1.dat',port)};
     const report=await inspectJob({...request,...options},port);
-    assert.ok(seen.every(c=>/^(43|203|204|209|214|5|2|4|3|218|210|211|105,0|103,0|104,0|116,0,0,[0-7]|205,Circle\.dat)$/.test(c)));
+    assert.ok(seen.every(c=>/^(43|203|204|209|214|5|2|4|3|218|210|211|105,0|103,0|104,0|116,0,0,[0-7]|116,0,1,0|205,Circle\.dat)$/.test(c)));
     return {seen,report};
   }finally{server.close()}
 }
@@ -70,7 +70,7 @@ test('USB save scopes command 220 to active job, checks directory and releases',
   assert.equal(report.backup.state,'listed');
   assert.equal(report.control,'released');
   assert.deepEqual(seen,['43','203','209','214','5','2','4','209','214','218','204','209','214','218','220,LT8F42D1.dat','204','3']);
-  assert.throws(()=>backupUSB(request,'LT8F42D1.dat'),/version/);
+  assert.throws(()=>backupUSB({...request,versions:['fpga','os','2.1']},'LT8F42D1.dat'),/version/);
   assert.throws(()=>backupUSB(request,'../x.dat'),/filename/);
   assert.throws(()=>backupUSB({...request,allowLoad:true},'LT8F42D1.dat'),/active/);
 });
@@ -102,4 +102,30 @@ test('inventory reads active file names and KFactor, without inferring power or 
  const partial=await fixture({49:'0,driver.xml',50:'drop'},{inventory:true});
  assert.deepEqual(partial.configuration,{laser:'driver.xml',lens:null,kFactor:null,incomplete:true});
  assert.deepEqual(partial.names,result.names);
+});
+
+const versionFixture=(version,extra={})=>fixture({43:'fpga,os,'+version,...extra},{versions:['fpga','os',version]});
+test('application version controls profile addressing and units',async()=>{
+ for(const version of ['6.0.1.37','7.0.1.36']){
+   const {seen,report}=await versionFixture(version,{'116,0,1,0':'0,'+Array(23).fill('9').join(',')});
+   assert.deepEqual(seen.filter(x=>x.startsWith('116,')),['116,0,0,0','116,0,1,0']);
+   assert.equal(report.coordinateUnit,'µm');
+   assert.deepEqual(report.objects[0].profiles.map(p=>[p.kind,p.slot,p.values.laserPower]),[['outline',0,1],['fill',0,9]]);
+   assert.ok(report.complete);
+ }
+ const {seen,report}=await versionFixture('2.2.24.12');
+ assert.deepEqual(seen.filter(x=>x.startsWith('116,')),Array.from({length:8},(_,i)=>'116,0,0,'+i));
+ assert.equal(report.coordinateUnit,'bits');
+});
+test('skip unsupported profile reads and preserve partial inspection',async()=>{
+ for(const version of ['2.2.24.11','2.2.24','6.2.1','unknown','8.0.1.2']){
+   const {seen,report}=await versionFixture(version);
+   assert.ok(!seen.some(x=>x.startsWith('116,')));
+   assert.equal(report.complete,false);
+   assert.equal(report.control,'released');
+ }
+ const {report}=await versionFixture('7.0.1.37',{'116,0,1,0':'0,9'});
+ assert.equal(report.objects[0].profiles[1].values,null);
+ assert.equal(report.control,'released');
+ assert.ok(report.queries.some(q=>q.reply==='0,9'));
 });

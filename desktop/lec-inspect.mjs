@@ -29,6 +29,16 @@ async function session({host,folder},port,fn){
   finally{clearTimeout(timer);socket.destroy()}
 }
 
+// Manual 20.015, GetObjectProfile. Infer only documented application branches.
+function capabilities(application){
+  const match=/^(2\.2|6\.0|7\.0)\.(\d{1,5})(?:\.(\d{1,5}))?$/.exec(application);
+  if(!match)return {platform:null,units:'unknown',profiles:[]};
+  const [,branch,minor,patch]=match;
+  if(branch!=='2.2')return {platform:branch,units:'µm',profiles:[[0,0],[1,0]]};
+  const since=(n,b)=>Number(minor)>n||(Number(minor)===n&&Number(patch)>=b);
+  return {platform:'4.2',units:'bits',profiles:since(24,12)?Array.from({length:8},(_,i)=>[0,i]):[]};
+}
+
 export function inventory({host,folder},port=12500){
   return session({host,folder},port,async ask=>{
     const versions=(await ask(43)).split(',');
@@ -76,8 +86,10 @@ async function visitJob({host,folder,name,versions,allowLoad=false},port,target)
   jobName(name);
   ensure(Array.isArray(versions)&&versions.length===3,'Check firmware & jobs first.');
   ensure(!allowLoad||folder==='flash','Only existing internal jobs may be loaded.');
+  const caps=capabilities(versions[2]);
   const report={format:'LaserTool LEC inspection',schema:1,created:new Date().toISOString(),
-    folder,name,versions,units:'Controller field bits. Profile values are raw controller units.',
+    folder,name,versions,inferredPlatform:caps.platform,coordinateUnit:caps.units,
+    units:'Controller coordinates ('+caps.units+'). Profile values are raw controller units.',
     control:'not requested',load:'not requested',objects:[],warnings:[],queries:[]};
   if(target)report.backup={target,state:'not sent'};
   try{
@@ -146,6 +158,7 @@ async function visitJob({host,folder,name,versions,allowLoad=false},port,target)
         ensure(/^0,\d{1,6}$/.test(count),'Object count unavailable.');
         report.objectCount=Number(count.slice(2));
         if(report.objectCount>16)report.warnings.push('Limited to the first 16 objects.');
+        if(report.objectCount&&!caps.profiles.length)report.warnings.push('Profile queries skipped for unverified application version.');
         for(let i=0;i<Math.min(16,report.objectCount);i++){
           await idle();
           const type=await query('105,'+i);
@@ -160,16 +173,17 @@ async function visitJob({host,folder,name,versions,allowLoad=false},port,target)
             obj.size=[Math.abs(r-l),Math.abs(t-b)];
           }
           if(!obj.rect||!obj.center)report.warnings.push('Incomplete geometry for object '+i);
-          // Outline profiles 0–7 are common to firmware 2.x, 6.x and 7.x.
-          for(let slot=0;slot<8;slot++){
-            const profile=await query('116,'+i+',0,'+slot);
+          for(const [list,slot] of caps.profiles){
+            const kind=list?'fill':'outline';
+            const profile=await query(['116',i,list,slot].join(','));
             if(!profile.startsWith('0,')){
-              report.warnings.push('Outline profiles incomplete for object '+i+' from slot '+slot);
-              break;
+              report.warnings.push('Unavailable '+kind+' profile for object '+i+', slot '+slot);
+              if(caps.platform==='4.2')break;
+              continue;
             }
             const values=numbers(profile.slice(2),fields.length);
-            obj.profiles.push({slot,values:values?Object.fromEntries(fields.map((f,j)=>[f,values[j]])):null});
-            if(!values)report.warnings.push('Unrecognized profile layout. See raw reply for object '+i+', slot '+slot);
+            obj.profiles.push({list,kind,slot,values:values?Object.fromEntries(fields.map((f,j)=>[f,values[j]])):null});
+            if(!values)report.warnings.push('Unrecognized '+kind+' profile layout for object '+i+', slot '+slot);
           }
         }
         await idle();
