@@ -56,3 +56,4 @@
 #lecEvidence :is(td,th) {padding:5px 8px;overflow-wrap:anywhere;border-bottom:1px solid #375e4d}
 #lecEvidence :is(td,th):nth-child(2) {width:45%}
 #lecEvidence td:last-child {color:#b6c8c0}
+#lecVisitResult{white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto;margin-top:8px}

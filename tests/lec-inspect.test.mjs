@@ -276,3 +276,17 @@ test('partial evidence survives malformed I/O, missing media, unknown firmware a
   assert.equal(drop.snapshots.at(-1).state,'partial');
   assert.equal((await visit({43:'drop'})).report.state,'failed');
 });
+
+test('refused connection leaves a portable report without endpoint or stack',async()=>{
+  const server=net.createServer();
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  const port=server.address().port;
+  await new Promise(resolve=>server.close(resolve));
+  let saved;
+  const r=await firstVisit({host:request.host,save:async value=>{saved=structuredClone(value)}},port);
+  assert.equal(r.state,'failed');
+  assert.equal(r.error,'ECONNREFUSED');
+  assert.deepEqual(saved,r);
+  assert.equal(saved.queries[0].code,43);
+  assert.doesNotMatch(JSON.stringify(saved),/127\.0\.0\.1|stack/);
+});

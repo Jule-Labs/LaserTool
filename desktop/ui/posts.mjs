@@ -25,7 +25,19 @@ async function run(d,fn){
 }
 function installFiles(){
  const d=modal('lecBrowser','Controller files',`
-  <div class="post-row"><button id="lecInspect">Inspect local DAT or JOB…</button><button id="lecReport" disabled>Save report…</button></div>
+  <div class="post-grid">
+   <label>LEC IPv4 address<input id="lecHost" placeholder="192.168.1.100" autocomplete="off"></label>
+   <label>Storage<select id="lecFolder"><option value="flash">Internal flash</option><option value="usb">Attached USB</option></select></label>
+   </div>
+  <section class="post-hint" id="lecFirstVisit">
+   <strong>First connection · read-only diagnostics</strong>
+   <p>Enter the controller address above. Choose a new local file to start. Reads both job lists, configuration names, I/O levels and status. No FTP, exclusive control, job load or marking.</p>
+   <label>Optional notes<input id="lecVisitNotes" maxlength="1000" placeholder="Lens label, connected accessories, controller display…"></label>
+   <p>Review before sharing. The report includes filenames, device replies and your notes. Nothing is sent to us automatically.</p>
+   <button id="lecVisit" class="primary">Save first-visit report…</button>
+   <div id="lecVisitResult" role="status"></div>
+  </section>
+  <div class="post-row"><button id="lecInspect" >Inspect local DAT or JOB…</button><button id="lecReport" disabled>Save report…</button></div>
   <details><summary>Compare a saved inspection with a DAT offline</summary>
    <p>For one object, choose its controller report JSON and corresponding DAT. No connection needed.</p>
    <button id="lecReference">Choose report and DAT…</button>
@@ -39,10 +51,7 @@ function installFiles(){
    <button id="lecValidate" hidden>Verify local copy and review load…</button>
   </details>
   <div id="lecSummary"   hidden></div>
-  <div class="post-grid">
-   <label>LEC IPv4 address<input id="lecHost" placeholder="192.168.1.100" autocomplete="off"></label>
-   <label>Storage<select id="lecFolder"><option value="flash">Internal flash</option><option value="usb">Attached USB</option></select></label>
-   </div><div class="post-row"><button id="lecInventory">Check firmware &amp; jobs</button><span class="muted">Read only · no FTP login needed</span></div>
+<div class="post-row"><button id="lecInventory">Check firmware &amp; jobs</button><span class="muted">Read only · no FTP login needed</span></div>
   <div id="lecVersion" hidden></div>
   <div id="lecDifferences" role="status" class="error"></div>
   <details id="lecEvidence" hidden><summary>Compare controller and local DAT profile</summary>
@@ -253,6 +262,21 @@ function installFiles(){
    const file=await invoke('save-controller-report',{notes:$('jobNotes').value});
    $('jobSaved').textContent=file?'Saved '+file:'Cancelled.';
  });
+ $('lecVisit').onclick=()=>run(d,async()=>{
+   const result=$('lecVisitResult');
+   result.textContent='Choose a new file. Collection can take up to 30 seconds.';
+   try{
+     const r=await invoke('lec-first-visit',{host:$('lecHost').value.trim(),notes:$('lecVisitNotes').value});
+     if(!r){result.textContent='Cancelled. No connection requested.';return}
+     const lines=['Saved '+r.name+' · '+r.state+' · '+r.replies+' replies in '+r.elapsedMs+' ms'];
+     if(r.error)lines.push('Connection stopped · '+r.error+'. Keep the report for troubleshooting.');
+     if(r.application)lines.push('Application '+r.application+' · Owner '+(r.owner||'unknown')+' · Active job '+(r.active||'none reported'));
+     if(r.signals)lines.push('High at first sample · '+(Object.keys(r.signals).filter(k=>r.signals[k]).join(', ')||'none')+'. Levels cannot verify safety.');
+     if(r.warnings.length)lines.push(...r.warnings);
+     result.textContent=lines.join('\n');
+   }catch(e){result.textContent=e.message}
+ });
+ $('lecHost').addEventListener('input',()=>{$('lecVisitResult').textContent=''});
  $('lecInventory').onclick=()=>run(d,async()=>{
    resetReview();
    account();

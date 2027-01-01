@@ -293,6 +293,35 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         jobReport={...await validateProbe({...snapshot,name:probeName},bytes),inventoryConfiguration:snapshot.configuration,laserTool:app.getVersion()};
         return jobReport;
       }
+      if(action==='lec-first-visit'){
+        const {endpoint}=await import('./lec-transfer.mjs');
+        const host=payload.host;
+        endpoint({host,folder:'flash',user:'unused',password:''});
+        const result=await dialog.showSaveDialog(getWindow(),{
+          title:'Choose a new local report before reading controller status',
+          defaultPath:'LEC-first-visit-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json',
+          filters:[{name:'First visit diagnostics',extensions:['json']}]});
+        if(result.canceled||!result.filePath)return null;
+        const file=result.filePath;
+        if(!file.toLowerCase().endsWith('.json'))throw Error('Choose a new JSON file.');
+        const {version,revision=null}=require('../package.json');
+        const {firstVisit}=await import('./lec-inspect.mjs');
+        const build={version,revision,platform:process.platform,arch:process.arch,
+          osRelease:require('node:os').release(),electron:process.versions.electron};
+        let first=true;
+        const save=async report=>{
+          const text=JSON.stringify(report,null,2)+'\n';
+          if(first){
+            await fs.writeFile(file,text,{flag:'wx',mode:0o600});
+            first=false;
+          }else await atomicWrite(file,text);
+        };
+        const report=await firstVisit({host,build,notes:String(payload.notes||''),save});
+        return {name:path.basename(file),state:report.state,error:report.error,elapsedMs:report.elapsedMs,
+          replies:report.queries.filter(q=>q.reply!==undefined).length,warnings:report.warnings,
+          application:report.data.versions?.[2],owner:report.data.owner,active:report.data.activeJob?.name,
+          signals:report.data.ioFirst?.standard};
+      }
       if(action==='lec-inventory'){
         accounts.reset();inventorySnapshot=null;
         const result=await (await import('./lec-transfer.mjs')).inventory(payload);

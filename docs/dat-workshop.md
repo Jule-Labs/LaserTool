@@ -35,6 +35,14 @@ The default writer creates managed-style synthetic LECVector records with a job,
 
 Use a genuine reference of known size to check object order, profiles, scaling and coordinate origin. A matching read-back verifies the local codec only.
 
+## First connection report
+
+Open **Setup → Controller files**, enter the controller's known private IPv4 address and choose **Save first-visit report**. Choose a new local JSON filename. Leave the machine idle and keep emission and external starts inhibited. No test job, FTP login or USB stick is needed. The report starts before connection and is replaced atomically after each reply. A failed or partial report is useful. If the application closes unexpectedly, look for the last snapshot at the chosen path.
+
+The recorder connects only to the entered address on TCP 12500. It issues up to 20 fixed read requests, beginning with version identification. It stops after an unknown version or a transport failure. It never requests exclusive control, loads jobs, changes I/O, resets errors or starts marking. No background monitoring or automatic upload is involved.
+
+Check the JSON before sharing. It contains build and OS versions, optional notes, raw controller replies including stored job names, elapsed times, parsed I/O levels, driver and lens names, storage and historical errors. No FTP account is used. Interlock history can predate the visit. The two I/O snapshots show sampled bit levels only. They cannot determine wiring, PLC logic, transient events or physical safety. Extended bits only have meaning with the optional board fitted. The report is distinct from the separate, exclusive-control object inspection.
+
 ## ML-7320D with LEC-1
 
 Use **Setup → Controller files → Internal flash → Check firmware & jobs** to read the application version and job names. Record all three version strings. For the 8-79-xLx-xxx family AMADA lists 2.2.30.4 (4-66397-01). The [machine manual, 4-14](https://amadaweldtech.com/wp-content/uploads/2019/03/990-561J.pdf#page=115) specifies MFG-364 and warns that updates erase local files. The [posted MFG-372 procedure](https://amadaweldtech.com/wp-content/uploads/2019/02/MFG-372A.pdf) excludes LEC-1.

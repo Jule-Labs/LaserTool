@@ -33,6 +33,7 @@ try{
  const executablePath=process.env.LASERTOOL_EXECUTABLE;
  app=await electron.launch({...executablePath?{executablePath,args:[]}:{args:['.']},env:{...process.env,LASERTOOL_USER_DATA:dir,LASERTOOL_TEST_HIDDEN:'1'}});
  const p=await app.firstWindow();p.setDefaultTimeout(7500);
+ const firstFile=path.join(dir,'visit.json');
  const file=path.join(dir,randomUUID()+'.json');
  await app.evaluate(({dialog},file)=>{
    let confirm=false;
@@ -40,6 +41,30 @@ try{
    dialog.showSaveDialog=async()=>({canceled:false,filePath:file});
  },file);
  await ribbonClick(p,'#lecFiles');await p.fill('#lecHost','127.0.0.1');
+ await app.evaluate(({dialog},firstFile)=>{
+   let attempt=0;
+   dialog.showSaveDialog=async()=>({canceled:attempt++===0,filePath:firstFile});
+ },firstFile);
+ await p.fill('#lecVisitNotes','Controller on bench');
+ await p.click('#lecVisit');
+ await p.waitForFunction(()=>document.querySelector('#lecVisitResult').textContent.includes('Cancelled'));
+ assert.equal(seen.length,0);
+ await p.click('#lecVisit');
+ await p.waitForFunction(()=>document.querySelector('#lecVisitResult').textContent.includes('Saved visit.json'));
+ const visit=JSON.parse(readFileSync(firstFile));
+ if(executablePath&&visit.build.revision)assert.match(visit.build.revision.commit,/^[a-f0-9]{40}$/);
+ assert.equal(visit.data.versions[2],'2.2.40');
+ assert.equal(visit.notes,'Controller on bench');
+ assert.equal(visit.state,'partial');
+ assert.equal(visit.queries.length,20);
+ assert.ok(!seen.some(c=>['2','3','205','206','207','208','220'].includes(c.split(',')[0])));
+ assert.doesNotMatch(JSON.stringify(visit),/127\.0\.0\.1|password/);
+ await p.click('#lecVisit');
+ await p.waitForFunction(()=>document.querySelector('#lecVisitResult').textContent.includes('EEXIST'));
+ assert.equal(seen.length,20);
+ assert.deepEqual(JSON.parse(readFileSync(firstFile)),visit);
+ seen.length=0;
+ await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file})},file);
  await p.click('#lecInventory');await p.waitForSelector('#inspectActive');
  assert.equal(await p.inputValue('#inspectChoice'),'Circle.dat');
  await p.click('#inspectActive');await p.waitForFunction(()=>document.querySelector('#lecBrowser .post-status').textContent==='Cancelled.');
