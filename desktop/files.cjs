@@ -245,6 +245,19 @@ function installFiles(ipcMain, getWindow, page, binary, lab) {
         else await atomicWrite(result.filePath,data);
         return {name:path.basename(result.filePath),size:Buffer.byteLength(data),arcReport};
       }
+      if(action==='compare-lec-reference'){
+        const pick=async(title,ext)=>{
+          const result=await dialog.showOpenDialog(getWindow(),{title,properties:['openFile'],filters:[{name:ext.toUpperCase(),extensions:[ext]}]});
+          return result.canceled?null:result.filePaths[0];
+        };
+        const json=await pick('Choose a saved controller inspection','json');
+        if(!json)return null;
+        const report=JSON.parse(await readBounded(json,4*1024*1024));
+        const file=await pick('Choose the corresponding single-object DAT','dat');
+        if(!file)return null;
+        const {compareReference}=await import('./lec-compare.mjs');
+        return [path.basename(json)+' → '+path.basename(file),...compareReference(report,await readBounded(file,10*1024*1024,true))];
+      }
       if(action==='lec-inventory'){
         accounts.reset();inventorySnapshot=null;
         const result=await (await import('./lec-transfer.mjs')).inventory(payload);

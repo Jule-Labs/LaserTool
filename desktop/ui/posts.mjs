@@ -26,7 +26,12 @@ async function run(d,fn){
 function installFiles(){
  const d=modal('lecBrowser','Controller files',`
   <div class="post-row"><button id="lecInspect">Inspect local DAT or JOB…</button><button id="lecReport" disabled>Save report…</button></div>
-  <div id="lecSummary" hidden></div>
+  <details><summary>Compare a saved inspection with a DAT offline</summary>
+   <p>For one object, choose its controller report JSON and corresponding DAT. No connection needed.</p>
+   <button id="lecReference">Choose report and DAT…</button>
+   <pre id="lecReferenceRows" role="status" style="max-height:240px;overflow:auto;white-space:pre-wrap"></pre>
+  </details>
+  <div id="lecSummary"  hidden></div>
   <div class="post-grid">
    <label>LEC IPv4 address<input id="lecHost" placeholder="192.168.1.100" autocomplete="off"></label>
    <label>Storage<select id="lecFolder"><option value="flash">Internal flash</option><option value="usb">Attached USB</option></select></label>
@@ -83,6 +88,12 @@ function installFiles(){
    details.push(...report.warnings,'SHA-256 '+report.sha256);
    $('lecSummary').textContent=details.join('\n');$('lecSummary').hidden=false;$('lecReport').disabled=false;
  }
+ $('lecReference').onclick=()=>run(d,async()=>{
+   $('lecReferenceRows').textContent='';
+   const rows=await invoke('compare-lec-reference');
+   if(rows)$('lecReferenceRows').textContent=rows.join('\n');
+   status(d,rows?'Compared locally. Files unchanged.':'Cancelled.');
+ });
  $('lecInspect').onclick=()=>run(d,async()=>{
    const result=await invoke('inspect-dat');
    if(result){summary(result.report);status(d,'Original unchanged. Save the report for comparison.')}

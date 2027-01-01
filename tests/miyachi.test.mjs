@@ -337,3 +337,19 @@ test('native hatch source builds disabled arrays in either order without mutatin
  }
  assert.throws(()=>encodeDAT(source,layout,null,null,{...opts,managed:false}),/managed/);
 });
+
+import {compareReference} from '../desktop/lec-compare.mjs';
+test('reference comparison requires one readable object and separates raw numbers from missing evidence',()=>{
+ const l=project();l.layers[1].include=false;
+ l.layers[0].miyachi={'Profiles.LaserPower.0':50};
+ const data=encodeDAT(doc,l);
+ const report={format:'LaserTool LEC inspection',schema:1,objectCount:1,objects:[{index:0,size:[1000,2000],profiles:[{slot:0,values:{laserPower:0}},{slot:0,list:1,values:{laserPower:13}}]}]};
+ const lines=compareReference(report,data);
+ assert.ok(lines.includes('Width  1000 → 1000'));
+ assert.ok(lines.includes('LaserPower  0 → 50  ≠'));
+ assert.equal(lines.filter(x=>x.startsWith('LaserPower')).length,1);
+ assert.ok(lines.includes('Mark mode  ? → ?'));
+ assert.throws(()=>compareReference(report,data.subarray(0,100)));
+ assert.throws(()=>compareReference(report,encodeDAT(doc,project())));
+ assert.throws(()=>compareReference({...report,objectCount:2},data));
+});

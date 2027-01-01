@@ -1,6 +1,8 @@
 import {ribbonClick} from './workspace-test-ui.mjs';
 import {_electron as electron} from 'playwright';
-import {mkdtempSync,readFileSync} from 'node:fs';
+import {encodeDAT} from '../desktop/miyachi.mjs';
+import {newProject} from '../desktop/ui/project.mjs';
+import {mkdtempSync,readFileSync,writeFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import net from 'node:net';
@@ -65,6 +67,18 @@ try{
  assert.equal(r.objects[0].strategy.passes,7);
  assert.equal(r.notes,'Reference circle');assert.equal(r.control,'released');assert.deepEqual(r.objects[0].size,[50,50]);
  assert.equal(seen.at(-1),'3');assert.equal(r.objects[0].profiles.length,8);
+ const dat=path.join(dir,'reference.dat');
+ const doc={paths:[{layer:'Outline',closed:false,points:[{x:0,y:0},{x:1,y:2}]}]};
+ writeFileSync(dat,encodeDAT(doc,newProject(doc,{groups:[{dx:0,dy:0,items:[{index:0,dx:0,dy:0}]}]})));
+ await app.evaluate(({dialog},paths)=>{
+   dialog.showOpenDialog=async()=>({canceled:false,filePaths:[paths.shift()]});
+ },[file,dat]);
+ const count=seen.length;
+ await p.click('#lecReferenceRows >> xpath=../summary');
+ await p.click('#lecReference');
+ await p.waitForFunction(()=>document.querySelector('#lecReferenceRows').textContent.includes('Outline present'));
+ assert.match(await p.innerText('#lecReferenceRows'),/Width  50 → 1000/);
+ assert.equal(seen.length,count);
  await p.screenshot({path:'build/inspection.png'});
  console.log('Controller UI, cancellation, report and release passed');
 }finally{server.close();if(app)await app.evaluate(({app})=>app.exit(0)).catch(()=>{})}
