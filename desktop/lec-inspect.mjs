@@ -4,23 +4,30 @@ import {endpoint,jobName} from './lec-transfer.mjs';
 function ensure(ok,message){if(!ok)throw Error(message)}
 // One LF-framed request at a time. Never reuse a connection after a framing failure.
 
-async function session({host,folder},port,fn){
+async function session({host,folder},port,fn,transport){
   endpoint({host,folder,user:'unused',password:''});
   ensure(port===12500||host==='127.0.0.1','Test ports are loopback only');
+  const start=performance.now();
   const socket=net.createConnection({host,port,family:4});
+  if(transport)socket.once('connect',()=>{transport.connectMs=Math.round((performance.now()-start)*10)/10});
   const timer=setTimeout(()=>socket.destroy(Error('LEC session timed out')),30000);
   socket.setTimeout(4000,()=>socket.destroy(Error('LEC response timed out')));
   const chunks=socket[Symbol.asyncIterator]();
   let pending='';
-  async function ask(code){
+  async function ask(code,trace){
     ensure(!socket.destroyed,'Controller disconnected');
     socket.write(code+'\n');
     while(!pending.includes('\n')){
       const next=await chunks.next();
       ensure(!next.done,'LEC closed before replying');
+      if(trace){
+        trace.receivedBytes=(trace.receivedBytes||0)+next.value.length;
+        trace.chunks=(trace.chunks||0)+1;
+      }
       pending+=next.value.toString('latin1');
       ensure(pending.length<=65536,'Oversized LEC reply');
     }
+    if(trace)trace.ending=pending.endsWith('\r\n')?'CRLF':'LF';
     const cells=pending.split('\n');
     ensure(cells.length===2&&!cells[1],'Unexpected extra LEC messages');
     pending='';
@@ -52,6 +59,12 @@ function catalog(reply,active){
     entries.push({filename,displayName:parts[i+1].trim(),matchesActive:active?filename.toLowerCase()===active.toLowerCase():null});
   }
   return entries;
+}
+
+export async function firstVisit({host,build,notes='',save},port=12500){
+  const {collect}=await import('./lec-first-visit.mjs');
+  return collect({host,build,notes,save,catalog,capabilities,
+    connect:(run,trace)=>session({host,folder:'flash'},port,run,trace)});
 }
 
 export function inventory({host,folder},port=12500){
@@ -176,9 +189,12 @@ async function visitJob({host,folder,name,versions,allowLoad=false},port,target,
         return send(code);
       }
       async function query(code){
-        const row={command:String(code)};
+        const row={command:String(code),at:new Date().toISOString()};
+        const start=performance.now();
         report.queries.push(row);
-        const value=await ask(code);
+        let value;
+        try{value=await ask(code)}
+        finally{row.elapsedMs=Math.round((performance.now()-start)*10)/10}
         ensure(value.length<=4096,'Reply exceeds diagnostic limit.');
         row.reply=value;
         return value;

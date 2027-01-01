@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import {once} from 'node:events';
-import {backupUSB,inspectJob,inventory} from '../desktop/lec-inspect.mjs';
+import {backupUSB,inspectJob,inventory,firstVisit} from '../desktop/lec-inspect.mjs';
 import {validateProbe,rehearseProbe} from '../desktop/lec-inspect.mjs';
 import {makeProbe,probeName} from '../desktop/lec-validation.mjs';
 const request={host:'127.0.0.1',folder:'flash',name:'Circle.dat',versions:['fpga','os','2.2.30.4']};
@@ -21,6 +21,11 @@ async function fixture(patches={},options={}){
   server.listen(0,'127.0.0.1');await once(server,'listening');
   try{
     const port=server.address().port;
+    if(options.visit){
+      const snapshots=[];
+      const report=await firstVisit({host:request.host,save:async r=>snapshots.push(structuredClone(r))},port);
+      return {seen,snapshots,report};
+    }
     if(options.probe)return {seen,report:await validateProbe({...request,folder:options.folder,name:probeName},makeProbe(),port)};
     if(options.inventory){const result=await inventory(request,port);options.trace?.push(...seen);return result}
     if(options.backup)return {seen,report:await backupUSB({...request,versions:['fpga','os','2.2.30.4']},'LT8F42D1.dat',port)};
@@ -235,4 +240,39 @@ test('geometry, mode and nonzero profile power differences are explicit',async()
   assert.equal(report.validation.outcome,'mismatch');
   assert.deepEqual(report.validation.differences.map(d=>d.field),['Mark once','Left','Slot 7 laserPower']);
   assert.equal(report.complete,false);
+});
+
+const visit=(extra={})=>fixture({43:'alpha,ce,2.2.30.4',31:['131089,2147483648','131088,0'],33:'7',41:'0,1,0',
+  67:'3',24:'789',52:'0,1024,0',49:'0,driver.xml',50:'0,table.ctb',10:'590',38:'0,table.ctb,Test',
+  44:'0,driver.xml,Test',...extra},{visit:true});
+test('first visit captures two I/O snapshots and only documented getters',async()=>{
+  const {seen,snapshots,report:r}=await visit();
+  assert.deepEqual(seen,['43','5','209','214','31','210','49','50','10','203','218','67','33','41','24','52','38','44','204','31']);
+  assert.equal(r.state,'complete');
+  assert.equal(r.data.ioFirst.standard['Start Mark'],1);
+  assert.equal(r.data.ioFirst.extendedIfInstalled['User Out 20'],1);
+  assert.deepEqual(r.data.changedStandardSignals,['User In 1']);
+  assert.equal(r.data.freeStorage.usbKB,0);
+  assert.equal(r.data.outputPreferences.settingRequiresControl,false);
+  assert.ok(r.queries.every(q=>q.elapsedMs>=0&&q.ending==='CRLF'&&q.receivedBytes>0));
+  assert.ok(r.transport.connectMs>=0);
+  assert.equal(snapshots[0].queries.length,0);
+  assert.deepEqual(snapshots.at(-1),r);
+  assert.doesNotMatch(JSON.stringify(r),/127\.0\.0\.1|password/);
+});
+test('partial evidence survives malformed I/O, missing media, unknown firmware and dropped connections',async()=>{
+  const {report:r}=await visit({31:'262144,0',204:'8',218:'109',210:'0,127.0.0.1'});
+  assert.equal(r.state,'partial');
+  assert.equal(r.data.ioFirst,undefined);
+  assert.deepEqual(r.data.activeJob,{present:false});
+  assert.equal(r.data.historicalError,'0,[controller]');
+  const u=await visit({43:'other,version,9.0.1.1'});
+  assert.deepEqual(u.seen,['43']);
+  assert.equal(u.report.state,'partial');
+  const drop=await visit({49:'drop'});
+  assert.equal(drop.report.state,'partial');
+  assert.equal(drop.report.queries.at(-1).code,49);
+  assert.equal(drop.report.data.owner,'HostLANStream');
+  assert.equal(drop.snapshots.at(-1).state,'partial');
+  assert.equal((await visit({43:'drop'})).report.state,'failed');
 });
