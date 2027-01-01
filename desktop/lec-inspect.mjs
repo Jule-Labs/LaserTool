@@ -1,3 +1,4 @@
+import {probeName,verifyProbe,makeProbe,evaluateProbe} from './lec-validation.mjs';
 import net from 'node:net';
 import {endpoint,jobName} from './lec-transfer.mjs';
 function ensure(ok,message){if(!ok)throw Error(message)}
@@ -82,9 +83,9 @@ export function inventory({host,folder},port=12500){
 // Miyachi 990-561J, Appendix D. No generic command entry point.
 const types=['Polyline','Barcode','Text','Bitmap','Vector graphic','Point','Line','Polygon','Rectangle','Rounded rectangle','Spiral'];
 const fields='markSpeed jumpSpeed jumpDelay markDelay polyDelay laserPower laserOffDelay laserOnDelay zAxis frequency pulseWidth eightBitWord variJumpDelay variJumpLength wobbleAmplitude wobbleFrequency powerReset variPolyDelay powerRampStart powerRampEnd powerRampStartRate powerRampEndRate powerRampEndTime'.split(' ');
-function numbers(reply,length){
+function numbers(reply,length,allowStatus=true){
   const a=reply.split(',');
-  if(a.length===length+1&&a[0]==='0')a.shift();
+  if(allowStatus&&a.length===length+1&&a[0]==='0')a.shift();
   if(a.length!==length||a.some(v=>!v.trim()||!Number.isFinite(Number(v))))return null;
   return a.map(Number);
 }
@@ -120,7 +121,35 @@ async function readStrategy(query,obj,warnings){
   }
 }
 
-async function visitJob({host,folder,name,versions,allowLoad=false},port,target){
+// A validation session has a smaller command set than ordinary inspection.
+// It cannot activate another job, execute, change settings, save or retry a load.
+export async function validateProbe({host,folder,versions,name},bytes,port=12500){
+  verifyProbe(bytes);
+  ensure(name===probeName&&['usb','flash'].includes(folder),'Select the reference square in the controller inventory.');
+  ensure(versions?.[2]==='2.2.30.4','Validation requires application 2.2.30.4.');
+  return visitJob({host,folder,name,versions},port,null,'controller');
+}
+
+export function rehearseProbe(){
+  makeProbe();
+  return visitJob({folder:'usb',name:probeName,versions:['simulation','simulation','2.2.30.4']},null,null,'simulation');
+}
+
+async function simulatedSession(_endpoint,_port,run){
+  let loaded=false;
+  await run(async code=>{
+    const cmd=String(code);
+    if(cmd==='206,'+probeName&&!loaded){loaded=true;return '0'}
+    if(/^116,0,0,[0-7]$/.test(cmd))return '0,150,500'+',0'.repeat(21);
+    const reply=({43:'simulation,simulation,2.2.30.4',204:'0,'+probeName,209:'JobIdle',214:'JobIdle',
+      5:'HostLANStream',2:'0',4:'InControl',218:loaded?'0,1,'+probeName:'109',210:'0,',211:'0,1',
+      '105,0':'0,4','103,0':'-10000,10000,10000,-10000','104,0':'0,0','120,0':'0,0',3:'0'})[cmd];
+    ensure(reply!==undefined,'Unexpected simulation command');
+    return reply;
+  });
+}
+
+async function visitJob({host,folder,name,versions,allowLoad=false},port,target,validation){
   jobName(name);
   ensure(Array.isArray(versions)&&versions.length===3,'Check firmware & jobs first.');
   ensure(!allowLoad||folder==='flash','Only existing internal jobs may be loaded.');
@@ -131,7 +160,20 @@ async function visitJob({host,folder,name,versions,allowLoad=false},port,target)
     control:'not requested',load:'not requested',objects:[],warnings:[],queries:[]};
   if(target)report.backup={target,state:'not sent'};
   try{
-    await session({host,folder},port,async ask=>{
+    const connect=validation==='simulation'?simulatedSession:session;
+    await connect({host,folder},port,async send=>{
+      const listCode=folder==='flash'?203:204;
+      const loadCode=(folder==='flash'?'205,':'206,')+name;
+      const allowed=new Set(['43',String(listCode),'209','214','5','2','4','218','210','211','3',
+        '105,0','103,0','104,0','120,0','118,0',...Array.from({length:8},(_,i)=>'116,0,0,'+i)]);
+      let loadSent=false;
+      function ask(code){
+        if(validation){
+          if(code===loadCode&&!loadSent)loadSent=true;
+          else ensure(allowed.has(String(code)),'Command outside validation scope.');
+        }
+        return send(code);
+      }
       async function query(code){
         const row={command:String(code)};
         report.queries.push(row);
@@ -148,11 +190,13 @@ async function visitJob({host,folder,name,versions,allowLoad=false},port,target)
       }
       const version=await query(43);
       ensure(version===versions.join(','),'Controller version changed. Check firmware & jobs again.');
-      const [ok,...jobs]=(await ask(folder==='flash'?203:204)).split(',');
+      const [ok,...jobs]=(await ask(listCode)).split(',');
       ensure(ok==='0'&&jobs.includes(name),'Selected job is no longer listed.');
+      if(validation)ensure(jobs.filter(j=>j.trim().toLowerCase()===name.toLowerCase()).length===1,'Ambiguous candidate filename.');
       await idle();
       const prior=await query(5);
       ensure(['HostLANStream','HostPendant','HostGUI'].includes(prior),'Another interface has control or the current host is unknown.');
+      if(validation)ensure(prior==='HostLANStream','Validation requires LANStream ownership before and after the session.');
       report.control='unconfirmed';
       const grant=await query(2);
       if(grant!=='0'){
@@ -163,10 +207,16 @@ async function visitJob({host,folder,name,versions,allowLoad=false},port,target)
         ensure(['4','InControl','In Control'].includes(await query(4)),'Host control not verified.');
         await idle();
         let reply=await query(218);
+        if(validation){
+          ensure(reply==='109','An active job exists or cannot be ruled out. No load requested.');
+          await idle();
+          ensure(['4','InControl','In Control'].includes(await query(4)),'Lost control before load.');
+          ensure(await query(218)==='109','Active job changed before load.');
+        }
         if(reply==='109'){
-          ensure(allowLoad,'No active job. Select the original at the controller or allow loading from flash.');
+          ensure(validation||allowLoad,'No active job. Select the original at the controller or allow loading from flash.');
           report.load='requested';
-          ensure(await query('205,'+name)==='0','Controller declined to load the job.');
+          ensure(await query(loadCode)==='0','Controller declined to load the job.');
           report.load='loaded into RAM';
           await idle();
           reply=await query(218);
@@ -192,14 +242,18 @@ async function visitJob({host,folder,name,versions,allowLoad=false},port,target)
         }
         // This is historical and can predate our session (manual D, GetLastError).
         report.lastServerError=await query(210);
+        if(validation&&!/^0,/.test(report.lastServerError))
+          report.warnings.push('Controller error status unclear or nonzero. This may predate the load.');
         const count=await query(211);
         ensure(/^0,\d{1,6}$/.test(count),'Object count unavailable.');
         report.objectCount=Number(count.slice(2));
+        if(validation)ensure(report.objectCount===1,'Expected one reference object. Stopped before reading profiles.');
         if(report.objectCount>16)report.warnings.push('Limited to the first 16 objects.');
         if(report.objectCount&&!caps.profiles.length)report.warnings.push('Profile queries skipped for unverified application version.');
         for(let i=0;i<Math.min(16,report.objectCount);i++){
           await idle();
           const type=await query('105,'+i);
+          if(validation)ensure(type==='0,4','Expected a single vector graphic. Stopped before reading profiles.');
           const obj={index:i,profiles:[]};report.objects.push(obj);
           if(!/^0,\d+$/.test(type)){report.warnings.push('Object '+i+' type unavailable.');continue}
           obj.type=Number(type.slice(2));obj.label=types[obj.type]||'Other';
@@ -220,16 +274,25 @@ async function visitJob({host,folder,name,versions,allowLoad=false},port,target)
               if(caps.platform==='4.2')break;
               continue;
             }
-            const values=numbers(profile.slice(2),fields.length);
+            const values=numbers(profile.slice(2),fields.length,false);
             obj.profiles.push({list,kind,slot,values:values?Object.fromEntries(fields.map((f,j)=>[f,values[j]])):null});
             if(!values)report.warnings.push('Unrecognized '+kind+' profile layout for object '+i+', slot '+slot);
           }
         }
         await idle();
-        ensure(active(await query(218),name),'Active job changed during inspection.');
+        if(validation)ensure(['4','InControl','In Control'].includes(await query(4)),'Lost control during validation.');
+        const finalJob=await query(218);
+        ensure(validation?finalJob===reply:active(finalJob,name),'Active job changed during inspection.');
       }finally{
-        if(await query(3)==='0')report.control='released';
-        else throw Error('Release not acknowledged.');
+        try{
+          if(await query(3)==='0'){
+            if(validation&&await query(5)!=='HostLANStream')report.error='Return to LANStream not verified.';
+            else report.control='released';
+          }
+          else report.error='Release not acknowledged.';
+        }catch{
+          report.error='Release reply unavailable.';
+        }
       }
     });
   }catch(e){
@@ -237,5 +300,9 @@ async function visitJob({host,folder,name,versions,allowLoad=false},port,target)
   }
   if(report.control==='unconfirmed')report.warnings.unshift('Control release unconfirmed. Verify controller state locally before further use.');
   report.complete=!report.error&&!report.warnings.length;
+  if(validation){
+    report.validation=evaluateProbe(report,validation==='simulation');
+    report.complete=report.validation.outcome==='readback matched';
+  }
   return report;
 }

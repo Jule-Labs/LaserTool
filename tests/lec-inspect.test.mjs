@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import {once} from 'node:events';
 import {backupUSB,inspectJob,inventory} from '../desktop/lec-inspect.mjs';
+import {validateProbe,rehearseProbe} from '../desktop/lec-inspect.mjs';
+import {makeProbe,probeName} from '../desktop/lec-validation.mjs';
 const request={host:'127.0.0.1',folder:'flash',name:'Circle.dat',versions:['fpga','os','2.2.30.4']};
 async function fixture(patches={},options={}){
   const seen=[];
@@ -19,6 +21,7 @@ async function fixture(patches={},options={}){
   server.listen(0,'127.0.0.1');await once(server,'listening');
   try{
     const port=server.address().port;
+    if(options.probe)return {seen,report:await validateProbe({...request,folder:options.folder,name:probeName},makeProbe(),port)};
     if(options.inventory){const result=await inventory(request,port);options.trace?.push(...seen);return result}
     if(options.backup)return {seen,report:await backupUSB({...request,versions:['fpga','os','2.2.30.4']},'LT8F42D1.dat',port)};
     const report=await inspectJob({...request,...options},port);
@@ -173,4 +176,62 @@ test('4.2 mode determines pass count source and preserves raw errors',async()=>{
  assert.ok(!seen.includes('118,0'));
  assert.equal(report.complete,false);
  assert.equal(seen.at(-1),'3');
+});
+
+const probeReply='0,1,'+probeName;
+const probeProfile='0,150,500'+',0'.repeat(21);
+function probe(patches={},folder='usb'){
+  return fixture({
+    203:'0,'+probeName,204:'0,'+probeName,218:['109','109',probeReply,probeReply],
+    ['205,'+probeName]:'0',['206,'+probeName]:'0','105,0':'0,4','103,0':'-10000,10000,10000,-10000',
+    ...Object.fromEntries(Array.from({length:8},(_,i)=>['116,0,0,'+i,probeProfile])),...patches
+  },{probe:true,folder});
+}
+test('only the pinned reference and expected firmware reach validation',async()=>{
+  await assert.rejects(validateProbe({...request,name:probeName},Buffer.alloc(10)),/unchanged/);
+  await assert.rejects(validateProbe(request,makeProbe()),/reference square/);
+  await assert.rejects(validateProbe({...request,name:probeName,versions:['a','b','2.1']},makeProbe()),/2.2.30/);
+  const r=await rehearseProbe();
+  assert.ok(r.complete&&r.validation.simulated);
+  assert.equal(r.validation.remoteBytesVerified,false);
+});
+test('validation uses one scoped RAM load and readback, never execute, activate, save or write I/O',async()=>{
+  for(const folder of ['usb','flash']){
+    const {seen,report}=await probe({},folder);
+    assert.deepEqual(seen,['43',folder==='usb'?'204':'203','209','214','5','2','4','209','214','218',
+      '209','214','4','218',(folder==='usb'?'206,':'205,')+probeName,'209','214','218','210','211',
+      '209','214','105,0','103,0','104,0','120,0',...Array.from({length:8},(_,i)=>'116,0,0,'+i),
+      '209','214','4','218','3','5']);
+    assert.ok(report.complete&&!report.validation.simulated);
+    assert.equal(report.validation.outcome,'readback matched');
+    assert.equal(report.control,'released');
+  }
+});
+test('never load over an active or ambiguous selection or without idle and exclusive control',async()=>{
+  for(const patch of [{218:probeReply},{218:['109',probeReply]},{218:'8'},{204:'0,other.dat'},
+    {204:'0,'+probeName+','+probeName.toLowerCase()},{5:'HostLocalIO'},{5:'HostPendant'},
+    {209:'Busy'},{214:['1','1','Busy']},{2:'55'},{4:['4','5']},{43:'fpga,os,changed'}]){
+    const {seen,report}=await probe(patch);
+    assert.equal(report.validation.outcome,'inconclusive');
+    assert.ok(!seen.some(c=>c.startsWith('206,')));
+    if(seen.includes('2')&&!patch[2])assert.deepEqual(seen.slice(-2),['3','5']);
+  }
+});
+test('interrupted or inconsistent validation never retries or reports a match',async()=>{
+  for(const patch of [{['206,'+probeName]:'drop'},{['206,'+probeName]:'8'},{218:['109','109','109']},
+    {218:['109','109',probeReply,'0,2,'+probeName]},{211:'0,2'},{210:'19,error'},{'105,0':'0,109'},
+    {'116,0,0,0':'0,1'},{4:['4','4','5']},{214:['1','1','1','Busy']},{5:['HostLANStream','HostGUI']},{3:'drop'},{3:'8'}]){
+    const {seen,report}=await probe(patch);
+    assert.equal(seen.filter(x=>x.startsWith('206,')).length,1);
+    assert.equal(report.validation.outcome,'inconclusive');
+    assert.equal(report.complete,false);
+    if(patch[3])assert.equal(report.control,'unconfirmed');
+  }
+});
+test('geometry, mode and nonzero profile power differences are explicit',async()=>{
+  const vals=probeProfile.split(',');vals[6]='12.5';
+  const {report}=await probe({'103,0':'-9999,10000,10000,-10000','120,0':'0,2','116,0,0,7':vals.join(',')});
+  assert.equal(report.validation.outcome,'mismatch');
+  assert.deepEqual(report.validation.differences.map(d=>d.field),['Mark once','Left','Slot 7 laserPower']);
+  assert.equal(report.complete,false);
 });
