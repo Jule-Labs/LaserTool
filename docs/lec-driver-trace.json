@@ -1,0 +1,188 @@
+{
+  "boundary": "Windows CE WriteFile through emulated FPGA.dll MEC_Write queue, synthetic shared pool",
+  "firmware": "LEC-1 2.2.30.4",
+  "localDAT": "2d16b246b15b9edc9863453e4ee7ab8455a48a4d6441ca7ca8104a63403a1828",
+  "synthetic": {
+    "powerMap": 0,
+    "timing": 50,
+    "power": 12.5,
+    "KFactor": 590
+  },
+  "cases": {
+    "disabled": {
+      "queuedBytesPerSegment": [
+        44,
+        4,
+        4
+      ],
+      "driverError": null,
+      "segmentCapacity": 256,
+      "attemptedWriteSizes": [
+        44,
+        4,
+        4
+      ],
+      "failedWrites": [],
+      "processReturn": 0,
+      "exitBranch": "complete",
+      "acceptedBytes": 52,
+      "packetSHA256": [
+        "5daf2bc5171311910bdfc22fe17ce675c10c544c0c5e151d7faba223c7bf6415",
+        "daaf62de76f04e09a55d751f98b97c440bd2dba3f4d9d55a6e93ce8446266f92",
+        "46f83e3a0dcc4f04f3eecc056ca777afc551ff50c61ae15f1486e3497cd51bfb"
+      ]
+    },
+    "zero": {
+      "queuedBytesPerSegment": [
+        44,
+        4,
+        56,
+        92,
+        4
+      ],
+      "driverError": null,
+      "segmentCapacity": 256,
+      "attemptedWriteSizes": [
+        44,
+        4,
+        56,
+        92,
+        4
+      ],
+      "failedWrites": [],
+      "processReturn": 0,
+      "exitBranch": "complete",
+      "acceptedBytes": 200,
+      "packetSHA256": [
+        "5daf2bc5171311910bdfc22fe17ce675c10c544c0c5e151d7faba223c7bf6415",
+        "daaf62de76f04e09a55d751f98b97c440bd2dba3f4d9d55a6e93ce8446266f92",
+        "0baee456ad879ae2414c05243aa239250f62af2b9d104ce944d219babc42cc39",
+        "db23116ed349f159441eabef6ec55f043498603885c016e88aad60a7f2f33645",
+        "46f83e3a0dcc4f04f3eecc056ca777afc551ff50c61ae15f1486e3497cd51bfb"
+      ]
+    },
+    "powered": {
+      "queuedBytesPerSegment": [
+        44,
+        4,
+        56,
+        92,
+        4
+      ],
+      "driverError": null,
+      "segmentCapacity": 256,
+      "attemptedWriteSizes": [
+        44,
+        4,
+        56,
+        92,
+        4
+      ],
+      "failedWrites": [],
+      "processReturn": 0,
+      "exitBranch": "complete",
+      "acceptedBytes": 200,
+      "packetSHA256": [
+        "5daf2bc5171311910bdfc22fe17ce675c10c544c0c5e151d7faba223c7bf6415",
+        "daaf62de76f04e09a55d751f98b97c440bd2dba3f4d9d55a6e93ce8446266f92",
+        "a21406127d07082c4ec26ebaa63910c38a02c7d20ad493aab53925255374ca38",
+        "db23116ed349f159441eabef6ec55f043498603885c016e88aad60a7f2f33645",
+        "46f83e3a0dcc4f04f3eecc056ca777afc551ff50c61ae15f1486e3497cd51bfb"
+      ]
+    },
+    "split": {
+      "queuedBytesPerSegment": [
+        32,
+        12,
+        4,
+        32,
+        24,
+        32,
+        32,
+        28,
+        4
+      ],
+      "driverError": null,
+      "segmentCapacity": 32,
+      "attemptedWriteSizes": [
+        32,
+        12,
+        4,
+        32,
+        24,
+        32,
+        32,
+        28,
+        4
+      ],
+      "failedWrites": [],
+      "processReturn": 0,
+      "exitBranch": "complete",
+      "acceptedBytes": 200,
+      "packetSHA256": [
+        "5daf2bc5171311910bdfc22fe17ce675c10c544c0c5e151d7faba223c7bf6415",
+        "daaf62de76f04e09a55d751f98b97c440bd2dba3f4d9d55a6e93ce8446266f92",
+        "a21406127d07082c4ec26ebaa63910c38a02c7d20ad493aab53925255374ca38",
+        "db23116ed349f159441eabef6ec55f043498603885c016e88aad60a7f2f33645",
+        "46f83e3a0dcc4f04f3eecc056ca777afc551ff50c61ae15f1486e3497cd51bfb"
+      ]
+    },
+    "failedBegin": {
+      "queuedBytesPerSegment": [
+        44
+      ],
+      "driverError": 1132,
+      "segmentCapacity": 256,
+      "attemptedWriteSizes": [
+        44,
+        4
+      ],
+      "failedWrites": [
+        2
+      ],
+      "processReturn": 0,
+      "exitBranch": "begin failed",
+      "acceptedBytes": 44,
+      "packetSHA256": [
+        "5daf2bc5171311910bdfc22fe17ce675c10c544c0c5e151d7faba223c7bf6415"
+      ]
+    }
+  },
+  "changedSetupWordsByByteOffset": {
+    "46": [
+      0,
+      12
+    ],
+    "52": [
+      0,
+      200
+    ]
+  },
+  "motion": [
+    {
+      "opcode": "0xb000",
+      "xRaw": -10000,
+      "yRaw": -10000
+    },
+    {
+      "opcode": "0xb003",
+      "xRaw": 10000,
+      "yRaw": -10000
+    },
+    {
+      "opcode": "0xb003",
+      "xRaw": 10000,
+      "yRaw": 10000
+    },
+    {
+      "opcode": "0xb003",
+      "xRaw": -10000,
+      "yRaw": 10000
+    },
+    {
+      "opcode": "0xb003",
+      "xRaw": -10000,
+      "yRaw": -10000
+    }
+  ]
+}

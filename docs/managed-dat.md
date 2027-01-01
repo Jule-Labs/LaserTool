@@ -110,9 +110,29 @@ Run `python3 scripts/lec-replay/fills.py "$firmware"` with the same pinned envir
 
 Run `python3 scripts/lec-replay/pens.py "$firmware"`. Each synthetic profile has its own mark and jump delays. With UsePens both false and true, opcode 7 with X from 0 through 7 immediately before or after a jump gave identical setup and motion buffers on 2.2.30.4. The observed jump and mark delays were 200 and 100 (slot zero). These 32 zero-power controls do not establish the behaviour of other sequences, firmware or later execution. Both application writers leave UsePens off. In the red-dot panel choose Pen 1–7 to exchange a complete stored profile with Pen 0 on one layer. This exchanges unset fields too. Swap again to reverse, or close and discard before applying.
 
+## Emulated driver dispatch
+
+[Read the trace](lec-driver-trace.json) or reproduce it with `python3 scripts/lec-replay/dispatch.py "$firmware" --json`. The output contains segment lengths, hashes of reassembled payloads, decoded coordinates, power field differences and exit status. It contains no executable job or vendor binaries.
+
+The [dispatch test](../scripts/lec-replay/dispatch.py) accepts the pinned managed square only. It loads the job into the 2.2.30.4 ARM guest and calls the internal ProcessJob worker with a synthetic one-shot manager. The job manager follows its own object dispatch, SendData and SendDataEx paths. At the Windows CE WriteFile boundary the harness reads the shared pool and forwards the segment descriptor to [a second ARM guest](../scripts/lec-replay/driver.py) running the same package's FPGA.dll MEC_Write. That driver checks and queues descriptors. Both DLL hashes are pinned.
+
+| Case | Write sizes in bytes | Queued | Result |
+| --- | --- | ---: | --- |
+| Original disabled square | 44, 4, 4 | 52 | Start handling, begin and end framing only |
+| Enabled in guest, zero power | 44, 4, 56, 92, 4 | 200 | Adds profile and motion |
+| Enabled in guest, power 12.5 | 44, 4, 56, 92, 4 | 200 | Only two profile words differ |
+| Same powered job, 32-byte segments | 32, 12, 4, 32, 24, 32, 32, 28, 4 | 200 | Reassembled payloads identical |
+| Second segment unavailable | 44, 4 attempted | 44 | Begin failed, driver error 1132, no object dispatch |
+
+The 44-byte block comes from the external-start handling path. The four-byte begin and end blocks carry 0x41 and 0x42 respectively. The 56-byte setup and 92-byte motion payloads matched the previously captured preparation buffers byte for byte. With the synthetic map 0 and timing 50, setup words at offsets 46 and 52 changed from zero to 12 and 200. The five moves decode to a jump to (−10000, −10000) and four sides returning to that point. All dimensions are raw.
+
+**A zero ProcessJob return is insufficient evidence of completion.** The rejected write also returned zero from the worker. The test checks the actual exit branch, driver result and queued segments independently.
+
+The harness supplies the manager and shared pool, models CE calls and locks, and intercepts the queue notification before hardware consumption. It does not run the Remote API, OS scheduler, physical start inputs, FPGA logic or laser source. This test cannot establish delivered power, time at each point, physical motion or interlock behavior. The desktop application still has no LEC execution command.
+
 ## Full offline regression
 
-Run `python3 scripts/lec-replay/suite.py "$firmware"` to check all six groups. The runner generates the six disabled outline fixtures in a temporary directory, removes them afterwards, and keeps profile, curve, fill, pen and strategy inputs in anonymous pipes. A failed group stops the run. The firmware and fixture hashes remain pinned. No vendor firmware ships with LaserTool.
+Run `python3 scripts/lec-replay/suite.py "$firmware"` to check all seven groups. The runner generates the six disabled outline fixtures in a temporary directory, removes them afterwards, and keeps profile, curve, fill, pen, strategy and dispatch inputs in anonymous pipes. A failed group stops the run. The firmware and fixture hashes remain pinned. No vendor firmware ships with LaserTool.
 
 ## Hatch, jump, wobble and pass preparation
 
